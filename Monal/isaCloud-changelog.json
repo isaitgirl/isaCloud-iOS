@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "build": 140,
+      "date": "28/11/2026",
+      "sections": [
+        {
+          "title": "Melhorias",
+          "items": [
+            "💌 Nenhum convite fica pelo caminho: convites para grupos e canais aparecem nas suas solicitações mesmo quando vêm de alguém fora dos seus contatos. Você decide se entra ou não!"
+          ]
+        }
+      ]
+    },
+    {
       "build": 139,
       "date": "28/11/2026",
       "sections": [

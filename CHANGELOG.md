@@ -2,7 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 140) — 28/11/2026
+
+Enviado ao TestFlight às 16:03 e instalado no `.dev` do iPhone (PR 103).
 
 ### Mudado
 - **"Mostrar convites de desconhecidos" ligada por padrão.**
