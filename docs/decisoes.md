@@ -1175,3 +1175,15 @@ O app mede a abertura só até a lista de conversas aparecer (cerca de 0,5 s, em
   - A contagem `deferred` do servidor marca a sala que o app não sabia que tinha lacuna.
 - **Não repetir:** estado de "já buscada" que vale até o processo morrer. Toda marca de busca precisa ser refeita a cada inativo.
 
+## Chamada com o app fechado sem a entitlement de push filtering (28/11/2026, build 138)
+- **Contexto:** a extensão recebe o push da chamada, mas `reportNewIncomingVoIPPushPayload` falha com `com.apple.CallKit.error.notificationserviceextension Code=2`, porque a entitlement `com.apple.developer.usernotifications.filtering` foi retirada em 23/10 (pedido à Apple desde 24/10). Pelos logs, chamada com o app fechado nunca tocou no isaCloud: quando tocava, o app principal estava vivo.
+- **Decisão:** no erro, a extensão posta um aviso local `isaCloud-call-<id do propose>` (PR 101):
+  - nível `timeSensitive`, para furar o Não Perturbe. A entitlement `com.apple.developer.usernotifications.time-sensitive` fica **só no app**, no arquivo de produção e em `isaCloud/dev-entitlements/`. No target da extensão, a assinatura recusa;
+  - sino de ~28 s gerado em WAV na primeira vez e gravado em `<app group>/Library/Sounds`;
+  - repetido 5 vezes a cada 8 s, até 45 s desde o propose, porque o banner temporário corta o som em menos de 10 s e o app não consegue forçar o estilo "Persistente". A Isadora não quer que a pessoa precise mudar o estilo da notificação;
+  - apagado no `retract`/`reject`/`accept`/`proceed`/`finish` (`MLMessageProcessor`, dentro da extensão), no toque (`MonalAppDelegate`) e no `MLVoIPProcessor removeCall:`;
+  - o texto vem do bundle do app, porque `isacloud-merge-localizations.sh` só junta as traduções do isaCloud no target do app.
+- **Merge com o Monal:** os trechos têm comentário "isaCloud:" em `NotificationService.m`, `MonalAppDelegate.m`, `MLVoIPProcessor.m`, `MLMessageProcessor.m` e `HelperTools`. Se a Apple liberar a entitlement de filtering, o caminho do CallKit volta a funcionar e o aviso só aparece quando ele falhar.
+- **Limite conhecido:** o fpush descarta push do mesmo token em menos de 20 s. Se o push do `retract` cair, o aviso segue até os 45 s. A correção no fpush (push de chamada fora do limite) está proposta, sem código.
+- **Não repetir:** colocar a entitlement time-sensitive no target da extensão (a assinatura falha) e ler o texto do aviso do bundle da extensão (fica em inglês).
+

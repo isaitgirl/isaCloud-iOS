@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "build": 138,
+      "date": "28/11/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "📞 Ligação chegando com o app fechado agora toca no iPhone, até no Não Perturbe: é só tocar no aviso para atender."
+          ]
+        }
+      ]
+    },
+    {
       "build": 137,
       "date": "27/11/2026",
       "sections": [
