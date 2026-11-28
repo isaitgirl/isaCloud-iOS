@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "build": 139,
+      "date": "28/11/2026",
+      "sections": [
+        {
+          "title": "Melhorias",
+          "items": [
+            "🌙 Você escolhe se as ligações tocam mesmo no Não Perturbe: é só ligar a opção em Configurações → Notificações."
+          ]
+        }
+      ]
+    },
+    {
       "build": 138,
       "date": "28/11/2026",
       "sections": [

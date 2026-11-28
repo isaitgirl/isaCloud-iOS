@@ -2,7 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 139) — 28/11/2026
+
+Enviado ao TestFlight às 11:50 e instalado no `.dev` do iPhone (PR 102; testado no `.dev` em 28/11: padrão desligado, aviso respeitando o Não Perturbe sem a opção e furando com ela).
 
 ### Mudado
 - **Interruptor para a chamada furar o Não Perturbe (padrão desligado).**
