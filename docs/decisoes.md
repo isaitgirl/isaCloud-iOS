@@ -1188,3 +1188,8 @@ O app mede a abertura só até a lista de conversas aparecer (cerca de 0,5 s, em
 - **Opção do usuário (build 139, PR 102):** furar o Não Perturbe passou a depender do interruptor "Chamadas furam o Não Perturbe" (Configurações → Notificações, chave `isaCloudCallsBreakDoNotDisturb`), **desligado por padrão** por decisão da Isadora: quem está no Não Perturbe não é interrompido sem ter escolhido isso. Sem a opção, o aviso usa `active` e mantém o sino e as repetições. A chave tem migração em `MLXMPPManager.m` (C18).
 - **Não repetir:** colocar a entitlement time-sensitive no target da extensão (a assinatura falha) e ler o texto do aviso do bundle da extensão (fica em inglês).
 
+
+## Convites de desconhecidos ligados por padrão (28/11/2026)
+- **Contexto:** a opção "Mostrar convites de desconhecidos" (`isacloudShowInvitesFromStrangers`, PR 66) nasceu desligada. Convite de quem não é contato era descartado sem aviso. Com isso, um convite para o grupo "Gabinete de Crise" mandado por uma conta da Isadora que não estava nos contatos da Manu sumiu: nem pendência, nem sala.
+- **Decisão (Isadora):** ligada por padrão, porque todo convite já espera aprovação manual. Migração única em `MLXMPPManager.m` liga a opção em quem já tem o app (marcador `isacloudInvitesFromStrangersDefaultOnMigrated`); quem desligar depois continua com ela desligada.
+- **Não repetir:** descartar convite em silêncio com a opção desligada por padrão; a pessoa não tem como saber que foi convidada.

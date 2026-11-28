@@ -168,7 +168,7 @@ Comando para conferir: `git log --oneline -3 && git status --porcelain`.
 
 ## O que entrou no build 105 (sobre o 104)
 
-- **Convites de grupos e canais como solicitações pendentes** (PR 66, roadmap 168): o convite vira pendência em Contatos (Ingressar, Recusar, Recusar e Bloquear) e entra no selo do botão de contatos; opção "Mostrar convites de desconhecidos" em Privacidade, desligada por padrão. Testado no `.dev`. Junto, o **C22** (convidar para canal derrubava o app no iOS 27).
+- **Convites de grupos e canais como solicitações pendentes** (PR 66, roadmap 168): o convite vira pendência em Contatos (Ingressar, Recusar, Recusar e Bloquear) e entra no selo do botão de contatos; opção "Mostrar convites de desconhecidos" em Privacidade, ligada por padrão desde 28/11/2026 (antes desligada; ver `docs/decisoes.md`). Testado no `.dev`. Junto, o **C22** (convidar para canal derrubava o app no iOS 27).
 - **Novidades do isaCloud no topo da lista** (PR 67, roadmap 170): item no `tableHeaderView` com o que mudou desde a última abertura, tela em SwiftUI e linha em Configurações → Sobre. O JSON vem do `CHANGELOG-USERS.md` no archive. Aprovado no `.dev`. **A validar:** a primeira atualização real (104 → 105) mostra o item com o build 105 e o selo "Novo"; numa atualização com builds pulados, a prévia lista todos. Ver `docs/analise-novidades-na-lista.md`.
 
 ## O que entrou no build 104 (sobre o 103)

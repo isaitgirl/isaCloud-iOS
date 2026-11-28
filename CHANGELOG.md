@@ -2,6 +2,14 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+### Mudado
+- **"Mostrar convites de desconhecidos" ligada por padrão.**
+  - **Antes:** convite de grupo ou canal de quem não é contato era descartado em silêncio (`-[MLMucProcessor isaCloudHandleInviteToRoom:...]`, regra 5). Em 28/11/2026 a Isadora convidou a Manu para um grupo pela conta `xmpp.social.br`, que não está nos contatos dela (só a conta `im.isacloud.cc` está): o convite chegou duas vezes (Gajim e isaCloud) e o log mostrou "the inviter is not a contact and invites from strangers are off"; não apareceu pendência nem a sala.
+  - **Agora:** `isacloudShowInvitesFromStrangers` passa a ser YES por padrão (`MLXMPPManager.m`). Como até o build 139 o padrão era NO gravado, uma migração única liga a opção em quem já tem o app e grava o marcador `isacloudInvitesFromStrangersDefaultOnMigrated`; depois disso, a escolha do usuário vale.
+  - Motivo: todo convite já espera aprovação manual (Ingressar, Recusar, Recusar e Bloquear), então mostrar o de desconhecidos não faz o app entrar em sala nenhuma sozinho. Bloqueados, convites com mais de 30 dias e o limite de 50 pendências continuam valendo.
+
 ## 0.0.1 (build 139) — 28/11/2026
 
 Enviado ao TestFlight às 11:50 e instalado no `.dev` do iPhone (PR 102; testado no `.dev` em 28/11: padrão desligado, aviso respeitando o Não Perturbe sem a opção e furando com ela).

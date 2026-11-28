@@ -112,7 +112,7 @@ class GeneralSettingsDefaultsDB: ObservableObject {
     @defaultsDB("allowCallsFromNonRosterContacts")
     var allowCallsFromNonRosterContacts: Bool
     
-    //isaCloud: invites to groups and channels from people who are not in the contacts (off: they are discarded, see MLMucProcessor)
+    //isaCloud: invites to groups and channels from people who are not in the contacts (on by default; off: they are discarded, see MLMucProcessor)
     @defaultsDB("isacloudShowInvitesFromStrangers")
     var isacloudShowInvitesFromStrangers: Bool
     
