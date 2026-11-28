@@ -2,6 +2,15 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+### Mudado
+- **Interruptor para a chamada furar o Não Perturbe (padrão desligado).**
+  - Chave nova `isaCloudCallsBreakDoNotDisturb` (BOOL, padrão NO), com migração em `MLXMPPManager.m` (a tela de notificações lê a chave, e o `@defaultsDB` lança erro se ela faltar, ver C18).
+  - Interruptor em Configurações → Notificações (`GeneralSettings.swift`).
+  - A extensão de notificação (`NotificationService.m`, `isaCloudPostCallFallbackForMessage:accountID:payload:`) usa `UNNotificationInterruptionLevelTimeSensitive` só com a opção ligada e `UNNotificationInterruptionLevelActive` sem ela.
+  - Motivo: quem está no Não Perturbe não deve ser interrompido sem ter escolhido isso.
+
 ## 0.0.1 (build 138) — 28/11/2026
 
 Enviado ao TestFlight às 11:25 e instalado no `.dev` do iPhone (PR 101; testado no `.dev` em 28/11: o aviso aparece, fura o Não Perturbe, toca o sino e se repete).

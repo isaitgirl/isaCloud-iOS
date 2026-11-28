@@ -179,7 +179,10 @@ class GeneralSettingsDefaultsDB: ObservableObject {
     
     @defaultsDB("showNotificationsForReactions")
     var showNotificationsForReactions: Bool
-    
+
+    @defaultsDB("isaCloudCallsBreakDoNotDisturb")
+    var isaCloudCallsBreakDoNotDisturb: Bool
+
     @defaultsDB("reducedBackgroundActivity")
     var reducedBackgroundActivity: Bool
     
@@ -653,6 +656,11 @@ struct NotificationSettings: View {
                 SettingsToggle(isOn: $generalSettingsDefaultsDB.showNotificationsForReactions) {
                     Text("Show reaction notifications")
                     Text("Show notifications if users react to your messages.")
+                }
+
+                SettingsToggle(isOn: $generalSettingsDefaultsDB.isaCloudCallsBreakDoNotDisturb) {
+                    Text("Calls break through Do Not Disturb")
+                    Text("When on, a call that arrives with the app closed rings even in Do Not Disturb and other Focus modes. iOS can still block it in Settings → Notifications → isaCloud → Time Sensitive Notifications.")
                 }
                 
                 if isaCloudShowSyncErrorNotifications {
