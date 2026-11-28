@@ -269,6 +269,9 @@ static void isaCloudPingOrReconnect(xmpp* account, BOOL networkCameBack, BOOL le
     
     [self upgradeBoolUserSettingsIfUnset:@"showNotificationsForReactions" toDefault:YES];
     
+    //isaCloud: must exist before the notification settings screen reads it (@defaultsDB throws on a missing key, see C18)
+    [self upgradeBoolUserSettingsIfUnset:@"isaCloudCallsBreakDoNotDisturb" toDefault:NO];
+    
     [self upgradeBoolUserSettingsIfUnset:@"reducedBackgroundActivity" toDefault:NO];
     [self upgradeBoolUserSettingsIfUnset:@"reducedLowPowerBackgroundActivity" toDefault:NO];
     

@@ -447,3 +447,7 @@
 /* NotificationService.m: aviso local de chamada recebida quando o CallKit recusa a chamada */
 "Incoming audio call" = "Chamada de áudio recebida";
 "Incoming video call" = "Chamada de vídeo recebida";
+
+/* GeneralSettings.swift: interruptor de chamadas no Não Perturbe (padrão desligado) */
+"Calls break through Do Not Disturb" = "Chamadas furam o Não Perturbe";
+"When on, a call that arrives with the app closed rings even in Do Not Disturb and other Focus modes. iOS can still block it in Settings → Notifications → isaCloud → Time Sensitive Notifications." = "Com a opção ligada, a chamada que chega com o app fechado toca mesmo no Não Perturbe e nos outros modos de Foco. O iOS ainda pode bloquear em Ajustes → Notificações → isaCloud → Notificações Sensíveis ao Tempo.";

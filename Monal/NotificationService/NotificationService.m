@@ -248,9 +248,13 @@ static void isaCloudTerminateAppex(void)
     content.body = [appBundle localizedStringForKey:bodyKey value:bodyKey table:nil];
     NSString* ringName = [self isaCloudCallRingSoundName];
     content.sound = ringName != nil ? [UNNotificationSound soundNamed:ringName] : [UNNotificationSound defaultSound];
-    //time-sensitive breaks through Focus/Do Not Disturb (entitlement com.apple.developer.usernotifications.time-sensitive, no
-    //Apple approval needed); critical alerts would need one, so they are not used
-    content.interruptionLevel = UNNotificationInterruptionLevelTimeSensitive;
+    //isaCloud: time-sensitive breaks through Focus/Do Not Disturb (entitlement com.apple.developer.usernotifications.time-sensitive, no
+    //Apple approval needed); critical alerts would need one, so they are not used. It is a user option, off by default
+    //(setting isaCloudCallsBreakDoNotDisturb); iOS can still block it in Settings > Notifications > isaCloud > Time Sensitive Notifications
+    if([[HelperTools defaultsDB] boolForKey:@"isaCloudCallsBreakDoNotDisturb"])
+        content.interruptionLevel = UNNotificationInterruptionLevelTimeSensitive;
+    else
+        content.interruptionLevel = UNNotificationInterruptionLevelActive;
     content.threadIdentifier = messageNode.fromUser;
     content.userInfo = @{@"isaCloudIncomingCallPayload": payload};          //NOT kIsaCloudPushPlaceholder, that one is removed in killAppex
 
