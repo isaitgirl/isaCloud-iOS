@@ -31,7 +31,7 @@ Comando para conferir: `git log --oneline -3 && git status --porcelain`.
 ## O que entrou no build 138 (sobre o 137)
 
 - **Chamada com o app fechado (PR 101):** sem a entitlement de push filtering, o CallKit recusa a chamada vinda da extensão (erro 2), e pelos logs ela nunca tocou com o app fechado. Agora a extensão posta um aviso `timeSensitive` (fura o Não Perturbe) com um sino de ~28 s, repetido a cada 8 s até 45 s; o aviso some quando a chamada termina ou é atendida em outro lugar, e tocar nele abre o app e atende. Testado no `.dev` em 28/11. Decisões em `docs/decisoes.md` ("Chamada com o app fechado sem a entitlement de push filtering").
-- **Falta:** o fpush deixar push de chamada e de fim de chamada passar pelo limite de 20 s por token (sem isso, o aviso pode seguir até 45 s depois de a pessoa desligar). O definitivo continua sendo a entitlement aprovada pela Apple ou PushKit.
+- **Servidor (28/11, depois do build 139):** fpush v4 e `cloud_notify_quiet` v4 no srv-01: chamada e fim de chamada saem como alerta e fora do limite de 20 s por token. Testado com o TestFlight: o toque para ao desligar, e uma 2ª chamada em 11 s passou. O definitivo continua sendo a entitlement aprovada pela Apple ou PushKit.
 
 ## O que entrou no build 137 (sobre o 136)
 
