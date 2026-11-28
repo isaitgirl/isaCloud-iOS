@@ -62,7 +62,7 @@ Diferenças em relação ao Android:
 - **Recusar:** apagar a pendência. Se o convite foi mediado, mandar `<decline to="quem convidou"/>` para a sala. Se foi direto, só apagar.
 - **Bloquear:** bloquear quem convidou e apagar a pendência.
 - Selo com a soma de convites e pedidos no ponto de entrada (no Android fica no botão Iniciar conversa; no iOS, onde hoje aparecem os pedidos de contato).
-- Opção **Convites de desconhecidos** em Privacidade, desligada por padrão. Precisa de valor padrão antes de qualquer tela ler a chave (crash C18, ver `docs/analises-crashes.md`). Os textos novos precisam de tradução pt-BR no override do isaCloud.
+- Opção **Convites de desconhecidos** em Privacidade, desligada por padrão (ligada por padrão desde 28/11/2026, ver `docs/decisoes.md`). Precisa de valor padrão antes de qualquer tela ler a chave (crash C18, ver `docs/analises-crashes.md`). Os textos novos precisam de tradução pt-BR no override do isaCloud.
 
 ## 5. Banco: sem tocar na escada do Monal
 

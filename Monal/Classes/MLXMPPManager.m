@@ -184,9 +184,17 @@ static void isaCloudPingOrReconnect(xmpp* account, BOOL networkCameBack, BOOL le
     [self upgradeBoolUserSettingsIfUnset:@"allowNonRosterContacts" toDefault:YES];
     [self upgradeBoolUserSettingsIfUnset:@"allowCallsFromNonRosterContacts" toDefault:YES];
     
-    //isaCloud: group and channel invites from people who are not in the contacts are discarded unless this is on (off by default). The key is read by
-    //the settings screen and by MLMucProcessor, so it needs a value before any of them runs (defaultsDB without a value crashes, C18)
-    [self upgradeBoolUserSettingsIfUnset:@"isacloudShowInvitesFromStrangers" toDefault:NO];
+    //isaCloud: group and channel invites from people who are not in the contacts are discarded unless this is on (on by default since build 140:
+    //every invite waits as a pending request the user accepts or declines). The key is read by the settings screen and by MLMucProcessor, so it
+    //needs a value before any of them runs (defaultsDB without a value crashes, C18).
+    //Up to build 139 the default was off, so existing installs had NO stored: turn it on once for them (the marker keeps a later choice of the user)
+    if(![[HelperTools defaultsDB] boolForKey:@"isacloudInvitesFromStrangersDefaultOnMigrated"])
+    {
+        [[HelperTools defaultsDB] setBool:YES forKey:@"isacloudShowInvitesFromStrangers"];
+        [[HelperTools defaultsDB] setBool:YES forKey:@"isacloudInvitesFromStrangersDefaultOnMigrated"];
+        [[HelperTools defaultsDB] synchronize];
+    }
+    [self upgradeBoolUserSettingsIfUnset:@"isacloudShowInvitesFromStrangers" toDefault:YES];
     
     //mac catalyst will not show a soft-keyboard when setting focus, ios will
     //--> only automatically set focus on macos and make this configurable
