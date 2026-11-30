@@ -1,6 +1,8 @@
 # Análise: círculos de contatos (ex.: "Família")
 
-Data: 30/11/2026. Status: só análise, nada implementado. Decisões tomadas em 30/11/2026 (seção abaixo).
+Data: 30/11/2026. Decisões tomadas em 30/11/2026 (seção abaixo).
+
+Status: **servidor em produção desde 30/11/2026** (`mod_isacloud_circles` e `mod_isacloud_measure_circle` em isacloud.im, xmpp.social.br e voz.social.br; `isacloud-custom-plugins`, pasta `circles/`). Apps ainda sem implementação: o plano do iOS está em `docs/implementacao-circulos-ios.md` e o guia do Android em `docs/guia-circulos-android.md`. A parte de servidor desta análise ficou como registro; onde ela e o contrato divergem (nomes de namespace e de comandos), vale o `docs/contrato-circulos.md`.
 
 ## Objetivo
 
