@@ -66,6 +66,8 @@ FOUNDATION_EXPORT NSString* const kData;
 typedef void (^xmppCompletion)(BOOL success, NSString* _Nullable message);
 typedef void (^xmppDataCompletion)(NSData *captchaImage, NSDictionary *hiddenFields);
 typedef void (^monal_iq_handler_t)(XMPPIQ* _Nullable);
+//isaCloud circles: completion of the circle commands (docs/contrato-circulos.md, section 6). result holds the fields the command returns (empty when it returns none), errorText is the text for the user
+typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>* _Nullable result, NSString* _Nullable errorText);
 
 @interface xmpp : NSObject <NSStreamDelegate>
 
@@ -150,6 +152,29 @@ typedef void (^monal_iq_handler_t)(XMPPIQ* _Nullable);
 -(NSString* _Nullable) isaCloudCirclesRoomsHost;
 //isaCloud: reads our circles from the server and replaces the cache with them (no-op without the feature). Only one read runs at a time.
 -(void) isaCloudRefreshCircles;
+
+//isaCloud circles: the commands of section 6.1 of the contract (XEP-0050, one round trip with the form filled in).
+//Every completion runs on the main queue, and on success the cache of the circles is read again.
+//create: returns circle and room
+-(void) isaCloudCreateCircleNamed:(NSString*) name icon:(NSString*) icon completion:(isaCloud_circle_completion_t) completion;
+//invite (a new person): returns uri, landing-url, expire and invite
+-(void) isaCloudInviteNewPersonToCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
+//invite-existing (an account that already exists): returns invite and expire
+-(void) isaCloudInviteContact:(NSString*) jid toCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
+//cancel-invite: returns nothing
+-(void) isaCloudCancelInvite:(NSString*) invite ofCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
+//rename: returns nothing; name and icon are optional (nil leaves them as they are)
+-(void) isaCloudRenameCircle:(NSString*) circle name:(NSString* _Nullable) name icon:(NSString* _Nullable) icon completion:(isaCloud_circle_completion_t) completion;
+//set-role (admin or member): returns nothing
+-(void) isaCloudSetRole:(NSString*) role ofMember:(NSString*) jid inCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
+//transfer (the owner hands the circle to another member): returns nothing
+-(void) isaCloudTransferCircle:(NSString*) circle to:(NSString*) jid completion:(isaCloud_circle_completion_t) completion;
+//remove: returns nothing; alsoContacts YES removes the contacts between the person and the members too (scope all-contacts)
+-(void) isaCloudRemoveMember:(NSString*) jid fromCircle:(NSString*) circle alsoContacts:(BOOL) alsoContacts completion:(isaCloud_circle_completion_t) completion;
+//leave: returns nothing; alsoContacts YES also removes the contacts with the members (scope all-contacts)
+-(void) isaCloudLeaveCircle:(NSString*) circle alsoContacts:(BOOL) alsoContacts completion:(isaCloud_circle_completion_t) completion;
+//delete: returns nothing; alsoContacts YES also removes the contacts between the members (scope all-contacts)
+-(void) isaCloudDeleteCircle:(NSString*) circle alsoContacts:(BOOL) alsoContacts completion:(isaCloud_circle_completion_t) completion;
 
 //isaCloud: scheduled messages (namespace urn:isacloud:schedule:0, docs/analise-mensagem-agendada.md). The server keeps the message until `date`
 //and sends it itself; the text is kept here too, to show it and to put it in the history when its copy comes back (see MLMessageProcessor)

@@ -415,6 +415,7 @@ struct ContactsView: View {
     @State private var showingAddContact = false
     @State private var showingCreateGroup = false
     @State private var showingPublicChannels = false
+    @State private var showingCircles = false          //isaCloud circles: the list of our circles (CirclesView), an item of the "+" menu
     @State private var showingAddMenu = false          //isaCloud (TEST): the popover of the "+" button
     @State private var showingInvitation = false       //isaCloud: invite someone (moved here from the add contact screen)
     @State private var showingQRCodeScanner = false    //isaCloud: add via QR code (moved here from the add contact screen)
@@ -661,6 +662,11 @@ struct ContactsView: View {
                         Divider()
                         addMenuRow("Create contact group", icon: "person.3.fill") { showingCreateGroup = true }
                         Divider()
+                        //isaCloud circles: only when a connected account's server has the feature
+                        if (MLXMPPManager.sharedInstance().connectedXMPP as! [xmpp]).contains(where: { $0.supportsCircles() }) {
+                            addMenuRow("Circles", icon: "circle.hexagongrid.fill") { showingCircles = true }
+                            Divider()
+                        }
                         addMenuRow("List channels", icon: "number") { showingPublicChannels = true }
                     }
                     .frame(width: 310)
@@ -698,6 +704,10 @@ struct ContactsView: View {
         }
         .navigationDestination(isPresented: $showingPublicChannels) {
             PublicChannelsView(dismissWithContact: dismissWithContact)
+        }
+        //isaCloud circles: the list of our circles, with the creation and the details of each one (CirclesView.swift)
+        .navigationDestination(isPresented: $showingCircles) {
+            CirclesView(dismissWithContact: dismissWithContact)
         }
         //isaCloud: a pending invite that could not be joined (the reason comes from MLMucProcessor, see PendingInviteRow.accept)
         .alert(Text("Could not join"), isPresented: Binding(get: { inviteJoinError != nil }, set: { if !$0 { inviteJoinError = nil } })) {

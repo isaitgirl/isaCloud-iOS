@@ -142,6 +142,7 @@
 		A1C0FFEE0000000000ECF003 /* IsaCloudConferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000ECF005 /* IsaCloudConferenceTests.swift */; };
 		34E26BC2304C399F00287300 /* Recording in Frameworks */ = {isa = PBXBuildFile; productRef = 34E26BC1304C399F00287300 /* Recording */; };
 		34E58B4B2C68E7BC009A1634 /* ContactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E58B4A2C68E7BC009A1634 /* ContactsView.swift */; };
+		1CA0C1A12F00000000C1A001 /* CirclesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CA0C1A12F00000000C1A002 /* CirclesView.swift */; };
 		34F978CF303B90CB002029CF /* CSQLite+MonalTraits in Frameworks */ = {isa = PBXBuildFile; productRef = 34F978CE303B90CB002029CF /* CSQLite+MonalTraits */; };
 		38720923251EDE07001837EB /* MLXEPSlashMeHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = 38720921251EDE07001837EB /* MLXEPSlashMeHandler.m */; };
 		389E298C25E901CA009A5268 /* MLAudioRecoderManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 389E298925E901CA009A5268 /* MLAudioRecoderManager.m */; };
@@ -645,6 +646,7 @@
 		A1C0FFEE0000000000000B02 /* MucNickTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MucNickTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001E6 /* ChatLocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatLocationTests.swift; sourceTree = "<group>"; };
 		34E58B4A2C68E7BC009A1634 /* ContactsView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ContactsView.swift; sourceTree = "<group>"; };
+		1CA0C1A12F00000000C1A002 /* CirclesView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CirclesView.swift; sourceTree = "<group>"; };
 		3872091F251EDE07001837EB /* MLXEPSlashMeHandler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MLXEPSlashMeHandler.h; sourceTree = "<group>"; };
 		38720921251EDE07001837EB /* MLXEPSlashMeHandler.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MLXEPSlashMeHandler.m; sourceTree = "<group>"; };
 		389E298925E901CA009A5268 /* MLAudioRecoderManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MLAudioRecoderManager.m; sourceTree = "<group>"; };
@@ -1301,6 +1303,7 @@
 				26158AF11FFA6E4500E53BDC /* MLWebViewController.m */,
 				84FC375828981A5600634E3E /* PasswordMigration.swift */,
 				34E58B4A2C68E7BC009A1634 /* ContactsView.swift */,
+				1CA0C1A12F00000000C1A002 /* CirclesView.swift */,
 				3D631822294BAB1D00026BE7 /* ContactPicker.swift */,
 				3D27D955290B0BB60014748B /* AddContactMenu.swift */,
 				3D88BB76295BB6DC00FB30BA /* CreateGroupMenu.swift */,
@@ -2503,6 +2506,7 @@
 				E89DD32625C6626400925F62 /* MLFileTransferVideoCell.m in Sources */,
 				3DC5035C2822F5220064C8A7 /* OmemoKeysView.swift in Sources */,
 				34E58B4B2C68E7BC009A1634 /* ContactsView.swift in Sources */,
+				1CA0C1A12F00000000C1A001 /* CirclesView.swift in Sources */,
 				262797AF178A577300B85D94 /* MLContactCell.m in Sources */,
 				D0FA79B12C7E5C7400216D2A /* ServerDetails.swift in Sources */,
 				2696EED21791245A00BC54B8 /* chatViewController.m in Sources */,
