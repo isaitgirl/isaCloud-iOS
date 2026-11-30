@@ -291,7 +291,6 @@ Exemplo:
 
 ```xml
 <iq type='error' from='isacloud.im' id='a7'>
-  <command xmlns='http://jabber.org/protocol/commands' node='urn:xmpp:isacloud:circle:0#invite-existing'/>
   <error type='modify'>
     <not-acceptable xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/>
     <other-host xmlns='urn:xmpp:isacloud:circle:0'/>
@@ -300,6 +299,7 @@ Exemplo:
 </iq>
 ```
 
+- O servidor **não** repete o `<command>` na resposta de erro (é o comportamento do ad-hoc do Prosody). O app identifica o comando pelo `id` do IQ que mandou. (Ajuste de 30/11/2026, na implementação.)
 - Os números nos textos (20, 5) vêm dos limites da seção 2, não fixos.
 - O `<text>` do servidor é só fallback; o app usa o texto próprio quando reconhece o elemento específico.
 
