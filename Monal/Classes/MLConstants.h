@@ -222,6 +222,8 @@ static inline NSString* _Nonnull LocalizationNotNeeded(NSString* _Nonnull s)
 #define kMonalIsaCloudPendingInvitesUpdated @"kMonalIsaCloudPendingInvitesUpdated"
 //isaCloud: the scheduled messages changed (scheduled, cancelled, sent and put in the history, or removed); no userInfo, read them again from the DataLayer
 #define kMonalIsaCloudScheduledMessagesUpdated @"kMonalIsaCloudScheduledMessagesUpdated"
+//isaCloud: the circles of an account were read again from the server (replaced in the cache); no userInfo, read them again from the DataLayer
+#define kMonalIsaCloudCirclesUpdated @"kMonalIsaCloudCirclesUpdated"
 
 #define kMucTypeGroup @"group"
 #define kMucTypeChannel @"channel"

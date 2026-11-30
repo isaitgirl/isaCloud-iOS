@@ -451,3 +451,35 @@
 /* GeneralSettings.swift: interruptor de chamadas no Não Perturbe (padrão desligado) */
 "Calls break through Do Not Disturb" = "Chamadas furam o Não Perturbe";
 "When on, a call that arrives with the app closed rings even in Do Not Disturb and other Focus modes. iOS can still block it in Settings → Notifications → isaCloud → Time Sensitive Notifications." = "Com a opção ligada, a chamada que chega com o app fechado toca mesmo no Não Perturbe e nos outros modos de Foco. O iOS ainda pode bloquear em Ajustes → Notificações → isaCloud → Notificações Sensíveis ao Tempo.";
+
+/* Círculos de contatos (etapa 2): convite nas pendentes */
+"%@ invited you to the circle %@" = "%@ te chamou para o círculo %@";
+"When you accept, you will show up in each other's contacts and see when each one is online." = "Ao aceitar, vocês vão aparecer nos contatos uns dos outros e ver quando cada um está online.";
+"This invite is no longer valid. Ask the person who invited you for a new one." = "Esse convite não vale mais. Peça um novo a quem te convidou.";
+
+/* Círculos de contatos (etapa 3): etiquetas e filtro na lista de contatos */
+"Show only the circle %@" = "Mostrar só o círculo %@";
+"Circle: %@" = "Círculo: %@";
+"Clear circle filter" = "Tirar o filtro do círculo";
+
+/* Círculos de contatos: convite que não deu para aceitar (alerta nos Contatos) */
+"Could not join" = "Não deu para entrar";
+
+/* MLMucProcessor.m: erro ao entrar num grupo ou canal, em palavras simples (nome, nunca o endereço; nunca a condição XMPP) */
+"The invite to the circle %@ is no longer valid. Ask the person who invited you for a new one." = "O convite para o círculo %@ não vale mais. Peça um novo a quem te convidou.";
+"Only people who were invited can enter." = "Só entra quem recebeu um convite.";
+"You are not allowed to enter." = "Você não tem permissão para entrar.";
+"A password is needed to enter." = "É preciso uma senha para entrar.";
+"This conversation does not exist anymore." = "Essa conversa não existe mais.";
+"Someone is already using your nickname there." = "Alguém já está usando o seu apelido lá.";
+"This conversation does not accept you right now." = "Essa conversa não está aceitando a sua entrada agora.";
+"Its server did not answer. Try again later." = "O servidor dela não respondeu. Tente de novo mais tarde.";
+"Try again later." = "Tente de novo mais tarde.";
+"Could not enter %@. %@" = "Não deu para entrar em %@. %@";
+"Could not enter this conversation. %@" = "Não deu para entrar nessa conversa. %@";
+"Could not enter: this address is not a group or a channel." = "Não deu para entrar: esse endereço não é de um grupo nem de um canal.";
+"Group" = "Grupo";
+
+/* Círculos de contatos: seção e selo dos convites de círculo nos Contatos */
+"Circle invites (%lld)" = "Convites para círculos (%lld)";
+"Circle" = "Círculo";

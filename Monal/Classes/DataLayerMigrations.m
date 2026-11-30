@@ -1379,6 +1379,36 @@
         );"];
     }];
 
+    //isaCloud: circles (docs/contrato-circulos.md, sections 4 and 7). isacloud_circles is the cache of our circles from the server (one row per circle; members and
+    //pending invites as JSON); isacloud_circles_meta keeps how many invites we can still send today. A read of the server replaces the rows of the account.
+    //Also the circle columns of a pending invite, so an invite to a circle keeps its name, icon and expiry (only added when missing). Harmless to run again.
+    [self updateISACloudDB:db toVersion:12 withBlock:^{
+        [db executeNonQuery:@"CREATE TABLE IF NOT EXISTS isacloud_circles ( \
+            account_id INTEGER NOT NULL, \
+            circle_id TEXT NOT NULL, \
+            name TEXT NOT NULL, \
+            icon TEXT NOT NULL, \
+            role TEXT NOT NULL, \
+            room TEXT NOT NULL COLLATE NOCASE, \
+            members TEXT NOT NULL, \
+            pending TEXT NOT NULL, \
+            PRIMARY KEY(account_id, circle_id) \
+        );"];
+        [db executeNonQuery:@"CREATE TABLE IF NOT EXISTS isacloud_circles_meta ( \
+            account_id INTEGER PRIMARY KEY, \
+            invites_left_today INTEGER, \
+            fetched_at INTEGER \
+        );"];
+        if(![[db executeScalar:@"SELECT count(*) FROM pragma_table_info('isacloud_pending_invites') WHERE name='circle_id';"] boolValue])
+            [db executeNonQuery:@"ALTER TABLE isacloud_pending_invites ADD COLUMN circle_id TEXT;"];
+        if(![[db executeScalar:@"SELECT count(*) FROM pragma_table_info('isacloud_pending_invites') WHERE name='circle_name';"] boolValue])
+            [db executeNonQuery:@"ALTER TABLE isacloud_pending_invites ADD COLUMN circle_name TEXT;"];
+        if(![[db executeScalar:@"SELECT count(*) FROM pragma_table_info('isacloud_pending_invites') WHERE name='circle_icon';"] boolValue])
+            [db executeNonQuery:@"ALTER TABLE isacloud_pending_invites ADD COLUMN circle_icon TEXT;"];
+        if(![[db executeScalar:@"SELECT count(*) FROM pragma_table_info('isacloud_pending_invites') WHERE name='circle_expires';"] boolValue])
+            [db executeNonQuery:@"ALTER TABLE isacloud_pending_invites ADD COLUMN circle_expires INTEGER;"];
+    }];
+
     //...and at every start it indexes what the hooks of the DataLayer did not see (messages written by an older build, for example)
     [MLMessageSearch catchUpIndexInDatabase:db];
 }

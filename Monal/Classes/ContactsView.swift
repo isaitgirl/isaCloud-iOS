@@ -10,6 +10,9 @@ struct ContactViewEntry: View {
     private let contact: MLContact
     @Binding private var selectedContactForContactDetails: MLContact?
     private let dismissWithContact: (MLContact) -> ()
+    //isaCloud circles: the circles in common with this contact or room, and what a tap on one of them does (see ContactsView)
+    private let circleTags: [IsaCloudCircleTag]
+    private let onCircleTap: ((IsaCloudCircleTag) -> ())?
 
     @State private var shouldPresentRemoveContactAlert: Bool = false
 
@@ -33,10 +36,47 @@ struct ContactViewEntry: View {
         !contact.isSelf
     }
 
-    init (contact: MLContact, selectedContactForContactDetails: Binding<MLContact?>, dismissWithContact: @escaping (MLContact) -> ()) {
+    init (contact: MLContact, selectedContactForContactDetails: Binding<MLContact?>, dismissWithContact: @escaping (MLContact) -> (), circleTags: [IsaCloudCircleTag] = [], onCircleTap: ((IsaCloudCircleTag) -> ())? = nil) {
         self.contact = contact
         self._selectedContactForContactDetails = selectedContactForContactDetails
         self.dismissWithContact = dismissWithContact
+        self.circleTags = circleTags
+        self.onCircleTap = onCircleTap
+    }
+
+    //isaCloud circles: a tag for each circle in common, under the name of the contact; a tap filters the list by that circle (its id, not its name)
+    private func circleTagsLine(_ tags: [IsaCloudCircleTag], more: Int) -> some View {
+        HStack(spacing: 6) {
+            ForEach(tags) { tag in
+                Button {
+                    onCircleTap?(tag)
+                } label: {
+                    //not a Label: inside a List it gets a wide icon column, far from the text
+                    HStack(alignment: .center, spacing: 4) {
+                        Image(systemName: IsaCloudCircles.symbol(tag.icon))
+                            .imageScale(.small)
+                        Text(tag.name)
+                            .lineLimit(1)
+                    }
+                    .circleTagStyle()
+                }
+                //borderless: a tap on the tag filters the list and does not open the chat of the row
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("Show only the circle \(tag.name)"))
+            }
+            if more > 0 {
+                Text("+\(more)")
+                    .circleTagStyle()
+            }
+        }
+    }
+
+    //isaCloud circles: all the tags when they fit in the row; otherwise the first two and a "+n" for the rest
+    private var circleTagsView: some View {
+        ViewThatFits(in: .horizontal) {
+            circleTagsLine(circleTags, more: 0)
+            circleTagsLine(Array(circleTags.prefix(2)), more: max(circleTags.count - 2, 0))
+        }
     }
 
     var body: some View {
@@ -48,7 +88,9 @@ struct ContactViewEntry: View {
             Text("").frame(maxWidth: 0)
             Button(action: { dismissWithContact(contact) }) {
                 HStack {
+                    //isaCloud circles: one tag per circle in common, always visible, under the texts of the contact (aligned with the name, not with the avatar)
                     ContactEntry(contact: contact).showingAccount(of: contact).showingArchivedLabel()
+                        .showingFooter(circleTags.isEmpty ? nil : AnyView(circleTagsView))
                     Spacer()
                     Button {
                         selectedContactForContactDetails = contact
@@ -143,6 +185,8 @@ struct PendingInviteRow: View {
     let invite: NSDictionary
     //closes the contacts sheet on the chat of the room, once it is joined (the same as the rooms joined from the public channels list)
     let onJoined: (MLContact) -> ()
+    //isaCloud: the room refused the join (an invite cancelled or expired, for example): the contacts list shows the reason in an alert, not in a banner
+    let onJoinFailed: (String) -> ()
     @State private var shouldShowNotConnectedAlert: Bool = false
     @State private var askedRoomInfo: Bool = false
 
@@ -155,6 +199,11 @@ struct PendingInviteRow: View {
     }
     private var isChannel: Bool { (invite["is_channel"] as? NSNumber)?.boolValue ?? false }
     private var localPart: String { room.components(separatedBy: "@").first ?? room }
+    //isaCloud circles: a circle invite has the circle id and name (see docs/contrato-circulos.md, section 7)
+    private var circleId: String { invite["circle_id"] as? String ?? "" }
+    private var circleName: String { invite["circle_name"] as? String ?? "" }
+    private var circleIcon: String? { invite["circle_icon"] as? String }
+    private var isCircle: Bool { !circleId.isEmpty && !circleName.isEmpty }
 
     //an occupant jid (room/nick) of the room itself: the room hid who invited, so only the nick is known
     private var inviterIsOccupant: Bool { HelperTools.splitJid(invitedBy)["user"] == room }
@@ -175,9 +224,24 @@ struct PendingInviteRow: View {
             shouldShowNotConnectedAlert = true
             return
         }
+        let room = self.room
+        let onJoined = self.onJoined
+        let onJoinFailed = self.onJoinFailed
+        //isaCloud: the result of the join comes back here (MLMucProcessor calls this handler once, on success or on error), so an error is
+        //not a red banner, and a refused room does not open its old chat (its buddylist entry stays after the refusal)
+        account.mucProcessor.addUIHandler({ _data in
+            let data = _data as! NSDictionary
+            let success: Bool = (data["success"] as? Bool) ?? false
+            DispatchQueue.main.async {
+                if success {
+                    //the chat opens only once the room is in the buddylist as a muc: before that the contact would be taken for a 1:1 chat
+                    PendingInviteRow.waitForJoin(room: room, account: account, attempt: 0, onJoined: onJoined)
+                } else {
+                    onJoinFailed(data["errorMessage"] as? String ?? NSLocalizedString("Unknown error!", comment: ""))
+                }
+            }
+        }, forMuc: room)
         account.mucProcessor.isaCloudAcceptInvite(toRoom: room)
-        //the chat opens only once the room is in the buddylist as a muc: before that the contact would be taken for a 1:1 chat
-        PendingInviteRow.waitForJoin(room: room, account: account, attempt: 0, onJoined: onJoined)
     }
 
     //isaCloud: same wait as PublicChannelsView: up to 20 s, then it gives up quietly (the room still joins and shows up in the lists)
@@ -193,6 +257,15 @@ struct PendingInviteRow: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
             waitForJoin(room: room, account: account, attempt: attempt + 1, onJoined: onJoined)
         }
+    }
+
+    //isaCloud circles: who invited, as a name (the contact's display name), or the nick when the room hid who it was
+    private var circleInviterText: String {
+        if inviterIsOccupant {
+            return inviterText
+        }
+        let bareInviter = HelperTools.splitJid(invitedBy)["user"] ?? invitedBy
+        return MLContact.createContact(fromJid: bareInviter, andAccountID: accountID).contactDisplayName as String
     }
 
     private func decline() {
@@ -217,25 +290,55 @@ struct PendingInviteRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: isChannel ? "number" : "person.3.fill")
-                    .font(.title2)
-                    .foregroundStyle(Color("isaCloudPink"))
-                    .frame(width: 36)
+                //isaCloud circles: a circle invite stands out from a plain group invite: its symbol in white on a filled pink disc
+                if isCircle {
+                    Image(systemName: IsaCloudCircles.symbol(circleIcon))
+                        .font(.title2)
+                        .foregroundStyle(.white)
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(Color("isaCloudPink")))
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: isChannel ? "number" : "person.3.fill")
+                        .font(.title2)
+                        .foregroundStyle(Color("isaCloudPink"))
+                        .frame(width: 36)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(roomName ?? localPart)
-                        .font(.body)
-                        .fontWeight(.semibold)
-                    Text(room)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text("Invited by \(inviterText)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    //isaCloud: text sizes people read without effort (headline and subheadline, not caption), and no address of the room:
+                    //a group's address is a random string that means nothing to people
+                    if isCircle {
+                        //the name of the circle and a "Circle" badge in the style of the circle tags of the contacts list
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(circleName)
+                                .font(.headline)
+                            Text("Circle")
+                                .circleTagStyle()
+                        }
+                        Text("\(circleInviterText) invited you to the circle \(circleName)")
+                            .font(.subheadline)
+                        //our own text, not the reason of the server: what the person gets when accepting
+                        Text("When you accept, you will show up in each other's contacts and see when each one is online.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(roomName ?? (isChannel ? localPart : NSLocalizedString("Group", comment: "")))
+                            .font(.headline)
+                        //a channel's address can mean something (people share it); a group's cannot
+                        if isChannel {
+                            Text(room)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        Text("Invited by \(inviterText)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                     if DataLayer.sharedInstance().enabledAccountCnts().intValue > 1, let jid = account?.connectionProperties.identity.jid {
                         Text("Account: \(jid)")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -316,6 +419,8 @@ struct ContactsView: View {
     @State private var showingInvitation = false       //isaCloud: invite someone (moved here from the add contact screen)
     @State private var showingQRCodeScanner = false    //isaCloud: add via QR code (moved here from the add contact screen)
     @State private var selectedContactForContactDetails: MLContact? = nil
+    @State private var inviteJoinError: String? = nil     //isaCloud: why accepting a pending invite failed (shown in an alert)
+    @State private var circleFilter: IsaCloudCircleTag? = nil     //isaCloud circles: only the contacts and rooms of this circle (by its id), on top of the other filters
     private let delegate: SheetDismisserProtocol
     private let dismissWithContact: (MLContact) -> ()
 
@@ -355,18 +460,35 @@ struct ContactsView: View {
         }
     }
 
-    //isaCloud: requests are shown for "all" and "contacts", and not while searching
+    //isaCloud: requests are shown for "all" and "contacts", and not while searching or filtering by a circle
     private var showRequests: Bool {
-        return !contacts.requests.isEmpty && searchText.isEmpty && (filter == .all || filter == .contacts)
+        return !contacts.requests.isEmpty && searchText.isEmpty && circleFilter == nil && (filter == .all || filter == .contacts)
     }
 
-    //isaCloud: pending group and channel invites are shown for "all", "groups" and "channels", and not while searching
+    //isaCloud: pending group and channel invites are shown for "all", "groups" and "channels", and not while searching or filtering by a circle
     private var showInvites: Bool {
-        return !contacts.invites.isEmpty && searchText.isEmpty && (filter == .all || filter == .groups || filter == .channels)
+        return !contacts.invites.isEmpty && searchText.isEmpty && circleFilter == nil && (filter == .all || filter == .groups || filter == .channels)
+    }
+
+    //isaCloud circles: a pending invite is a circle invite when it has the id and the name of its circle (see PendingInviteRow.isCircle)
+    private static func isCircleInvite(_ invite: NSDictionary) -> Bool {
+        let circleId = invite["circle_id"] as? String ?? ""
+        let circleName = invite["circle_name"] as? String ?? ""
+        return !circleId.isEmpty && !circleName.isEmpty
+    }
+    private var circleInvites: [NSDictionary] { contacts.invites.filter { ContactsView.isCircleInvite($0) } }
+    private var roomInvites: [NSDictionary] { contacts.invites.filter { !ContactsView.isCircleInvite($0) } }
+
+    //isaCloud circles: the contact or room has a tag of the circle of the filter (same account and same circle id)
+    private func matchesCircle(_ contact: MLContact) -> Bool {
+        guard let circle = circleFilter else {
+            return true
+        }
+        return contacts.tags(for: contact).contains { $0.id == circle.id }
     }
 
     private var searchResults: [MLContact] {
-        return contactList.filter { matchesFilter($0) && (searchText.isEmpty || searchMatchesContact(contact: $0, search: searchText)) }
+        return contactList.filter { matchesFilter($0) && matchesCircle($0) && (searchText.isEmpty || searchMatchesContact(contact: $0, search: searchText)) }
     }
 
     //isaCloud: the account breaks the tie of the same contact or room in several accounts (the contacts come from a Set, without order)
@@ -421,32 +543,76 @@ struct ContactsView: View {
                 }
             }
             //isaCloud: the pending invites come right after the contact requests
-            if showInvites {
+            //isaCloud circles: the circle invites have a section of their own, before the group and channel invites, with a tinted background
+            if showInvites && !circleInvites.isEmpty {
                 Section {
-                    ForEach(contacts.invites, id: \.self) { invite in
-                        PendingInviteRow(invite: invite, onJoined: dismissWithContact)
+                    ForEach(circleInvites, id: \.self) { invite in
+                        PendingInviteRow(invite: invite, onJoined: dismissWithContact, onJoinFailed: { message in inviteJoinError = message })
+                            .listRowBackground(Color("isaCloudPink").opacity(0.08))
                     }
                 } header: {
-                    Text("Group and channel invites (\(contacts.invites.count))")
+                    Text("Circle invites (\(circleInvites.count))")
+                }
+            }
+            if showInvites && !roomInvites.isEmpty {
+                Section {
+                    ForEach(roomInvites, id: \.self) { invite in
+                        PendingInviteRow(invite: invite, onJoined: dismissWithContact, onJoinFailed: { message in inviteJoinError = message })
+                    }
+                } header: {
+                    Text("Group and channel invites (\(roomInvites.count))")
                 }
             }
             ForEach(searchResults, id: \.self) { contact in
-                ContactViewEntry(contact: contact, selectedContactForContactDetails: $selectedContactForContactDetails, dismissWithContact: dismissWithContact)
+                //isaCloud circles: tapping a tag of the row filters by that circle; tapping the same tag again clears the filter
+                ContactViewEntry(contact: contact, selectedContactForContactDetails: $selectedContactForContactDetails, dismissWithContact: dismissWithContact, circleTags: contacts.tags(for: contact), onCircleTap: { tag in
+                    circleFilter = (circleFilter?.id == tag.id) ? nil : tag
+                })
             }
         }
         .animation(.default, value: contactList)
+        //isaCloud circles: the filter goes away with its circle when the cache no longer has it
+        .onChange(of: contacts.circleTags) { _, circleTags in
+            guard let circle = circleFilter else {
+                return
+            }
+            let stillThere = circleTags.values.contains { tags in tags.contains { $0.id == circle.id } }
+            if !stillThere {
+                circleFilter = nil
+            }
+        }
         .navigationTitle(Text("Contacts"))
         .navigationBarTitleDisplayMode(.inline) //isaCloud: inline, like the title of the home screen
         .safeAreaInset(edge: .top, spacing: 0) {
-            //isaCloud: one list for contacts, groups and channels, switched by this control
-            Picker("Filter", selection: $filter) {
-                ForEach(ContactsFilter.allCases) { option in
-                    Text(option.title).tag(option)
+            VStack(spacing: 0) {
+                //isaCloud: one list for contacts, groups and channels, switched by this control
+                Picker("Filter", selection: $filter) {
+                    ForEach(ContactsFilter.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                //isaCloud circles: the strip of the circle filter, under the picker; the X clears it
+                if let circle = circleFilter {
+                    HStack {
+                        Image(systemName: IsaCloudCircles.symbol(circle.icon))
+                        Text("Circle: \(circle.name)")
+                        Spacer()
+                        Button {
+                            circleFilter = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .accessibilityLabel("Clear circle filter")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Color("isaCloudPink"))
+                    .padding(.horizontal)
+                    .padding(.bottom, 8)
                 }
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
             .background(.bar)
         }
         .listStyle(.plain)
@@ -532,6 +698,12 @@ struct ContactsView: View {
         }
         .navigationDestination(isPresented: $showingPublicChannels) {
             PublicChannelsView(dismissWithContact: dismissWithContact)
+        }
+        //isaCloud: a pending invite that could not be joined (the reason comes from MLMucProcessor, see PendingInviteRow.accept)
+        .alert(Text("Could not join"), isPresented: Binding(get: { inviteJoinError != nil }, set: { if !$0 { inviteJoinError = nil } })) {
+            Button("OK", role: .cancel) { inviteJoinError = nil }
+        } message: {
+            Text(inviteJoinError ?? "")
         }
         .sheet(item: $selectedContactForContactDetails) { selectedContact in
             AnyView(AddTopLevelNavigation(withDelegate: delegate, to: ContactDetails(delegate:delegate, contact:ObservableKVOWrapper<MLContact>(selectedContact))))
@@ -652,6 +824,8 @@ class Contacts: ObservableObject {
     @Published var requestCount: Int
     @Published var requests: [MLContact]       //isaCloud: the pending contact requests, shown at the top of the list
     @Published var invites: [NSDictionary]     //isaCloud: the pending group and channel invites (DataLayer, table isacloud_pending_invites), shown after the requests
+    //isaCloud circles: the tags of each contact or room that shares a circle with us, key "accountID|jid in lowercase" (never the roster groups)
+    @Published var circleTags: [String: [IsaCloudCircleTag]] = [:]
     private var subscriptions: Set<AnyCancellable> = Set()
 
     init() {
@@ -670,7 +844,12 @@ class Contacts: ObservableObject {
             NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudPendingInvitesUpdated))
                 .receive(on: DispatchQueue.main)
                 .sink() { _ in self.refreshInvites() },
+            //isaCloud circles: the cache of the circles changed (see xmpp.m)
+            NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudCirclesUpdated))
+                .receive(on: DispatchQueue.main)
+                .sink() { _ in self.refreshCircles() },
         ]
+        refreshCircles()
     }
     
     private func refreshContacts() {
@@ -679,9 +858,101 @@ class Contacts: ObservableObject {
         self.requests = requests
         self.requestCount = requests.count
         refreshInvites()
+        refreshCircles()
     }
     
     private func refreshInvites() {
         self.invites = DataLayer.sharedInstance().isaCloudPendingInvites() as [NSDictionary]
     }
+
+    //isaCloud circles: builds the tags from the cache of each account of our contacts; a circle is identified by its circle_id, never by its name
+    private func refreshCircles() {
+        var tagsByKey: [String: [IsaCloudCircleTag]] = [:]
+        let accountIDs = Set(contacts.map { $0.accountID.intValue })
+        for accountID in accountIDs {
+            let circles = DataLayer.sharedInstance().isaCloudCircles(forAccount: NSNumber(value: accountID))
+            for circle in circles {
+                guard let circleId = circle["circle_id"] as? String, let name = circle["name"] as? String else {
+                    continue
+                }
+                let tag = IsaCloudCircleTag(accountID: accountID, circleId: circleId, name: name, icon: circle["icon"] as? String ?? "")
+                //the members and the room of the circle get the tag: the room shows up in the filter too
+                var jids: [String] = []
+                for member in (circle["members"] as? [NSDictionary]) ?? [] {
+                    if let jid = member["jid"] as? String {
+                        jids.append(jid)
+                    }
+                }
+                if let room = circle["room"] as? String {
+                    jids.append(room)
+                }
+                for jid in jids {
+                    tagsByKey["\(accountID)|\(jid.lowercased())", default: []].append(tag)
+                }
+            }
+        }
+        //the order of the tags is the same on every refresh: by name (case-insensitive), then by circle_id
+        let sortedTags = tagsByKey.mapValues { tags in
+            tags.sorted { a, b in
+                let nameA = a.name.lowercased()
+                let nameB = b.name.lowercased()
+                if nameA != nameB {
+                    return nameA < nameB
+                }
+                return a.circleId < b.circleId
+            }
+        }
+        //this runs on every contact refresh: publish only a real change, so the list is not drawn again for nothing
+        if sortedTags != circleTags {
+            circleTags = sortedTags
+        }
+    }
+
+    //isaCloud circles: the circles this contact or room is in, for the account of the contact (none for our own chat)
+    func tags(for contact: MLContact) -> [IsaCloudCircleTag] {
+        if contact.isSelf {
+            return []
+        }
+        return circleTags["\(contact.accountID.intValue)|\(contact.contactJid.lowercased())"] ?? []
+    }
+}
+
+//isaCloud circles: the pill of a circle tag (the same space around the content on every side)
+extension View {
+    func circleTagStyle() -> some View {
+        self
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color("isaCloudPink").opacity(0.15)))
+            .foregroundStyle(Color("isaCloudPink"))
+    }
+}
+
+//isaCloud circles: the SF Symbol of a circle's icon key (the keys of docs/contrato-circulos.md, section 3); an unknown key gets the users symbol
+enum IsaCloudCircles {
+    static func symbol(_ key: String?) -> String {
+        switch key ?? "" {
+        case "home": return "house.fill"
+        case "heart": return "heart.fill"
+        case "users": return "person.2.fill"
+        case "star": return "star.fill"
+        case "briefcase": return "briefcase.fill"
+        case "school": return "graduationcap.fill"
+        case "ball": return "soccerball"
+        case "paw": return "pawprint.fill"
+        case "plane": return "airplane"
+        case "music": return "music.note"
+        default: return "person.2.fill"
+        }
+    }
+}
+
+//isaCloud circles: one circle in the tags of a contact, and the filter of the list. The identity is the account and the circle_id (two circles named "Família" are two tags).
+struct IsaCloudCircleTag: Hashable, Identifiable {
+    let accountID: Int
+    let circleId: String
+    let name: String
+    let icon: String
+    var id: String { "\(accountID)|\(circleId)" }
 }

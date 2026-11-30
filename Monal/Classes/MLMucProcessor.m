@@ -50,6 +50,7 @@
     NSMutableArray* _remoteAvatarQueue;             //isaCloud: waiting requests (dictionaries owner, jid, hash)
     NSDate* _lastPing;
     NSMutableSet* _noUpdateBookmarks;
+    NSMutableDictionary<NSString*, NSString*>* _isaCloudJoinNames;      //isaCloud: room --> its name (or its circle's name) taken from the pending invite we accepted, for the join error texts (memory only)
     NSMutableDictionary<NSString*, NSDate*>* _isaCloudRoomGapSince;             //isaCloud muc-light: light room --> since when it may miss messages (memory only, the oldest one is kept in the database)
     NSMutableDictionary<NSString*, NSDictionary*>* _isaCloudRoomFillInFlight;   //isaCloud muc-light: light room --> @{since, h0, sent} of the archive query in flight (memory only)
     NSMutableSet<NSString*>* _isaCloudRoomFillFailed;                           //isaCloud muc-light: light rooms whose last gap fill failed or that did not join in time (memory only)
@@ -118,6 +119,7 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
     _lastPing = [NSDate date];
     _noUpdateBookmarks = [NSMutableSet new];
     _isaCloudRoomGapSince = [NSMutableDictionary new];
+    _isaCloudJoinNames = [NSMutableDictionary new];
     _isaCloudRoomFillInFlight = [NSMutableDictionary new];
     _isaCloudRoomFillFailed = [NSMutableSet new];
     _isaCloudRoomFillFailedAt = [NSMutableDictionary new];
@@ -415,7 +417,7 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
         //--> allow users to read the last messages before the muc got broken
         
         //isaCloud: this is only temporary and does not stop the app from being used: no banner and no notification (only the log)
-        [self handleBackgroundError:[NSString stringWithFormat:NSLocalizedString(@"Temporary failure to enter Group/Channel: %@", @""), presenceNode.fromUser] forMuc:presenceNode.fromUser withNode:presenceNode];
+        [self handleBackgroundError:[self isaCloudJoinErrorTextForRoom:presenceNode.fromUser node:nil] forMuc:presenceNode.fromUser withNode:nil];
         return;
     }
     else if([presenceNode check:@"/<type=error>"] && ([self isJoining:presenceNode.fromUser] || [self isJoined:presenceNode.fromUser]) && [self getUIHandlerForMuc:presenceNode.fromUser] == nil && ![self isDefinitiveMucJoinError:presenceNode])
@@ -424,7 +426,7 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
         //(no deleteMuc, no bookmarks update: the room stays in favorites and a muc ping/next login retries the join)
         DDLogError(@"Got non-definitive muc error presence of %@ in background: %@", presenceNode.fromUser, [presenceNode findFirst:@"error"]);
         [self removeRoomFromJoining:presenceNode.fromUser];
-        [self handleBackgroundError:[NSString stringWithFormat:NSLocalizedString(@"Temporary failure to enter Group/Channel: %@", @""), presenceNode.fromUser] forMuc:presenceNode.fromUser withNode:presenceNode];
+        [self handleBackgroundError:[self isaCloudJoinErrorTextForRoom:presenceNode.fromUser node:nil] forMuc:presenceNode.fromUser withNode:nil];
         return;
     }
     else if([presenceNode check:@"/<type=error>"] && ([self isJoining:presenceNode.fromUser] || [self isJoined:presenceNode.fromUser]))
@@ -437,7 +439,9 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
         //keep buddy list entry to allow users to read the last messages before the muc got deleted/broken
         [self deleteMuc:presenceNode.fromUser withBookmarksUpdate:YES keepBuddylistEntry:YES];
         
-        [self handleError:[NSString stringWithFormat:NSLocalizedString(@"Failed to enter Group/Channel %@", @""), presenceNode.fromUser] forMuc:presenceNode.fromUser withNode:presenceNode andIsSevere:YES];
+        //isaCloud: a text for people (the room's name and the reason in plain words, see isaCloudJoinErrorTextForRoom:node:), never the address
+        //of the room nor the XMPP condition (so the node is not passed on: it would append the condition to the text)
+        [self isaCloudHandleDefinitiveJoinError:[self isaCloudJoinErrorTextForRoom:presenceNode.fromUser node:presenceNode] forMuc:presenceNode.fromUser];
         return;
     }
     
@@ -641,6 +645,19 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
         return;
     }
     
+    //isaCloud circles: the circle mark (a direct child of the message, outside the x) is trusted only when the room is on the rooms host of our own server
+    //(docs/contrato-circulos.md, section 7.2). Anything else is a plain invite. The name is never logged.
+    MLXMLNode* circleInvite = [messageNode findFirst:@"{urn:xmpp:isacloud:circle:0}circle-invite"];
+    NSString* circleId = circleInvite.attributes[@"circle"];
+    NSString* circleName = [(NSString*)circleInvite.attributes[@"name"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString* circleIcon = circleInvite.attributes[@"icon"];
+    NSString* circleExpires = circleInvite.attributes[@"expires"];
+    NSString* roomsHost = [[_account isaCloudCirclesRoomsHost] lowercaseString];
+    NSString* roomDomain = [[HelperTools splitJid:room][@"host"] lowercaseString];
+    BOOL isCircleInvite = circleInvite != nil && mediated && roomsHost != nil && [roomDomain isEqualToString:roomsHost] && circleId.length > 0 && circleName.length > 0;
+    if(circleInvite != nil && !isCircleInvite)
+        DDLogInfo(@"isaCloud: circle mark not trusted, handled as a normal invite");
+    
     //1. age: the time the invite was sent (delay or MAM), not the time we see it
     NSDate* stamp = [messageNode findFirst:@"{urn:xmpp:delay}delay@stamp|datetime"];
     if(stamp == nil)
@@ -649,6 +666,23 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
     {
         DDLogInfo(@"isaCloud: ignoring invite to %@ from %@: older than 30 days", room, invitedBy);
         return;
+    }
+    
+    //isaCloud circles: a circle invite with no readable or with a past expires is discarded (not the same as the 30 days of the age above)
+    NSNumber* circleExpiresEpoch = nil;
+    if(isCircleInvite)
+    {
+        NSDate* expiresDate = circleExpires != nil ? [HelperTools parseDateTimeString:circleExpires] : nil;
+        if(expiresDate == nil || [expiresDate timeIntervalSinceNow] <= 0)
+        {
+            DDLogInfo(@"isaCloud: ignoring circle invite to %@ from %@: expired or without a valid expires", room, invitedBy);
+            return;
+        }
+        circleExpiresEpoch = [NSNumber numberWithLongLong:(long long)[expiresDate timeIntervalSince1970]];
+        //an icon outside the known keys shows as users
+        NSSet* knownIcons = [NSSet setWithObjects:@"home", @"heart", @"users", @"star", @"briefcase", @"school", @"ball", @"paw", @"plane", @"music", nil];
+        if(circleIcon == nil || ![knownIcons containsObject:circleIcon])
+            circleIcon = @"users";
     }
     
     //2. who invited: an occupant jid of the room (sala@conference/nick) means we cannot tell who it was, so it counts as an unknown inviter
@@ -676,7 +710,8 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
         }
         known = inviteFrom.isSubscribedFrom || inviteFrom.isSubscribedTo || inviteFrom.isInRoster;
     }
-    if(!known && ![[HelperTools defaultsDB] boolForKey:@"isacloudShowInvitesFromStrangers"])
+    //isaCloud circles: a circle invite skips only this stranger filter, the rest of the rules still apply
+    if(!known && !isCircleInvite && ![[HelperTools defaultsDB] boolForKey:@"isacloudShowInvitesFromStrangers"])
     {
         DDLogInfo(@"isaCloud: ignoring invite to %@ from %@: the inviter is not a contact and invites from strangers are off", room, invitedBy);
         return;
@@ -694,6 +729,13 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
         return;
     }
     
+    //isaCloud circles: already in this circle (from the cache of the circles, see docs/contrato-circulos.md, section 4): nothing to do
+    if(isCircleInvite && [[DataLayer sharedInstance] isaCloudCircleForRoom:room andAccount:_account.accountID] != nil)
+    {
+        DDLogInfo(@"isaCloud: ignoring circle invite to %@: we are already in the circle", room);
+        return;
+    }
+    
     //7. limit of pending invites per account, updating one that is already pending is always allowed
     if([[DataLayer sharedInstance] isaCloudPendingInviteForRoom:room andAccount:_account.accountID] == nil && [[DataLayer sharedInstance] isaCloudPendingInviteCountForAccount:_account.accountID] >= 50)
     {
@@ -704,6 +746,11 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
     //8. store it (one per room: a newer invite replaces who invited and the password) and tell the ui
     NSNumber* receivedAt = [NSNumber numberWithLongLong:(long long)([stamp timeIntervalSince1970] * 1000)];
     [[DataLayer sharedInstance] isaCloudSavePendingInviteForRoom:room account:_account.accountID invitedBy:invitedBy password:password receivedAt:receivedAt mediated:mediated];
+    //isaCloud circles: the circle data of a circle invite; a plain invite clears what an older circle invite of the same room left
+    if(isCircleInvite)
+        [[DataLayer sharedInstance] isaCloudSetPendingInviteCircle:circleId name:circleName icon:circleIcon expires:circleExpiresEpoch forRoom:room andAccount:_account.accountID];
+    else
+        [[DataLayer sharedInstance] isaCloudSetPendingInviteCircle:nil name:nil icon:nil expires:nil forRoom:room andAccount:_account.accountID];
     DDLogInfo(@"isaCloud: pending invite to %@ from %@ saved (mediated: %@)", room, invitedBy, mediated ? @"yes" : @"no");
     [[MLNotificationQueue currentQueue] postNotificationName:kMonalIsaCloudPendingInvitesUpdated object:_account userInfo:nil];
 }
@@ -713,6 +760,15 @@ static NSString* const kIsaCloudGuideRoom = @"guiaxmpp@conference.isacloud.cc";
 {
     room = [room lowercaseString];
     //isaCloud TODO password: the invite's password is kept in the pending invite, but Monal has no join with a password yet
+    //the name of the room (or of its circle) for the error texts, before the pending invite goes away
+    NSDictionary* invite = [[DataLayer sharedInstance] isaCloudPendingInviteForRoom:room andAccount:_account.accountID];
+    NSString* inviteName = [invite[@"circle_name"] isKindOfClass:[NSString class]] ? invite[@"circle_name"] : nil;
+    if(inviteName.length == 0)
+        inviteName = [invite[@"room_name"] isKindOfClass:[NSString class]] ? invite[@"room_name"] : nil;
+    @synchronized(_stateLockObject) {
+        if(inviteName.length > 0)
+            _isaCloudJoinNames[room] = inviteName;
+    }
     [[DataLayer sharedInstance] isaCloudDeletePendingInviteForRoom:room andAccount:_account.accountID];
     if([[DataLayer sharedInstance] isArchivedBuddy:room forAccount:_account.accountID])
         [[DataLayer sharedInstance] unarchiveBuddy:room forAccount:_account.accountID];
@@ -1188,6 +1244,9 @@ $$
                 //we joined successfully --> add muc to our favorites (this will use the already up to date nick from buddylist db table)
                 //and update bookmarks if this was the first time we joined this muc
                 [[DataLayer sharedInstance] addMucFavorite:node.fromUser forAccountID:_account.accountID andMucNick:nil];
+                //isaCloud circles: a room of our rooms host that is not in the circles cache yet: read the circles again (the server's change notice may have been lost)
+                if([[[HelperTools splitJid:node.fromUser][@"host"] lowercaseString] isEqualToString:[[_account isaCloudCirclesRoomsHost] lowercaseString]] && [[DataLayer sharedInstance] isaCloudCircleForRoom:node.fromUser andAccount:_account.accountID] == nil)
+                    [_account isaCloudRefreshCircles];
                 @synchronized(_stateLockObject) {
                     DDLogVerbose(@"_firstJoin set: %@\n_noUpdateBookmarks set: %@", _firstJoin, _noUpdateBookmarks);
                     //only update bookmarks on first join AND if not requested otherwise (batch join etc.)
@@ -1862,7 +1921,7 @@ $$instance_handler(handleDiscoResponse, account.mucProcessor, $$ID(xmpp*, accoun
         
         //isaCloud: this is only temporary and does not stop the app from being used: no banner and no notification (only the log)
         //(the same as for the error presence above: a room of another server that does not answer would show a banner at every ping)
-        [self handleBackgroundError:[NSString stringWithFormat:NSLocalizedString(@"Temporary failure to enter Group/Channel: %@", @""), roomJid] forMuc:roomJid withNode:iqNode];
+        [self handleBackgroundError:[self isaCloudJoinErrorTextForRoom:roomJid node:nil] forMuc:roomJid withNode:nil];
         return;
     }
     else if([iqNode check:@"/<type=error>"] && [self getUIHandlerForMuc:roomJid] == nil && ![self isDefinitiveMucJoinError:iqNode])
@@ -1871,7 +1930,7 @@ $$instance_handler(handleDiscoResponse, account.mucProcessor, $$ID(xmpp*, accoun
         DDLogError(@"Querying muc info returned a non-definitive error in background: %@", [iqNode findFirst:@"error"]);
         [self decrementNameChange:iqNode.fromUser];
         [self removeRoomFromJoining:iqNode.fromUser];
-        [self handleBackgroundError:[NSString stringWithFormat:NSLocalizedString(@"Temporary failure to enter Group/Channel: %@", @""), roomJid] forMuc:roomJid withNode:iqNode];
+        [self handleBackgroundError:[self isaCloudJoinErrorTextForRoom:roomJid node:nil] forMuc:roomJid withNode:nil];
         return;
     }
     else if([iqNode check:@"/<type=error>"])
@@ -1885,7 +1944,9 @@ $$instance_handler(handleDiscoResponse, account.mucProcessor, $$ID(xmpp*, accoun
         //keep buddy list entry to allow users to read the last messages before the muc got deleted/broken
         [self deleteMuc:iqNode.fromUser withBookmarksUpdate:YES keepBuddylistEntry:YES];
         
-        [self handleError:[NSString stringWithFormat:NSLocalizedString(@"Failed to enter Group/Channel %@", @""), roomJid] forMuc:roomJid withNode:iqNode andIsSevere:YES];
+        //isaCloud: the disco#info before the join is where a closed room (a cancelled or expired circle invite, for example) refuses us first;
+        //a text for people, as for the error presence (see isaCloudJoinErrorTextForRoom:node:)
+        [self isaCloudHandleDefinitiveJoinError:[self isaCloudJoinErrorTextForRoom:roomJid node:iqNode] forMuc:roomJid];
         return;
     }
     
@@ -1904,7 +1965,8 @@ $$instance_handler(handleDiscoResponse, account.mucProcessor, $$ID(xmpp*, accoun
         //AND: to not auto-delete contact list entries via malicious xmpp:?join links
         [self deleteMuc:iqNode.fromUser withBookmarksUpdate:YES keepBuddylistEntry:YES];
     
-        [self handleError:[NSString stringWithFormat:NSLocalizedString(@"Failed to enter Group/Channel %@: This is not a Group/Channel!", @""), iqNode.fromUser] forMuc:iqNode.fromUser withNode:nil andIsSevere:YES];
+        //isaCloud: plain words and no address (see isaCloudJoinErrorTextForRoom:node:)
+        [self handleError:NSLocalizedString(@"Could not enter: this address is not a group or a channel.", @"isaCloud: join error") forMuc:iqNode.fromUser withNode:nil andIsSevere:YES];
         return;
     }
     
@@ -2819,12 +2881,102 @@ $$
 
 //isaCloud: like handleError:..., but for errors of things that run in the background: a ui that waits for this room still gets the error,
 //otherwise it is only logged (no banner, no notification)
+//isaCloud: a definitive join error. With someone waiting for it (the accept of an invite) the UI handler shows it; a circle room refusing a
+//background join (rejoin from favorites at login, after we left the circle, were removed or the app died while accepting) only goes to
+//the log: the room is already out of the favorites and the circle list tells the rest, a red banner would only scare people
+-(void) isaCloudHandleDefinitiveJoinError:(NSString*) description forMuc:(NSString*) room
+{
+    NSString* roomsHost = [[_account isaCloudCirclesRoomsHost] lowercaseString];
+    BOOL isCircleRoom = roomsHost != nil && [[[HelperTools splitJid:room][@"host"] lowercaseString] isEqualToString:roomsHost];
+    if([self getUIHandlerForMuc:room] == nil && isCircleRoom)
+    {
+        DDLogWarn(@"isaCloud circles: background join of circle room %@ refused, not showing it: %@", room, description);
+        [HelperTools postQuietError:description withNode:nil andAccount:_account];
+        return;
+    }
+    [self handleError:description forMuc:room withNode:nil andIsSevere:YES];
+}
+
 -(void) handleBackgroundError:(NSString*) description forMuc:(NSString*) room withNode:(XMPPStanza* _Nullable) node
 {
     if([self getUIHandlerForMuc:room] != nil)
         [self handleError:description forMuc:room withNode:node andIsSevere:NO];
     else
         [HelperTools postQuietError:description withNode:node andAccount:_account];
+}
+
+//isaCloud: the name of a room for the texts people read, nil when we only know its address (a private group's address is a random string)
+-(NSString* _Nullable) isaCloudReadableNameOfRoom:(NSString*) room
+{
+    room = [room lowercaseString];
+    NSString* name = nil;
+    @synchronized(_stateLockObject) {
+        name = _isaCloudJoinNames[room];
+    }
+    if(name.length == 0)
+        name = [[DataLayer sharedInstance] isaCloudCircleForRoom:room andAccount:_account.accountID][@"name"];
+    if(name.length == 0)
+    {
+        NSString* displayName = [MLContact createContactFromJid:room andAccountID:_account.accountID].contactDisplayName;
+        NSString* localPart = [HelperTools splitJid:room][@"node"];
+        if(displayName.length > 0 && ![displayName.lowercaseString isEqualToString:room] && ![displayName.lowercaseString isEqualToString:localPart.lowercaseString])
+            name = displayName;
+    }
+    return name.length > 0 ? name : nil;
+}
+
+//isaCloud: why we could not enter a room, for people who know nothing about XMPP: the name of the room (never its address) and the reason in plain
+//words, never the XMPP condition. A circle room refusing with registration-required means the invite was cancelled or expired (docs/contrato-circulos.md,
+//section 7.4). node nil (or an error we do not know) gives the generic "try again later".
+-(NSString*) isaCloudJoinErrorTextForRoom:(NSString*) room node:(XMPPStanza* _Nullable) node
+{
+    NSString* name = [self isaCloudReadableNameOfRoom:room];
+    NSString* roomsHost = [[_account isaCloudCirclesRoomsHost] lowercaseString];
+    BOOL isCircleRoom = roomsHost != nil && [[[HelperTools splitJid:room][@"host"] lowercaseString] isEqualToString:roomsHost];
+    //the queries of MLXMLNode only take format arguments in attribute values (not in element names), so read the condition's name directly
+    NSString* errorCondition = nil;
+    if(node != nil && [node check:@"/<type=error>"])
+    {
+        MLXMLNode* errorNode = [node findFirst:@"error"];
+        for(MLXMLNode* child in errorNode.children)
+            if([child.attributes[@"xmlns"] isEqualToString:@"urn:ietf:params:xml:ns:xmpp-stanzas"] && ![child.element isEqualToString:@"text"])
+            {
+                errorCondition = child.element;
+                break;
+            }
+    }
+    BOOL (^has)(NSString*) = ^BOOL(NSString* condition) {
+        return [errorCondition isEqualToString:condition];
+    };
+    
+    if(isCircleRoom && has(@"registration-required"))
+    {
+        if(name != nil)
+            return [NSString stringWithFormat:NSLocalizedString(@"The invite to the circle %@ is no longer valid. Ask the person who invited you for a new one.", @"isaCloud circles"), name];
+        return NSLocalizedString(@"This invite is no longer valid. Ask the person who invited you for a new one.", @"isaCloud circles");
+    }
+    
+    NSString* reason;
+    if(has(@"registration-required"))
+        reason = NSLocalizedString(@"Only people who were invited can enter.", @"isaCloud: join error");
+    else if(has(@"forbidden"))
+        reason = NSLocalizedString(@"You are not allowed to enter.", @"isaCloud: join error");
+    else if(has(@"not-authorized"))
+        reason = NSLocalizedString(@"A password is needed to enter.", @"isaCloud: join error");
+    else if(has(@"item-not-found") || has(@"gone"))
+        reason = NSLocalizedString(@"This conversation does not exist anymore.", @"isaCloud: join error");
+    else if(has(@"conflict"))
+        reason = NSLocalizedString(@"Someone is already using your nickname there.", @"isaCloud: join error");
+    else if(has(@"not-allowed"))
+        reason = NSLocalizedString(@"This conversation does not accept you right now.", @"isaCloud: join error");
+    else if(has(@"remote-server-not-found") || has(@"remote-server-timeout"))
+        reason = NSLocalizedString(@"Its server did not answer. Try again later.", @"isaCloud: join error");
+    else
+        reason = NSLocalizedString(@"Try again later.", @"isaCloud: join error");
+    
+    if(name != nil)
+        return [NSString stringWithFormat:NSLocalizedString(@"Could not enter %@. %@", @"isaCloud: join error (name of the room, reason)"), name, reason];
+    return [NSString stringWithFormat:NSLocalizedString(@"Could not enter this conversation. %@", @"isaCloud: join error (reason)"), reason];
 }
 
 -(void) handleError:(NSString*) description forMuc:(NSString*) room withNode:(XMPPStanza*) node andIsSevere:(BOOL) isSevere

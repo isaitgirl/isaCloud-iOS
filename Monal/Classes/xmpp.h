@@ -144,6 +144,13 @@ typedef void (^monal_iq_handler_t)(XMPPIQ* _Nullable);
 -(void) sendChatState:(BOOL) isTyping toContact:(nonnull MLContact*) contact;
 -(void) sendReactions:(NSOrderedSet*) reactions forMessage:(MLMessage*) message;
 
+//isaCloud: circles (namespace urn:xmpp:isacloud:circle:0, docs/contrato-circulos.md). YES when the server of the account announces the feature in its disco#info
+-(BOOL) supportsCircles;
+//isaCloud: the domain where the rooms of the circles live (rooms-host of the disco#info form), nil when the server does not say it
+-(NSString* _Nullable) isaCloudCirclesRoomsHost;
+//isaCloud: reads our circles from the server and replaces the cache with them (no-op without the feature). Only one read runs at a time.
+-(void) isaCloudRefreshCircles;
+
 //isaCloud: scheduled messages (namespace urn:isacloud:schedule:0, docs/analise-mensagem-agendada.md). The server keeps the message until `date`
 //and sends it itself; the text is kept here too, to show it and to put it in the history when its copy comes back (see MLMessageProcessor)
 //YES when the server of the account announces the feature (the disco#info of the account's domain)

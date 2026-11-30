@@ -83,6 +83,13 @@ struct ContactDetails: View {
         return archived
     }
 
+    //isaCloud: a private group (not a channel, not a contact), read with explicit types (see ObservableKVOWrapper)
+    private var isaCloudIsGroup: Bool {
+        let isMuc: Bool = contact.isMuc
+        let mucType: String? = contact.obj.mucType
+        return isMuc && mucType == kMucTypeGroup
+    }
+
     //isaCloud: removes the contact (or group/channel) from the list and leaves it, then dismisses this view
     private func removeFromListAndDismiss() {
         contact.obj.removeFromRoster()      //this will dismiss the chatview via kMonalContactRemoved notification
@@ -263,6 +270,9 @@ struct ContactDetails: View {
                             }
                     }
                     
+                    //isaCloud: a group's address is a random string that means nothing to people (and nobody enters a group by its address): only
+                    //contacts and channels show it (with ObservableKVOWrapper, read with an explicit type)
+                    if !isaCloudIsGroup {
                     Button {
                         UIPasteboard.general.setValue(contact.contactJid as String, forPasteboardType:UTType.utf8PlainText.identifier as String)
                         UIAccessibility.post(notification: .announcement, argument: "JID Copied")
@@ -277,6 +287,7 @@ struct ContactDetails: View {
                         .accessibilityHint("Copies JID")
                     }
                     .buttonStyle(.borderless)
+                    }
                     
 //                     //TODO: wait for account edit to become swiftui
 //                     if contact.isSelf {

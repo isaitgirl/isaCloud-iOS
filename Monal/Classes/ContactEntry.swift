@@ -17,6 +17,8 @@ struct ContactEntry<AdditionalContent: View>: View {
     private var accountJid: String? = nil
     //isaCloud: a label on the right of the row (participation state of groups and channels, "Archived"), only shown in the contacts lists (see showingArchivedLabel)
     private var showsArchivedLabel = false
+    //isaCloud circles: a line under the texts of the contact (the circle tags in the contacts list), aligned with the name and not with the avatar (nil: not shown)
+    private var footer: AnyView? = nil
     
     init(contact:MLContact, selfnotesPrefix: Bool = true, fallback: String? = nil) where AdditionalContent == EmptyView {
         self.init(contact:contact, selfnotesPrefix:selfnotesPrefix, fallback:fallback, additionalContent:{ EmptyView() })
@@ -83,6 +85,9 @@ struct ContactEntry<AdditionalContent: View>: View {
                         }
                         .foregroundColor(Color(UIColor.secondaryLabel))
                         .font(.caption)
+                    }
+                    if let footer = footer {
+                        footer.padding(.top, 2)
                     }
                 }
                 //isaCloud: the state labels sit on the right of the row, in the contacts lists only
@@ -155,6 +160,13 @@ struct ContactEntry<AdditionalContent: View>: View {
     func showingArchivedLabel() -> Self {
         var copy = self
         copy.showsArchivedLabel = true
+        return copy
+    }
+    
+    //isaCloud circles: a line under the texts of the contact, in the same column as the name (see footer)
+    func showingFooter(_ footer: AnyView?) -> Self {
+        var copy = self
+        copy.footer = footer
         return copy
     }
     

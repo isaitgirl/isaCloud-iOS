@@ -117,6 +117,15 @@ static NSMutableDictionary* _typingNotifications;
         return nil;
     }
     
+    //isaCloud circles: a change in one of our circles (docs/contrato-circulos.md, section 5). Only from the domain of our own account: then we read the circles again.
+    //No notification and no message, and no database transaction here (the notification extension passes through this code too).
+    //Before the filter of unknown contacts below: our own domain is never in the roster, and with allowNonRosterContacts off the notice would be dropped
+    if([messageNode check:@"/<type=headline>/{urn:xmpp:isacloud:circle:0}circles-changed"] && [messageNode.from isEqualToString:account.connectionProperties.identity.domain])
+    {
+        [account isaCloudRefreshCircles];
+        return nil;
+    }
+
     NSString* buddyName = [messageNode.fromUser isEqualToString:account.connectionProperties.identity.jid] ? messageNode.toUser : messageNode.fromUser;
     MLContact* possiblyUnknownContact = [MLContact createContactFromJid:buddyName andAccountID:account.accountID];
     
