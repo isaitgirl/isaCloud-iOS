@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "build": 141,
+      "date": "30/11/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "🖼️ Figurinhas e imagens chegam tranquilas mesmo quando o canal arruma a ordem das mensagens ao voltar, sem fechar o app.",
+            "🛠️ Mais estabilidade por dentro, para o app ficar redondinho em segundo plano."
+          ]
+        }
+      ]
+    },
+    {
       "build": 140,
       "date": "28/11/2026",
       "sections": [
