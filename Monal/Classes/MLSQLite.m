@@ -63,6 +63,7 @@ static uint64_t _isaCloudLockWaits = 0;
 static uint64_t _isaCloudLockMaxMs = 0;
 static NSString* _isaCloudLockMaxWaiter = nil;      //who waited (stack) on the longest wait
 static NSString* _isaCloudLockMaxHolders = nil;     //who was holding the write lock at that moment
+static dispatch_queue_t _isaCloudLockStatsQueue(void);
 
 @interface MLSQLite ()
 +(void) recordLockWaitCount:(uint64_t) waits durationMs:(double) durationMs waiter:(NSArray*) waiter holders:(NSDictionary*) holders;
@@ -620,7 +621,12 @@ static NSString* _isaCloudLockMaxHolders = nil;     //who was holding the write 
         @synchronized(currentTransactions) {
             holders = [currentTransactions copy];
         }
-        [MLSQLite recordLockWaitCount:failedAttempts durationMs:(CFAbsoluteTimeGetCurrent() - waitStart) * 1000.0 waiter:[NSThread callStackSymbols] holders:holders];
+        //isaCloud: C41, only the cheap captures happen here; the symbolization runs outside the transaction (see _isaCloudLockStatsQueue)
+        double waitedMs = (CFAbsoluteTimeGetCurrent() - waitStart) * 1000.0;
+        NSArray* waiter = [NSThread callStackSymbols];
+        dispatch_async(_isaCloudLockStatsQueue(), ^{
+            [MLSQLite recordLockWaitCount:failedAttempts durationMs:waitedMs waiter:waiter holders:holders];
+        });
     }
     @synchronized(currentTransactions) {
         currentTransactions[[self getThreadID]] = [NSThread callStackSymbols];
@@ -664,6 +670,18 @@ static NSString* _isaCloudLockMaxHolders = nil;     //who was holding the write 
     id retval = operations();
     [self endReadTransaction];
     return retval;
+}
+
+//isaCloud: C41, the lock wait statistics symbolize call stacks (dladdr, slow). That must not run inside the transaction that was
+//just started (the app suspended with the SQLite lock held = 0xdead10cc), so it runs on this queue, after the caller moved on
+static dispatch_queue_t _isaCloudLockStatsQueue(void)
+{
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        queue = dispatch_queue_create("im.isacloud.sqlite.lockstats", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
+    });
+    return queue;
 }
 
 //keeps the stack readable and short: only the frames that matter for "who waited" and "who was holding it"
@@ -763,7 +781,12 @@ static NSString* _isaCloudShortStack(NSArray* symbols)
         @synchronized(currentTransactions) {
             holders = [currentTransactions copy];
         }
-        [MLSQLite recordLockWaitCount:failedAttempts durationMs:(CFAbsoluteTimeGetCurrent() - waitStart) * 1000.0 waiter:[NSThread callStackSymbols] holders:holders];
+        //isaCloud: C41, only the cheap captures happen here; the symbolization runs outside the transaction (see _isaCloudLockStatsQueue)
+        double waitedMs = (CFAbsoluteTimeGetCurrent() - waitStart) * 1000.0;
+        NSArray* waiter = [NSThread callStackSymbols];
+        dispatch_async(_isaCloudLockStatsQueue(), ^{
+            [MLSQLite recordLockWaitCount:failedAttempts durationMs:waitedMs waiter:waiter holders:holders];
+        });
     }
     threadData[kSQLiteStartedReadStransaction][_dbFile] = @YES;
     @synchronized(currentTransactions) {

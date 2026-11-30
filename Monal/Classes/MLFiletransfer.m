@@ -198,7 +198,7 @@ static BOOL _isaCloudStoreStateAfterUnfreeze = NO;
 +(void) checkMimeTypeAndSizeForHistoryID:(NSNumber*) historyId
 {
     NSString* url;
-    MLMessage* msg = [MLMessage createMessageFromHistoryID:historyId];
+    MLMessage* msg = [MLMessage isaCloudOptionalMessageFromHistoryID:historyId];
     if(!msg)
     {
         DDLogError(@"historyId %@ does not yield an MLMessage object, aborting", historyId);
@@ -239,7 +239,7 @@ static BOOL _isaCloudStoreStateAfterUnfreeze = NO;
         NSURLSession* session = [HelperTools createEphemeralURLSession];
         [[session dataTaskWithRequest:request completionHandler:^(NSData* _Nullable data __unused, NSURLResponse* _Nullable response, NSError* _Nullable error) {
             //isaCloud: C39, reread the message: the object read before the request does not see changes made while it ran
-            MLMessage* currentMsg = [MLMessage createMessageFromHistoryID:historyId];
+            MLMessage* currentMsg = [MLMessage isaCloudOptionalMessageFromHistoryID:historyId];
             if(currentMsg == nil || currentMsg.retracted || currentMsg.deletedLocally || ![currentMsg.messageType isEqualToString:kMessageTypeFiletransfer])
             {
                 DDLogDebug(@"Ignoring mimeType/size check results because the corresponding message was retracted, deleted or is no longer a file transfer while fetching the headers. historyId = %@", historyId);
@@ -325,7 +325,7 @@ static BOOL _isaCloudStoreStateAfterUnfreeze = NO;
 
 +(void) downloadFileForHistoryID:(NSNumber*) historyId andForceDownload:(BOOL) forceDownload
 {
-    MLMessage* msg = [MLMessage createMessageFromHistoryID:historyId];
+    MLMessage* msg = [MLMessage isaCloudOptionalMessageFromHistoryID:historyId];
     if(!msg)
     {
         DDLogError(@"historyId %@ does not yield an MLMessage object, aborting", historyId);
@@ -370,7 +370,7 @@ static BOOL _isaCloudStoreStateAfterUnfreeze = NO;
 $$class_handler(handleFileDownload, $$ID(NSString*, url), $$ID(NSNumber*, historyId), $_ID(NSURL*, location), $_ID(NSHTTPURLResponse*, response), $_ID(NSError*, error))
     [_expectedDownloadSizes removeObjectForKey:url];
     
-    MLMessage* msg = [MLMessage createMessageFromHistoryID:historyId];
+    MLMessage* msg = [MLMessage isaCloudOptionalMessageFromHistoryID:historyId];
     if(msg == nil || msg.retracted || msg.deletedLocally)
     {
         DDLogDebug(@"Discarding downloaded file because its message was retracted or deleted during the download. historyId = %@", historyId);
@@ -1517,7 +1517,10 @@ $$
 -(void) URLSession:(NSURLSession*) session downloadTask:(NSURLSessionDownloadTask*) downloadTask didWriteData:(int64_t) bytesWritten totalBytesWritten:(int64_t) totalBytesWritten totalBytesExpectedToWrite:(int64_t) totalBytesExpectedToWrite
 {
     NSDictionary* associatedData = [HelperTools unserializeData:[HelperTools dataWithHexString:downloadTask.taskDescription]];
-    MLMessage* msg = [MLMessage createMessageFromHistoryID:associatedData[@"historyId"]];
+    MLMessage* msg = [MLMessage isaCloudOptionalMessageFromHistoryID:associatedData[@"historyId"]];
+    //isaCloud: C40, the message was moved or deleted during the download: no progress to show (handleFileDownload discards the file)
+    if(msg == nil)
+        return;
     xmpp* account = [[MLXMPPManager sharedInstance] getEnabledAccountForID:msg.accountID];
     NSNumber* expectedSize;
     @synchronized(_stateSyncObject) {
@@ -1550,7 +1553,10 @@ $$
     if(totalBytesExpectedToSend > 0)
     {
         NSDictionary* associatedData = [HelperTools unserializeData:[HelperTools dataWithHexString:task.taskDescription]];
-        MLMessage* msg = [MLMessage createMessageFromHistoryID:associatedData[@"historyId"]];
+        MLMessage* msg = [MLMessage isaCloudOptionalMessageFromHistoryID:associatedData[@"historyId"]];
+        //isaCloud: C40, the message is gone: no progress to show
+        if(msg == nil)
+            return;
         xmpp* account = [[MLXMPPManager sharedInstance] getEnabledAccountForID:msg.accountID];
         if(account != nil)      //don't send out update notices for already deleted accounts
             dispatch_async(dispatch_get_main_queue(), ^{

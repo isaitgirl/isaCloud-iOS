@@ -22,6 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface MLMessage : NSObject <NSSecureCoding>
 
 +(MLMessage*) createMessageFromHistoryID:(NSNumber*) historyID;
+//isaCloud: C40, nil when the row is gone (e.g. moved by the muc-light gap fill) instead of the MLAssert of createMessageFromHistoryID:
++(MLMessage* _Nullable) isaCloudOptionalMessageFromHistoryID:(NSNumber* _Nullable) historyID;
 +(NSArray<MLMessage*>*) createMessagesFromHistoryIDs:(NSArray<NSNumber*>*) historyIDs;
 +(MLMessage*) createNewStatusMessageForContact:(MLContact*) contact withText:(NSString*) text;
 -(void) deleteLocally;

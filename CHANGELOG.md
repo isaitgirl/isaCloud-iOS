@@ -2,6 +2,14 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## 0.0.1 (próximo build)
+
+Ainda não enviado (branch `fix/c40-c41-download-movido-e-medicao-banco`).
+
+### Corrigido
+- **C40: SIGABRT no download de um arquivo cuja mensagem o canal leve moveu.** O preenchimento de lacuna (`isaCloudMoveLiveMessagesAfterGapFillInChat`) grava a mensagem com outro `message_history_id`, e os retornos do `NSURLSession` ainda usavam o id antigo: `createMessageFromHistoryID:` disparava o `MLAssert` de `messageDataForHistoryID:`. Novo `+[MLMessage isaCloudOptionalMessageFromHistoryID:]` (confere a linha no banco antes, devolve nil se ela sumiu), usado nos 6 retornos de `MLFiletransfer.m` (HEAD, início e fim do download, progresso de download e de envio). O progresso sem mensagem é ignorado e o fim do download descarta o arquivo, como já fazia para mensagem apagada. Log: "isaCloud C40: message N is gone".
+- **C41: `0xdead10cc` com a medição de espera do banco.** `recordLockWaitCount:` simbolizava pilhas (`dladdr`) logo depois do `BEGIN IMMEDIATE`/`BEGIN DEFERRED`, com a trava do SQLite na mão; agora a simbolização roda na fila serial `im.isacloud.sqlite.lockstats`, fora da transação (`MLSQLite.m`).
+
 ## 0.0.1 (build 140) — 28/11/2026
 
 Enviado ao TestFlight às 16:03 e instalado no `.dev` do iPhone (PR 103).
