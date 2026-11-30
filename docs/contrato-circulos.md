@@ -1,0 +1,335 @@
+# Contrato: círculos (`urn:xmpp:isacloud:circle:0`)
+
+Escrito e **aprovado em 30/11/2026.** É a regra que o servidor (`mod_isacloud_circles`), o isaCloud iOS e o isaCloud Android seguem no fio. Cada um implementa do seu jeito, mas o que vai e vem nos stanzas é igual. Se algo aqui mudar, muda nos três.
+
+Base: `docs/analise-circulos.md` (decisões de 30/11/2026).
+
+## 1. Namespace e versão
+
+- Namespace: **`urn:xmpp:isacloud:circle:0`**. O `:0` é a versão do contrato: mudança que quebra compatibilidade vira `:1`, e o servidor anuncia as duas enquanto houver app antigo.
+- Segue o padrão do `urn:xmpp:isacloud:muc-light:0`, que já está em uso.
+- Os comandos ad-hoc usam o namespace como prefixo: `urn:xmpp:isacloud:circle:0#create`, `#invite` etc. (como o `urn:xmpp:invite#invite`).
+- Observação: o prefixo `urn:xmpp:` é, pela regra da XSF, reservado a namespaces registrados por ela. Na prática não quebra nada, e já temos precedente. Se um dia virar XEP, troca de nome junto com a versão.
+
+## 2. Descoberta
+
+O app pergunta ao **domínio da própria conta** (`disco#info` para `isacloud.im`, por exemplo). Com círculos ativos, a resposta tem:
+
+```xml
+<iq type='result' from='isacloud.im' to='isadora@isacloud.im/iPhone' id='d1'>
+  <query xmlns='http://jabber.org/protocol/disco#info'>
+    …
+    <feature var='urn:xmpp:isacloud:circle:0'/>
+    <x xmlns='jabber:x:data' type='result'>
+      <field var='FORM_TYPE' type='hidden'><value>urn:xmpp:isacloud:circle:0</value></field>
+      <field var='rooms-host'><value>groups.isacloud.cc</value></field>
+      <field var='max-owned'><value>5</value></field>
+      <field var='max-members'><value>20</value></field>
+      <field var='max-invites-per-day'><value>10</value></field>
+    </x>
+  </query>
+</iq>
+```
+
+- **Sem a `feature`, o app esconde tudo de círculos** (menu, etiquetas, textos).
+- **`rooms-host`** é o domínio onde ficam as salas dos círculos: `groups.isacloud.cc` para todos os VirtualHosts. Só o módulo cria salas nele (`restrict_room_creation = true`), e é isso que torna a regra de confiança da seção 7.2 segura. O app usa esse valor para confiar na marca de convite (seção 7) e para reconhecer uma sala de círculo.
+- Os limites vêm do servidor; os apps **não** fixam números no código, só mostram o que vier aqui.
+
+## 3. Conceitos
+
+| Item | Regra |
+|---|---|
+| `id` do círculo | Gerado pelo servidor, opaco, `[A-Za-z0-9_-]{1,32}`. Nunca mostrado. |
+| `name` | 1 a 40 caracteres depois de tirar espaços das pontas, sem quebra de linha. Nomes repetidos são permitidos (duas "Família" acontecem: lado da mãe e lado do pai). |
+| `icon` | Uma chave da lista fixa: `home`, `heart`, `users`, `star`, `briefcase`, `school`, `ball`, `paw`, `plane`, `music`. Cada app mapeia para o ícone nativo (SF Symbols / Material). Chave desconhecida = `users`. |
+| `role` | `owner` (um só), `admin` (vários), `member`. |
+| `room` | JID da sala do círculo, em `rooms-host`. Existe sempre, criada e apagada junto com o círculo. |
+| Host | O círculo pertence ao VirtualHost de quem o criou. Só contas desse host entram. |
+| Vagas | `max-members` conta **membros + convites pendentes**. |
+
+Permissões:
+
+| Ação | owner | admin | member |
+|---|---|---|---|
+| Ver o círculo, membros e pendentes | sim | sim | sim |
+| Convidar (pessoa nova ou conta existente) | sim | sim | sim |
+| Cancelar convite | qualquer um | qualquer um | só os próprios |
+| Renomear / trocar ícone | sim | sim | não |
+| Remover membro | qualquer um | só `member` | não |
+| Promover / rebaixar admin | sim | não | não |
+| Transferir posse | sim | não | não |
+| Apagar o círculo | sim | não | não |
+| Sair | sim (seção 6.9) | sim | sim |
+
+## 4. Leitura: os meus círculos
+
+Um `iq get` para a própria conta (sem `to`) devolve tudo de uma vez. É a **fonte das etiquetas** nos apps: o app **não** deduz círculo pelo grupo do roster, porque nomes podem se repetir.
+
+```xml
+<iq type='get' id='c1'>
+  <circles xmlns='urn:xmpp:isacloud:circle:0'/>
+</iq>
+
+<iq type='result' id='c1' to='isadora@isacloud.im/iPhone'>
+  <circles xmlns='urn:xmpp:isacloud:circle:0' invites-left-today='8'>
+    <circle id='f3k9x2' name='Família' icon='home' role='owner'
+            room='f3k9x2@groups.isacloud.cc'>
+      <member jid='isadora@isacloud.im' role='owner'/>
+      <member jid='mae@isacloud.im' role='admin'/>
+      <member jid='pai@isacloud.im' role='member'/>
+      <pending id='inv-7Qa' kind='existing' jid='vo.lurdes@isacloud.im'
+               invited-by='isadora@isacloud.im' expires='2026-12-07T14:00:00Z'/>
+      <pending id='inv-2Zk' kind='new'
+               invited-by='mae@isacloud.im' expires='2026-12-06T09:30:00Z'/>
+    </circle>
+    <circle id='q81mzt' name='Vôlei de quinta' icon='ball' role='member'
+            room='q81mzt@groups.isacloud.cc'>
+      …
+    </circle>
+  </circles>
+</iq>
+```
+
+- `role` no `<circle>` é o **meu** papel naquele círculo.
+- `<pending kind='new'>` é convite de pessoa nova (link): não tem `jid`. `kind='existing'` tem o `jid` convidado.
+- Sem círculos: `<circles/>` vazio. Sem suporte: erro `service-unavailable`.
+- **Quando buscar:** depois do login (com o roster já carregado) e sempre que chegar o aviso da seção 5. O app guarda em cache e mostra o cache enquanto não chega a resposta.
+
+## 5. Aviso de mudança
+
+Quando algo muda num círculo (entrou ou saiu alguém, papel, nome, ícone, convite criado, cancelado ou expirado, círculo apagado), o servidor manda para **todas as sessões online de todos os membros**:
+
+```xml
+<message type='headline' from='isacloud.im' to='pai@isacloud.im'>
+  <circles-changed xmlns='urn:xmpp:isacloud:circle:0' circle='f3k9x2'/>
+</message>
+```
+
+- O app só aceita esse aviso com `from` igual ao **domínio da própria conta**.
+- Ao receber, refaz a leitura da seção 4. Não mostra notificação, não cria conversa.
+- Sem `<body>` e `type='headline'`: não entra no MAM nem gera push. Quem estava offline se atualiza pela leitura no login.
+- Quem sai ou é removido também recebe o aviso (e, na leitura, o círculo some).
+
+## 6. Ações (comandos ad-hoc, XEP-0050)
+
+Regras comuns:
+
+- Os comandos aparecem em `disco#items` do domínio da conta, nó `http://jabber.org/protocol/commands`.
+- **Uma ida e volta:** o app manda o `execute` **já com o formulário preenchido** (`<x type='submit'>`) e recebe `status='completed'`. O servidor também aceita o fluxo padrão em dois passos (execute → formulário → submit), para clientes genéricos (Gajim, Converse) usarem pelo menu de comandos.
+- Toda resposta de sucesso traz um `<note type='info'>` em pt-BR (para clientes genéricos) e, quando há algo a devolver, um formulário `type='result'`.
+- Erros: seção 9.
+
+Exemplo de ida e volta (os outros comandos seguem o mesmo formato):
+
+```xml
+<iq type='set' to='isacloud.im' id='a1'>
+  <command xmlns='http://jabber.org/protocol/commands'
+           node='urn:xmpp:isacloud:circle:0#create' action='execute'>
+    <x xmlns='jabber:x:data' type='submit'>
+      <field var='FORM_TYPE' type='hidden'><value>urn:xmpp:isacloud:circle:0</value></field>
+      <field var='name'><value>Família</value></field>
+      <field var='icon'><value>home</value></field>
+    </x>
+  </command>
+</iq>
+
+<iq type='result' from='isacloud.im' id='a1'>
+  <command xmlns='http://jabber.org/protocol/commands'
+           node='urn:xmpp:isacloud:circle:0#create' status='completed' sessionid='…'>
+    <note type='info'>Círculo "Família" criado.</note>
+    <x xmlns='jabber:x:data' type='result'>
+      <field var='FORM_TYPE' type='hidden'><value>urn:xmpp:isacloud:circle:0</value></field>
+      <field var='circle'><value>f3k9x2</value></field>
+      <field var='room'><value>f3k9x2@groups.isacloud.cc</value></field>
+    </x>
+  </command>
+</iq>
+```
+
+### 6.1. Tabela dos comandos
+
+Todos os formulários têm `FORM_TYPE` = `urn:xmpp:isacloud:circle:0`.
+
+| Nó (`…#`) | Quem | Campos de entrada | Devolve |
+|---|---|---|---|
+| `create` | qualquer conta | `name`, `icon` | `circle`, `room` |
+| `invite` | membro | `circle` | `uri`, `landing-url`, `expire`, `invite` |
+| `invite-existing` | membro | `circle`, `jid` | `invite`, `expire` |
+| `cancel-invite` | ver seção 3 | `circle`, `invite` | — |
+| `rename` | owner, admin | `circle`, `name` (opcional), `icon` (opcional) | — |
+| `set-role` | owner | `circle`, `jid`, `role` (`admin` ou `member`) | — |
+| `transfer` | owner | `circle`, `jid` | — |
+| `remove` | owner, admin | `circle`, `jid`, `scope` | — |
+| `leave` | qualquer membro | `circle`, `scope` | — |
+| `delete` | owner | `circle`, `scope` | — |
+
+### 6.2. `create`
+
+- Cria o círculo, a sala (nome = nome do círculo, fechada, oculta, persistente) e põe quem criou como `owner` do círculo e da sala, com favorito.
+- Conta contra `max-owned` (círculos em que a conta é `owner`).
+
+### 6.3. `invite` (pessoa nova)
+
+- Cria um convite XEP-0401 de registro, **de uso único**, no host do círculo, com validade de 7 dias.
+- Os campos `uri`, `landing-url` e `expire` têm **o mesmo nome e formato** do `urn:xmpp:invite#invite`, para os dois apps reaproveitarem o parser e a tela de QR. `invite` é o id do pendente (o mesmo de `<pending id>`).
+- Conta contra `max-members` e contra `max-invites-per-day` de quem convidou.
+- A página do convite (`landing-url`) mostra "Fulana te chamou para o círculo Família" e quem já está no círculo.
+- Ao registrar pelo convite: a conta entra no círculo, ganha os contatos de todos (roster push) e o favorito da sala. **O app não faz nada além do registro com `preauth` que já faz.**
+
+### 6.4. `invite-existing` (conta que já existe)
+
+- O servidor confere: mesmo host, conta existe, não está no círculo, não tem convite pendente para esse círculo, vagas e limite diário.
+- Se passar, grava o pendente e manda **o convite da sala** para a pessoa (seção 7).
+- Conta contra `max-members` e `max-invites-per-day`.
+- Se a pessoa bloqueou quem convidou, o servidor responde sucesso e **não entrega** o convite (não revela o bloqueio); o pendente expira sozinho.
+
+### 6.5. `cancel-invite`
+
+- Apaga o pendente. Convite de pessoa nova: o token é invalidado. Convite de conta existente: a entrada na sala passa a ser recusada (a mensagem já entregue fica no app; aceitar dá o erro da seção 7.4).
+
+### 6.6. `rename`
+
+- Muda nome e/ou ícone do círculo e o nome da sala. O grupo do roster de todos os membros muda junto (roster push).
+
+### 6.7. `set-role` e `transfer`
+
+- `set-role`: só entre `admin` e `member`. A afiliação na sala acompanha (`admin` ↔ `member`).
+- `transfer`: o destino vira `owner`, e quem era `owner` vira `admin`. Afiliações na sala acompanham.
+
+### 6.8. `remove`
+
+- `scope` = `circle-only`: sai do círculo e perde a afiliação na sala; os contatos ficam como contatos comuns.
+- `scope` = `all-contacts`: além disso, desfaz os contatos entre a pessoa e cada membro, **menos** os pares que já existiam antes do círculo ou que outro círculo em comum ainda sustenta (análise, seção "Remoção").
+- `admin` não remove `admin` nem `owner`. Ninguém remove o `owner` (precisa de `transfer` antes).
+
+### 6.9. `leave`
+
+- Mesmo `scope` do `remove`, aplicado à própria conta.
+- `owner` saindo: a posse passa para o `admin` mais antigo. Sem `admin` e com outros membros: erro `owner-must-transfer`. Sozinho no círculo: o círculo é apagado.
+
+### 6.10. `delete`
+
+- Apaga o círculo, a sala e os pendentes. `scope` como no `remove`, aplicado a todos os pares do círculo. Padrão nos apps: `circle-only`.
+
+## 7. Convite para conta existente (o que chega no app)
+
+### 7.1. O stanza
+
+É um convite mediado de sala (XEP-0045) **com a marca do círculo**:
+
+```xml
+<message from='f3k9x2@groups.isacloud.cc' to='vo.lurdes@isacloud.im' id='…'>
+  <x xmlns='http://jabber.org/protocol/muc#user'>
+    <invite from='isadora@isacloud.im'>
+      <reason>Convite para o círculo Família. Ao aceitar, vocês vão aparecer nos contatos uns dos outros e ver quando cada um está online.</reason>
+    </invite>
+  </x>
+  <circle-invite xmlns='urn:xmpp:isacloud:circle:0'
+                 circle='f3k9x2' name='Família' icon='home'
+                 invite='inv-7Qa' expires='2026-12-07T14:00:00Z'/>
+</message>
+```
+
+- O `<circle-invite>` fica **fora** do `<x>`, como filho direto da `<message>`.
+- **Convite feito pelo menu normal de "convidar para o grupo" dentro da sala** (apps atuais, fase 1): o servidor intercepta, aplica as mesmas checagens do `invite-existing` e entrega o mesmo stanza acima. Se as checagens falharem, quem convidou recebe o erro da seção 9.
+- O servidor **não** dá afiliação na sala ao convidar (troca o comportamento padrão do Prosody nas salas de círculo).
+
+### 7.2. Regra de confiança no app
+
+O app só trata como convite de círculo quando **as duas** coisas valem:
+
+1. tem o `<circle-invite>`;
+2. o domínio do `from` é igual ao `rooms-host` do servidor da própria conta (seção 2).
+
+Senão, trata como convite de grupo comum (com o filtro de desconhecidos normal).
+
+### 7.3. O que o app faz
+
+| Situação | iOS (`isaCloudHandleInviteToRoom:`) e Android (`PendingInviteManager`) |
+|---|---|
+| Convite de círculo válido | Guarda nas solicitações pendentes, **mesmo se "Mostrar convites de desconhecidos" estiver desligado**. Guarda junto `circle`, `name`, `icon` e `expires`. |
+| Texto da solicitação | "Isadora te chamou para o círculo Família" + o aviso de privacidade do `<reason>`. |
+| `expires` já passou | Descarta, como já faz com convite velho. |
+| Aceitar | Entra na sala, como hoje. Depois refaz a leitura da seção 4. |
+| Recusar | Manda o `<decline>` mediado para a sala, como hoje. |
+| Já está no círculo (leitura da seção 4) | Descarta. |
+
+### 7.4. O que o servidor faz na resposta
+
+- **Entrada na sala com pendente válido:** põe a conta no círculo (contatos com todos, afiliação `member`, favorito), apaga o pendente e manda o aviso da seção 5 a todos.
+- **Entrada sem pendente válido** (expirou, foi cancelado): a sala recusa com `registration-required`, como qualquer sala fechada. O app mostra: "Esse convite não vale mais. Peça um novo a quem te convidou."
+- **`<decline>`:** apaga o pendente, manda o aviso da seção 5 e repassa o `decline` a quem convidou (comportamento padrão da XEP-0045).
+
+## 8. Roster e sala
+
+- **Grupo do roster:** o servidor põe os contatos do círculo no grupo com o nome do círculo. Serve para clientes de fora (Gajim, Dino, Web). **Os apps isaCloud não usam o grupo para decidir etiquetas**; usam a leitura da seção 4.
+- **Etiquetas nos apps:** um contato mostra uma etiqueta por círculo em comum (nome + ícone). Aparecem sempre, sem depender de opção. Tocar na etiqueta filtra a lista por aquele círculo (pelo `id`, não pelo nome).
+- **Contato de círculo apagado na mão:** o servidor não recria o par nos logins seguintes. Antes de apagar, o app avisa: "Fulana continua no círculo Família. Para sair do círculo, use a tela do círculo."
+- **Reconhecer a sala de um círculo:** sala cujo JID está em algum `room` da leitura da seção 4. Na tela da sala, o app mostra "Grupo do círculo Família" com atalho para a tela do círculo.
+- **Sair da sala ≠ sair do círculo.** Sair da sala só tira a presença e o favorito; a afiliação e os contatos continuam. Para sair do círculo é o `leave`.
+
+## 9. Erros
+
+Erros padrão do XMPP, com um elemento específico no namespace quando o app precisa de um texto próprio:
+
+| Condição XMPP | Elemento específico | Quando | Texto sugerido nos apps |
+|---|---|---|---|
+| `forbidden` | — | Papel insuficiente | "Só quem administra o círculo pode fazer isso." |
+| `item-not-found` | `<unknown-circle/>` | Círculo não existe ou a conta não é membro | "Esse círculo não existe mais." |
+| `item-not-found` | `<unknown-account/>` | `jid` não existe no host | "Não achamos essa conta." |
+| `not-acceptable` | `<other-host/>` | `jid` de outro domínio | "Só contas de isacloud.im podem entrar neste círculo." (com o domínio do círculo) |
+| `not-acceptable` | `<invalid-name/>` | Nome vazio, longo demais ou com quebra de linha | "Escolha um nome de até 40 letras." |
+| `conflict` | `<already-member/>` | A pessoa já está no círculo | "Essa pessoa já está no círculo." |
+| `conflict` | `<already-invited/>` | Já há convite pendente para ela | "Já tem um convite esperando resposta dessa pessoa." |
+| `conflict` | `<owner-must-transfer/>` | Dono saindo sem admin para herdar | "Antes de sair, passe o círculo para outra pessoa." |
+| `resource-constraint` | `<members-limit/>` | Vagas esgotadas (membros + pendentes) | "O círculo já tem 20 pessoas, contando os convites." |
+| `resource-constraint` | `<owned-limit/>` | `max-owned` atingido | "Você já criou 5 círculos." |
+| `resource-constraint` | `<daily-limit/>` | `max-invites-per-day` atingido | "Você já mandou todos os convites de hoje. Tente amanhã." |
+| `service-unavailable` | — | Servidor sem círculos | (o app nem mostra a opção) |
+
+Exemplo:
+
+```xml
+<iq type='error' from='isacloud.im' id='a7'>
+  <command xmlns='http://jabber.org/protocol/commands' node='urn:xmpp:isacloud:circle:0#invite-existing'/>
+  <error type='modify'>
+    <not-acceptable xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/>
+    <other-host xmlns='urn:xmpp:isacloud:circle:0'/>
+    <text xmlns='urn:ietf:params:xml:ns:xmpp-stanzas' xml:lang='pt-BR'>Só contas de isacloud.im podem entrar neste círculo.</text>
+  </error>
+</iq>
+```
+
+- Os números nos textos (20, 5) vêm dos limites da seção 2, não fixos.
+- O `<text>` do servidor é só fallback; o app usa o texto próprio quando reconhece o elemento específico.
+
+## 10. Casos de teste iguais nos três lados
+
+1. Criar "Família" → a sala aparece nos favoritos, a leitura mostra o círculo com `role='owner'`.
+2. Convidar pessoa nova → QR/link → registro pelo link → a conta nova já tem os contatos de todos e a sala; todos recebem o aviso e veem a pessoa nova.
+3. Convidar conta existente **que não é contato**, com "Mostrar convites de desconhecidos" **desligado** → a solicitação aparece com o texto de círculo.
+4. Convidar conta existente **que já é contato mútuo** → a solicitação aparece e a entrada **não** acontece sozinha.
+5. Recusar → o pendente some para todos; quem convidou recebe o `decline`.
+6. Aceitar depois de `cancel-invite` → erro "Esse convite não vale mais".
+7. Convite falso: `<circle-invite>` vindo de uma sala fora do `rooms-host` → tratado como convite de grupo comum.
+8. `remove` com `all-contacts` de alguém que já era contato antes → esse par continua.
+9. `remove` com `all-contacts` de alguém que divide outro círculo → esse par continua.
+10. Apagar contato de círculo na mão → não volta no próximo login; continua no círculo.
+11. Sair da sala → continua no círculo e nos contatos.
+12. Dono sai com um admin → o admin vira dono. Dono sai sem admin e com membros → `owner-must-transfer`.
+13. Dois círculos chamados "Família" → duas etiquetas distintas, filtro separado por `id`.
+14. Estourar `max-members` contando pendentes, `max-owned` e `max-invites-per-day` → erros da seção 9.
+15. Conta de outro domínio do nosso servidor (`xmpp.social.br` num círculo de `isacloud.im`) → `other-host`.
+16. App antigo (sem suporte): convite de conta existente aparece como convite de grupo com o `<reason>`; aceitar funciona.
+
+## 11. Transição (a ordem importa)
+
+1. Servidor com o módulo, **antes** dos apps. Os apps atuais já funcionam: convite de pessoa nova pelo link e convite de conta existente pela sala.
+2. iOS e Android no mesmo dia: leitura, aviso, etiquetas, regra de confiança, textos, telas.
+3. Web depois.
+
+## 12. Em aberto
+
+- **Valores dos limites:** proposta inicial `max-owned` = 5, `max-members` = 20, `max-invites-per-day` = 10, validade do convite = 7 dias.
+- **Revelar se a conta existe:** o `<unknown-account/>` diz a um membro se um nome de usuário existe no host. O registro já revela isso, então a proposta é manter.
+- **Nome do namespace:** ver a observação da seção 1.

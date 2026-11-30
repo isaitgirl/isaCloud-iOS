@@ -5,6 +5,18 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - O que está feito, em andamento ou pendente, com datas e resultados de teste, fica no `ROADMAP.md` (toda decisão daqui tem uma linha lá). O histórico de cada build fica no `CHANGELOG.md`.
 - Dados sensíveis ficam em `isaCloud/local/NOTAS-LOCAIS.md`, nunca aqui.
 
+## Círculos de contatos (30/11/2026, planejado)
+
+- **O quê:** qualquer pessoa cria um círculo (ex.: "Família"), convida, e quem entra já nasce com os outros membros nos contatos, sem separar por VirtualHost e sem o `mod_roster_allinall`. Inspirado no Snikket, que só deixa o admin do servidor criar círculos; no isaCloud qualquer conta cria e qualquer membro convida.
+- **Onde:** no servidor (`mod_isacloud_circles` sobre o `mod_groups_internal` da comunidade), porque as inscrições e a sala precisam valer para qualquer cliente. Os apps só oferecem a interface.
+- **Um VirtualHost por círculo:** o convite registra a pessoa no host de quem criou o círculo; contas de outro domínio não entram (o `groups_internal` só funciona dentro de um host).
+- **Conta existente entra pela sala do círculo:** o convite cai nas solicitações pendentes que o iOS e o Android já têm. Descartado o pedido de contato (`subscribe`), porque entre contatos mútuos o servidor aceita sozinho e a pessoa entraria sem consentir.
+- **Sala sempre existe**, no `groups.isacloud.cc` e não no `conference`: lá qualquer um cria sala e poderia forjar a marca de convite em que o app confia.
+- **Etiquetas pela leitura dos círculos, não pelo grupo do roster:** nomes podem se repetir (duas "Família").
+- **Remoção com escolha** (só do círculo ou também dos contatos de todos), com a origem de cada par guardada para não apagar quem já era contato antes ou divide outro círculo.
+- **Métricas anônimas** desde o início (`mod_isacloud_measure_circle`): nada de JID ou nome; círculos identificados só por um comando explícito que fica no log.
+- Detalhes: `docs/analise-circulos.md`; contrato aprovado: `docs/contrato-circulos.md`.
+
 ## Mensagem agendada (27/11/2026)
 
 - **Onde:** o agendamento fica no servidor (`mod_isacloud_schedule` em `isacloud-custom-plugins`, namespace `urn:isacloud:schedule:0`) e os apps só oferecem a interface. Só nos apps a entrega não seria confiável: o iOS não garante horário em segundo plano e a mensagem ficaria presa ao aparelho que agendou.
