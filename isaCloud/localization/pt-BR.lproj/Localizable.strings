@@ -117,7 +117,7 @@
 "Reply" = "Responder";
 "Moderate" = "Moderar";
 "Delete Locally" = "Excluir localmente";
-"Resend" = "Reenviar";
+"Resend" = "Enviar novamente";
 "Retract" = "Excluir para todos";
 "Paste from clipboard" = "Colar da área de transferência";
 "No image on the clipboard" = "Nenhuma imagem na área de transferência";
@@ -451,3 +451,18 @@
 /* GeneralSettings.swift: interruptor de chamadas no Não Perturbe (padrão desligado) */
 "Calls break through Do Not Disturb" = "Chamadas furam o Não Perturbe";
 "When on, a call that arrives with the app closed rings even in Do Not Disturb and other Focus modes. iOS can still block it in Settings → Notifications → isaCloud → Time Sensitive Notifications." = "Com a opção ligada, a chamada que chega com o app fechado toca mesmo no Não Perturbe e nos outros modos de Foco. O iOS ainda pode bloquear em Ajustes → Notificações → isaCloud → Notificações Sensíveis ao Tempo.";
+
+/* ChatView.swift: "Ver erro" no menu da mensagem que não foi enviada (MessageSendError) */
+"Show error" = "Ver erro";
+"Message not sent" = "Mensagem não enviada";
+"You are not in this group at the moment. The app is reconnecting to it: try sending again in a few seconds." = "Você não está na sala no momento. O app está entrando de novo: tente enviar outra vez em alguns segundos.";
+"You are not allowed to send messages here." = "Você não tem permissão para enviar mensagens aqui.";
+"You are not authorized to send this message." = "Você não tem autorização para enviar esta mensagem.";
+"Only members of this group can send messages." = "Só membros desta sala podem enviar mensagens.";
+"The recipient is unavailable or does not accept messages." = "O destinatário está indisponível ou não aceita mensagens.";
+"This address was not found." = "Este endereço não foi encontrado.";
+"The address of the recipient is invalid." = "O endereço do destinatário é inválido.";
+"The server of the recipient was not found." = "O servidor do destinatário não foi encontrado.";
+"The server of the recipient did not answer. Try again later." = "O servidor do destinatário não respondeu. Tente de novo mais tarde.";
+"The server is overloaded. Try again later." = "O servidor está sobrecarregado. Tente de novo mais tarde.";
+"The server refused the message (%@)." = "O servidor recusou a mensagem (%@).";

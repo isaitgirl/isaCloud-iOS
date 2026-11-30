@@ -10,6 +10,12 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - Nada de texto sério ou técnico: sem jargão (OMEMO, SASL, WAL, 0xdead10cc, background task, thread), sem número de crash (C20), sem "passamos a registrar…". Detalhe técnico fica no [CHANGELOG.md](CHANGELOG.md).
 - Se a correção for interna e a pessoa não percebe, escreva algo leve como "🛠️ Mais estabilidade por dentro, para o app ficar redondinho."
 
+## Próximo build
+
+### Novidades
+- 🔎 Mensagem que não foi enviada agora conta o porquê: toque e segure nela e escolha "Ver erro".
+- 🔁 E dá para tentar de novo na hora com "Enviar novamente"; se você tinha saído da sala sem perceber, o app já entra de volta.
+
 ## Build 141 · 30/11/2026
 
 ### Correções

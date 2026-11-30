@@ -319,6 +319,8 @@ struct ChatView: View {
 
     enum MessageAction: MessageMenuAction {
         case copy, quote, forward, share, edit, retract, moderate, delete, resend
+        //isaCloud: shows why a message failed (the "!" alone said nothing), see MessageSendError
+        case showError
         //isaCloud: a received sticker goes to the sticker library (Stickers.swift)
         case saveSticker
         //isaCloud: the creator closes its poll (<poll-closed>, see PollCardRules.canClose)
@@ -348,6 +350,8 @@ struct ChatView: View {
                     NSLocalizedString("Delete Locally", comment: "message menu: removes the message from this device only")
                 case .resend:
                     NSLocalizedString("Resend", comment: "message menu: sends a message that failed again")
+                case .showError:
+                    NSLocalizedString("Show error", comment: "message menu: shows why a message could not be sent")
             }
         }
 
@@ -377,6 +381,8 @@ struct ChatView: View {
                     Image(systemName: "trash")
                 case .resend:
                     Image(systemName: "paperplane")
+                case .showError:
+                    Image(systemName: "exclamationmark.circle")
             }
         }
 
@@ -392,7 +398,7 @@ struct ChatView: View {
                 return [.delete]
             }
             if case .error = message.status {
-                return [.resend, .delete]
+                return [.showError, .resend, .delete]
             }
             var availableActions: [MessageAction] = []
             if message.hasText {
@@ -1957,6 +1963,14 @@ struct ChatView: View {
                             userInfo: ["contact": self.contact.obj]
                         )
                     }
+                case .showError:
+                    let errorType: String? = mlMessage.errorType
+                    let errorReason: String? = mlMessage.errorReason
+                    let description = MessageSendError.describe(errorType: errorType, errorReason: errorReason, isGroup: mlMessage.isMuc)
+                    //(a moment later: an alert shown while the message menu is closing does not appear)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        alertPrompt = AlertPrompt(title: Text("Message not sent"), message: Text(description), dismissLabel: Text("Close"))
+                    }
                 case .resend:
                     //isaCloud: resent at once, without asking first (Isadora, 03/11/2026): "Resend" is already the answer. The question was a
                     //root action sheet, which on iOS 26+ came up as a popover cut down to one line on the navigation bar
@@ -3485,5 +3499,66 @@ struct ReadMarkerLine: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// isaCloud: turns the error a message bounced with into a sentence people understand (the isaCloud Android shows the server text).
+/// MLMessageProcessor stores errorType as "type - condition" (e.g. "cancel - not-acceptable") and errorReason as the <text> of the server,
+/// or "No further error description"; the download errors of MLFiletransfer store a label and a localized text instead
+enum MessageSendError {
+    static func condition(of errorType: String?) -> String? {
+        guard let errorType, let range = errorType.range(of: " - ") else {
+            return nil
+        }
+        let condition = errorType[range.upperBound...].trimmingCharacters(in: .whitespaces)
+        return condition.isEmpty ? nil : condition
+    }
+
+    static func serverText(of errorReason: String?) -> String? {
+        guard let text = errorReason?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            return nil
+        }
+        if text == "No further error description" || text == NSLocalizedString("No further error description", comment: "") {
+            return nil
+        }
+        return text
+    }
+
+    static func describe(errorType: String?, errorReason: String?, isGroup: Bool) -> String {
+        let condition = condition(of: errorType)
+        let text = serverText(of: errorReason)
+        switch condition {
+            case "not-acceptable" where isGroup:
+                return NSLocalizedString("You are not in this group at the moment. The app is reconnecting to it: try sending again in a few seconds.", comment: "message error: the room did not count us as an occupant (XMPP not-acceptable)")
+            case "forbidden":
+                return NSLocalizedString("You are not allowed to send messages here.", comment: "message error: XMPP forbidden")
+            case "not-authorized":
+                return NSLocalizedString("You are not authorized to send this message.", comment: "message error: XMPP not-authorized")
+            case "registration-required":
+                return NSLocalizedString("Only members of this group can send messages.", comment: "message error: XMPP registration-required")
+            case "service-unavailable", "recipient-unavailable":
+                return NSLocalizedString("The recipient is unavailable or does not accept messages.", comment: "message error: XMPP service-unavailable / recipient-unavailable")
+            case "item-not-found":
+                return NSLocalizedString("This address was not found.", comment: "message error: XMPP item-not-found")
+            case "jid-malformed":
+                return NSLocalizedString("The address of the recipient is invalid.", comment: "message error: XMPP jid-malformed")
+            case "remote-server-not-found":
+                return NSLocalizedString("The server of the recipient was not found.", comment: "message error: XMPP remote-server-not-found")
+            case "remote-server-timeout":
+                return NSLocalizedString("The server of the recipient did not answer. Try again later.", comment: "message error: XMPP remote-server-timeout")
+            case "resource-constraint":
+                return NSLocalizedString("The server is overloaded. Try again later.", comment: "message error: XMPP resource-constraint")
+            default:
+                if let text {
+                    return text
+                }
+                if let condition {
+                    return String(format: NSLocalizedString("The server refused the message (%@).", comment: "message error: an XMPP condition without text from the server"), condition)
+                }
+                if let errorType, !errorType.isEmpty {
+                    return errorType
+                }
+                return NSLocalizedString("No further error description", comment: "")
+        }
     }
 }

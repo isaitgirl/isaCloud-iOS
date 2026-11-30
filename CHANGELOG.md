@@ -2,6 +2,15 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+### Adicionado
+- **"Ver erro" no menu da mensagem que não foi enviada.** Até aqui o balão mostrava só o "!" e o motivo ficava no log (30/11/2026, testando os círculos, uma mensagem para uma sala voltou com `not-acceptable` "You are not currently connected to this chat"). O toque longo agora oferece "Ver erro", "Enviar novamente" e "Excluir localmente". O alerta "Mensagem não enviada" usa o novo `MessageSendError` (`ChatView.swift`): lê a condição do `errorType` gravado por `MLMessageProcessor` ("tipo - condição") e troca as mais comuns por frases em pt-BR (`not-acceptable` em sala, `forbidden`, `not-authorized`, `registration-required`, `service-unavailable`/`recipient-unavailable`, `item-not-found`, `jid-malformed`, `remote-server-not-found`, `remote-server-timeout`, `resource-constraint`); as demais mostram o `<text>` do servidor, como o isaCloud Android, ou "O servidor recusou a mensagem (condição)" sem texto. Erros de download do `MLFiletransfer` mostram o texto já gravado.
+
+### Mudado
+- **"Reenviar" passa a se chamar "Enviar novamente"**, como no Android (só a tradução pt-BR mudou; a ação é a mesma, que já respeitava o OMEMO e o tipo de conversa).
+- **Mensagem de sala recusada com `not-acceptable` faz o app reentrar na sala.** Como o Android (`pingAndRejoin`), `MLMessageProcessor` chama `-[MLMucProcessor ping:]` na sala, e a resposta `not-acceptable` do ping já dispara o reingresso; assim "Enviar novamente" funciona alguns segundos depois. Log: "bounced with not-acceptable, pinging room".
+
 ## 0.0.1 (build 141) — 30/11/2026
 
 Enviado ao TestFlight às 13:16 e instalado no `.dev` do iPhone (PR 104).
