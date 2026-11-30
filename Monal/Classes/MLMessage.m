@@ -61,6 +61,23 @@ static NSMutableDictionary* _singletonCache;
     }
 }
 
+//isaCloud: C40, for callbacks that hold a history id for a long time (file transfers): the row may be gone in the meantime
+//(moved by the muc-light gap fill, deleted). The row is checked before the singleton cache on purpose: a cached object outlives
+//its deleted row (up to the delayed dealloc), and the end of a download must not go on with it (hardlink, filetransfer_info).
+//The check and the read are two queries, so a row removed between them still hits the MLAssert, but that window is microseconds
+//instead of the whole download
++(MLMessage* _Nullable) isaCloudOptionalMessageFromHistoryID:(NSNumber* _Nullable) historyID
+{
+    if(historyID == nil)
+        return nil;
+    if([[DataLayer sharedInstance] optionalMessageDataForHistoryID:historyID] == nil)
+    {
+        DDLogWarn(@"isaCloud C40: message %@ is gone (moved or deleted), returning nil", historyID);
+        return nil;
+    }
+    return [self createMessageFromHistoryID:historyID];
+}
+
 +(NSArray<MLMessage*>*) createMessagesFromHistoryIDs:(NSArray<NSNumber*>*) historyIDs
 {
     NSMutableArray* result = [NSMutableArray new];
