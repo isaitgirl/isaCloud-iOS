@@ -395,6 +395,10 @@ extern NSString* const kMessageTypeFiletransfer;
 -(NSUInteger) isaCloudPendingInviteCountForAccount:(NSNumber*) accountID;
 //the pending invites of the enabled accounts (the badge of the contacts button)
 -(NSUInteger) isaCloudPendingInviteCount;
+//isaCloud: YES when the chat already has the line "your group history starts here" (kIsaCloudHistoryStartMessageId)
+-(BOOL) isaCloudHasHistoryStartLineInChat:(NSString*) buddyName onAccount:(NSNumber*) accountID;
+//isaCloud: YES when the last message stored in the chat has this messageid (used to show the undecryptable line only once in a row)
+-(BOOL) isaCloudLastMessageInChat:(NSString*) buddyName onAccount:(NSNumber*) accountID hasMessageId:(NSString*) messageId;
 -(void) isaCloudSavePendingInviteForRoom:(NSString*) room account:(NSNumber*) accountID invitedBy:(NSString*) invitedBy password:(NSString* _Nullable) password receivedAt:(NSNumber*) receivedAtMillis mediated:(BOOL) mediated;
 //YES if there was a pending invite for the room
 -(BOOL) isaCloudDeletePendingInviteForRoom:(NSString*) room andAccount:(NSNumber*) accountID;

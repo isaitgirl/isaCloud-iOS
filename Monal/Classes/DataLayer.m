@@ -2942,6 +2942,22 @@ static NSNumber* isacloudNowMillis(void)
 }
 
 //isaCloud: how many pending invites the enabled accounts have (the badge of the contacts button)
+-(BOOL) isaCloudHasHistoryStartLineInChat:(NSString*) buddyName onAccount:(NSNumber*) accountID
+{
+    return [self.db boolReadTransaction:^{
+        return (BOOL)([self.db executeScalar:@"SELECT 1 FROM message_history WHERE account_id=? AND buddy_name=? AND messageid=? LIMIT 1;" andArguments:@[accountID, buddyName, kIsaCloudHistoryStartMessageId]] != nil);
+    }];
+}
+
+//isaCloud: YES when the last message stored in the chat (the highest message_history_id) has this messageid
+-(BOOL) isaCloudLastMessageInChat:(NSString*) buddyName onAccount:(NSNumber*) accountID hasMessageId:(NSString*) messageId
+{
+    return [self.db boolReadTransaction:^{
+        NSString* lastMessageId = (NSString*)[self.db executeScalar:@"SELECT messageid FROM message_history WHERE account_id=? AND buddy_name=? ORDER BY message_history_id DESC LIMIT 1;" andArguments:@[accountID, buddyName]];
+        return (BOOL)(lastMessageId != nil && [lastMessageId isEqualToString:messageId]);
+    }];
+}
+
 -(NSUInteger) isaCloudPendingInviteCount
 {
     NSNumber* count = [self.db idReadTransaction:^{
