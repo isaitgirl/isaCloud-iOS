@@ -187,6 +187,14 @@ static NSMutableDictionary* _typingNotifications;
             @"errorReason": errorText,
         }];
 
+        //isaCloud: a room answers not-acceptable when it no longer counts us as an occupant ("You are not currently connected to this chat"),
+        //for example after it restarted. Like the isaCloud Android, ping the room: on not-acceptable the ping rejoins it, so "Resend" works
+        if(!isMLhistory && [messageNode check:@"error/{urn:ietf:params:xml:ns:xmpp-stanzas}not-acceptable"] && [[[DataLayer sharedInstance] listMucsForAccount:account.accountID] containsObject:messageNode.fromUser])
+        {
+            DDLogInfo(@"isaCloud: group message '%@' bounced with not-acceptable, pinging room %@ to rejoin if needed", messageNode.id, messageNode.fromUser);
+            [account.mucProcessor ping:messageNode.fromUser];
+        }
+
         return nil;
     }
     

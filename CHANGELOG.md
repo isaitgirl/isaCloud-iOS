@@ -5,6 +5,7 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 ## Próximo build
 
 ### Adicionado
+- **"Ver erro" no menu da mensagem que não foi enviada.** Até aqui o balão mostrava só o "!" e o motivo ficava no log (30/11/2026, testando os círculos, uma mensagem para uma sala voltou com `not-acceptable` "You are not currently connected to this chat"). O toque longo agora oferece "Ver erro", "Enviar novamente" e "Excluir localmente". O alerta "Mensagem não enviada" usa o novo `MessageSendError` (`ChatView.swift`): lê a condição do `errorType` gravado por `MLMessageProcessor` ("tipo - condição") e troca as mais comuns por frases em pt-BR (`not-acceptable` em sala, `forbidden`, `not-authorized`, `registration-required`, `service-unavailable`/`recipient-unavailable`, `item-not-found`, `jid-malformed`, `remote-server-not-found`, `remote-server-timeout`, `resource-constraint`); as demais mostram o `<text>` do servidor, como o isaCloud Android, ou "O servidor recusou a mensagem (condição)" sem texto. Erros de download do `MLFiletransfer` mostram o texto já gravado.
 - **Card de resposta (iOS, branch `feature/card-de-resposta`; PR do fork `isaitgirl/ExyteChat#26`).** Plano em `docs/plano-card-de-resposta-ios.md`, decisão em `docs/decisoes.md`.
   - **Resposta vinculada (XEP-0461):** a primeira citação vira um card dentro do balão (`ReplyCardView`, no fork): barra, autor em negrito, até 3 linhas do texto citado, miniatura de 42 pt quando a foto já está no aparelho, largura de 200 a 280 pt. Toque no card salta para a original e a faz brilhar.
   - **Cores:** no meu balão, fundo preto a 18%; nos balões dos outros, fundo da cor do texto a 8% e barra e autor na cor do meu balão (`messageMyBG`).
@@ -24,6 +25,8 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
   - **Avatar do círculo:** `MLImageManager.m`, com o ícone escolhido e o degradê próprio.
 
 ### Mudado
+- **"Reenviar" passa a se chamar "Enviar novamente"**, como no Android (só a tradução pt-BR mudou; a ação é a mesma, que já respeitava o OMEMO e o tipo de conversa).
+- **Mensagem de sala recusada com `not-acceptable` faz o app reentrar na sala.** Como o Android (`pingAndRejoin`), `MLMessageProcessor` chama `-[MLMucProcessor ping:]` na sala, e a resposta `not-acceptable` do ping já dispara o reingresso; assim "Enviar novamente" funciona alguns segundos depois. Log: "bounced with not-acceptable, pinging room".
 - **Citação com autor (iOS):** toda citação enviada leva o nome de quem escreveu, também em conversa individual (`> Nome: texto`, o mesmo formato do Android). O fallback XEP-0428 continua cobrindo a linha inteira (`ChatInputModel.quote`, `QuoteFormatting.quoteLine`).
 - **Detalhes do grupo e do canal:** sem "Nome do grupo:" e "Assunto do grupo:" (renomear pelo lápis no título, só dona e admin); o assunto aparece sem rótulo, com o lápis no fim ou "Sem assunto" (`ContactDetails.swift`).
 - **Lista de membros:** a própria conta primeiro, com o selo "Você"; depois por papel (dono, admin, moderador, membro, visitante) e por nome sem acento e sem caixa (`MemberList.swift`, `ChannelMemberList.swift`).

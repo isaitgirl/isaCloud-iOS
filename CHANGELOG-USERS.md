@@ -13,6 +13,8 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 ## Próximo build
 
 ### Novidades
+- 🔎 Mensagem que não foi enviada agora conta o porquê: toque e segure nela e escolha "Ver erro".
+- 🔁 E dá para tentar de novo na hora com "Enviar novamente"; se você tinha saído da sala sem perceber, o app já entra de volta.
 - 💬 Respostas agora aparecem num cartãozinho dentro do balão, com quem escreveu e um toque para ir até a mensagem original.
 - 👨‍👩‍👧 Chegaram os Círculos: junte a família ou a turma e todo mundo já aparece nos contatos de todo mundo, com um grupo só de vocês.
 - 🔗 Convide para o círculo por link ou por conta de quem já usa o isaCloud, e a pessoa entra no grupo com um toque.
