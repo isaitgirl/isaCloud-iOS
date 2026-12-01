@@ -1,0 +1,1106 @@
+//
+//  CirclesView.swift
+//  isaCloud
+//
+//  isaCloud circles: the screens of the circles of contacts (docs/contrato-circulos.md, docs/implementacao-circulos-ios.md, step 7).
+//
+
+import SwiftUI
+
+//isaCloud circles: one member of a circle, as the cache has it (jid in lowercase)
+struct IsaCloudCircleMember: Hashable {
+    let jid: String
+    let role: String
+}
+
+//isaCloud circles: a pending invite of a circle (only the ones that have not expired are read)
+struct IsaCloudCirclePending: Hashable {
+    let id: String
+    let kind: String          //"new" (an invite link) or "existing" (an account that already exists)
+    let invitedBy: String     //jid in lowercase
+    let expires: Date
+    let jid: String?          //only for "existing": the account invited, in lowercase
+}
+
+//isaCloud circles: one circle of ours, read from the cache (the commands read the cache again after each success)
+struct IsaCloudCircle: Identifiable, Hashable {
+    let accountID: Int
+    let circleId: String
+    let name: String
+    let icon: String
+    let myRole: String
+    let room: String
+    let members: [IsaCloudCircleMember]
+    let pending: [IsaCloudCirclePending]
+    var id: String { "\(accountID)|\(circleId)" }
+
+    //the circles of the account: by name (case-insensitive), then by circle_id, so the order is the same on every read
+    static func load(for account: xmpp) -> [IsaCloudCircle] {
+        let now = Date()
+        var circles: [IsaCloudCircle] = []
+        for item in DataLayer.sharedInstance().isaCloudCircles(forAccount: account.accountID) {
+            guard let circleId = item["circle_id"] as? String, !circleId.isEmpty else {
+                continue
+            }
+            var members: [IsaCloudCircleMember] = []
+            for member in (item["members"] as? [NSDictionary]) ?? [] {
+                guard let jid = member["jid"] as? String, !jid.isEmpty else {
+                    continue
+                }
+                members.append(IsaCloudCircleMember(jid: jid.lowercased(), role: member["role"] as? String ?? "member"))
+            }
+            var pending: [IsaCloudCirclePending] = []
+            for invite in (item["pending"] as? [NSDictionary]) ?? [] {
+                guard let inviteId = invite["id"] as? String, let expires = invite["expires"] as? NSNumber else {
+                    continue
+                }
+                let expiresDate = Date(timeIntervalSince1970: expires.doubleValue)
+                //an invite that already expired is not shown
+                if expiresDate < now {
+                    continue
+                }
+                pending.append(IsaCloudCirclePending(
+                    id: inviteId,
+                    kind: invite["kind"] as? String ?? "new",
+                    invitedBy: (invite["invited_by"] as? String ?? "").lowercased(),
+                    expires: expiresDate,
+                    jid: (invite["jid"] as? String)?.lowercased()))
+            }
+            circles.append(IsaCloudCircle(
+                accountID: account.accountID.intValue,
+                circleId: circleId,
+                name: item["name"] as? String ?? "",
+                icon: item["icon"] as? String ?? "",
+                myRole: item["role"] as? String ?? "member",
+                room: item["room"] as? String ?? "",
+                members: members,
+                pending: pending))
+        }
+        circles.sort { a, b in
+            let nameA = a.name.lowercased()
+            let nameB = b.name.lowercased()
+            if nameA != nameB {
+                return nameA < nameB
+            }
+            return a.circleId < b.circleId
+        }
+        return circles
+    }
+
+    //isaCloud circles: the circle whose group is this room (nil when the room is not the group of a circle of the account)
+    static func circle(forRoom room: String, account: xmpp) -> IsaCloudCircle? {
+        let lowerRoom = room.lowercased()
+        return load(for: account).first { $0.room.lowercased() == lowerRoom }
+    }
+
+    //the role of a person in the circle, as the person reads it
+    static func roleName(_ role: String) -> String {
+        switch role {
+        case "owner": return NSLocalizedString("Owner", comment: "isaCloud circles: role of the owner")
+        case "admin": return NSLocalizedString("Admin", comment: "isaCloud circles: role of an admin")
+        default: return NSLocalizedString("Member", comment: "isaCloud circles: role of a member")
+        }
+    }
+
+    //owner first, then admins, then members
+    static func roleRank(_ role: String) -> Int {
+        switch role {
+        case "owner": return 0
+        case "admin": return 1
+        default: return 2
+        }
+    }
+}
+
+//isaCloud circles: the name of a contact as people read it; the jid only when there is no name
+func isaCloudCircleContactName(_ contact: MLContact) -> String {
+    let name: String? = contact.contactDisplayName
+    if let name = name, !name.isEmpty {
+        return name
+    }
+    return contact.contactJid
+}
+
+//isaCloud circles: how a person is shown in the circle: "You" for us, otherwise the name of the contact
+func isaCloudCirclePersonName(_ jid: String, account: xmpp) -> String {
+    let lowerJid = jid.lowercased()
+    if lowerJid == account.connectionProperties.identity.jid.lowercased() {
+        return NSLocalizedString("You", comment: "isaCloud circles: us, in the list of people of a circle")
+    }
+    let contact = MLContact.createContact(fromJid: lowerJid, andAccountID: account.accountID)
+    return isaCloudCircleContactName(contact)
+}
+
+//isaCloud circles: the icon of a circle, a symbol in white on a filled pink disc (the same look as the circle invite card of the contacts)
+struct IsaCloudCircleIcon: View {
+    let icon: String
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: IsaCloudCircles.symbol(icon))
+            .font(size >= 64 ? Font.largeTitle : Font.title2)
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Circle().fill(Color("isaCloudPink")))
+            .accessibilityHidden(true)
+    }
+}
+
+//isaCloud circles: the list of our circles, opened from the "+" menu of the contacts. Each circle opens its details.
+struct CirclesView: View {
+    let dismissWithContact: (MLContact) -> ()
+    @State private var accounts: [xmpp]
+    @State private var selectedAccount: Int = 0
+    @State private var circles: [IsaCloudCircle] = []
+    @State private var showingNewCircle = false
+
+    init(dismissWithContact: @escaping (MLContact) -> ()) {
+        self.dismissWithContact = dismissWithContact
+        //only the accounts whose server has the feature
+        self._accounts = State(wrappedValue: (MLXMPPManager.sharedInstance().connectedXMPP as! [xmpp]).filter {
+            $0.supportsCircles()
+        })
+    }
+
+    private var currentAccount: xmpp? {
+        accounts.indices.contains(selectedAccount) ? accounts[selectedAccount] : nil
+    }
+
+    private func reload() {
+        if let account = currentAccount {
+            circles = IsaCloudCircle.load(for: account)
+        } else {
+            circles = []
+        }
+    }
+
+    var body: some View {
+        List {
+            if accounts.count > 1 {
+                Section {
+                    Picker("Use account", selection: $selectedAccount) {
+                        ForEach(accounts.indices, id: \.self) { idx in
+                            Text(accounts[idx].connectionProperties.identity.jid).tag(idx)
+                        }
+                    }
+                }
+            }
+            if let account = currentAccount {
+                if circles.isEmpty {
+                    emptySection
+                } else {
+                    circlesSection(account)
+                }
+            } else {
+                Section {
+                    Text("Circles are not available for this account.")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(Text("Circles"))
+        .navigationBarTitleDisplayMode(.inline)
+        //isaCloud: on iOS 27 the title above disappeared when the screen was opened a second time, so it is also placed in the bar by hand
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Circles").font(.headline)
+            }
+            if currentAccount != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingNewCircle = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .tint(Color("isaCloudPink"))
+                    .accessibilityLabel("Create circle")
+                }
+            }
+        }
+        .sheet(isPresented: $showingNewCircle) {
+            if let account = currentAccount {
+                NavigationStack {
+                    NewCircleView(account: account, editing: nil)
+                }
+            }
+        }
+        .onAppear {
+            reload()
+        }
+        .onChange(of: selectedAccount) {
+            reload()
+        }
+        //isaCloud circles: the cache of the circles changed (see xmpp.m)
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudCirclesUpdated)).receive(on: DispatchQueue.main)) { _ in
+            reload()
+        }
+    }
+
+    //the state without circles: what a circle is for, and the button to create the first one
+    private var emptySection: some View {
+        Section {
+            VStack(spacing: 16) {
+                Image(systemName: "person.3.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(Color("isaCloudPink"))
+                    .accessibilityHidden(true)
+                Text("Bring your family or your group together in a circle: everyone is in everyone's contacts right away.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                Button {
+                    showingNewCircle = true
+                } label: {
+                    Text("Create circle")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color("isaCloudPink"))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
+        }
+    }
+
+    private func circlesSection(_ account: xmpp) -> some View {
+        Section {
+            ForEach(circles) { circle in
+                NavigationLink {
+                    CircleDetailView(account: account, circleId: circle.circleId, dismissWithContact: dismissWithContact)
+                } label: {
+                    HStack(spacing: 12) {
+                        IsaCloudCircleIcon(icon: circle.icon, size: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(circle.name)
+                                .font(.headline)
+                            //one person is "1 person", not "1 people" (two literals, so both stay localized keys)
+                            Group {
+                                if circle.members.count == 1 {
+                                    Text("\(IsaCloudCircle.roleName(circle.myRole)) · 1 person")
+                                } else {
+                                    Text("\(IsaCloudCircle.roleName(circle.myRole)) · \(circle.members.count) people")
+                                }
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+//isaCloud circles: the ten icons of a circle, in the order of the grid. The label is what VoiceOver reads.
+private struct IsaCloudIconChoice: Identifiable {
+    let key: String
+    let label: LocalizedStringKey
+    var id: String { key }
+}
+
+private let isaCloudIconChoices: [IsaCloudIconChoice] = [
+    IsaCloudIconChoice(key: "home", label: "House"),
+    IsaCloudIconChoice(key: "heart", label: "Heart"),
+    IsaCloudIconChoice(key: "users", label: "People"),
+    IsaCloudIconChoice(key: "star", label: "Star"),
+    IsaCloudIconChoice(key: "briefcase", label: "Briefcase"),
+    IsaCloudIconChoice(key: "school", label: "School"),
+    IsaCloudIconChoice(key: "ball", label: "Ball"),
+    IsaCloudIconChoice(key: "paw", label: "Paw"),
+    IsaCloudIconChoice(key: "plane", label: "Plane"),
+    IsaCloudIconChoice(key: "music", label: "Music"),
+]
+
+//isaCloud circles: creates a circle (editing nil) or renames one (editing is the circle). The same form for both.
+struct NewCircleView: View {
+    let account: xmpp
+    let editing: IsaCloudCircle?
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var icon: String
+    @State private var isSaving = false
+    @State private var errorText: String? = nil
+
+    init(account: xmpp, editing: IsaCloudCircle?) {
+        self.account = account
+        self.editing = editing
+        self._name = State(initialValue: editing?.name ?? "")
+        self._icon = State(initialValue: editing?.icon ?? "users")
+    }
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSave: Bool {
+        !trimmedName.isEmpty && !isSaving
+    }
+
+    private var titleKey: LocalizedStringKey {
+        editing == nil ? "Create circle" : "Rename circle"
+    }
+
+    private var saveKey: LocalizedStringKey {
+        editing == nil ? "Create" : "Save"
+    }
+
+    private var failureTitleKey: LocalizedStringKey {
+        editing == nil ? "Could not create the circle" : "Could not save"
+    }
+
+    //the limits come from the server (discovery of the account); they are not written in the code
+    private var maxMembers: Int? {
+        let info: [AnyHashable: Any]? = account.connectionProperties.isaCloudCircleInfo
+        return (info?["max-members"] as? NSNumber)?.intValue
+    }
+
+    private var maxOwned: Int? {
+        let info: [AnyHashable: Any]? = account.connectionProperties.isaCloudCircleInfo
+        return (info?["max-owned"] as? NSNumber)?.intValue
+    }
+
+    private func save() {
+        let newName = trimmedName
+        if let editing = editing {
+            //only what changed is sent; when nothing changed there is nothing to do
+            let changedName: String? = newName != editing.name ? newName : nil
+            let changedIcon: String? = icon != editing.icon ? icon : nil
+            if changedName == nil && changedIcon == nil {
+                dismiss()
+                return
+            }
+            isSaving = true
+            account.isaCloudRenameCircle(editing.circleId, name: changedName, icon: changedIcon) { _, failure in
+                isSaving = false
+                if let failure = failure {
+                    errorText = failure
+                } else {
+                    dismiss()
+                }
+            }
+        } else {
+            isSaving = true
+            account.isaCloudCreateCircleNamed(newName, icon: icon) { _, failure in
+                isSaving = false
+                if let failure = failure {
+                    errorText = failure
+                } else {
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    private func iconButton(_ choice: IsaCloudIconChoice) -> some View {
+        let selected = icon == choice.key
+        return Button {
+            icon = choice.key
+        } label: {
+            Image(systemName: IsaCloudCircles.symbol(choice.key))
+                .font(.title2)
+                .foregroundStyle(selected ? Color.white : Color("isaCloudPink"))
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(selected ? Color("isaCloudPink") : Color("isaCloudPink").opacity(0.15)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(choice.label))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .disabled(isSaving)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Family, Friends, Work…", text: $name)
+                    .disabled(isSaving)
+                    .onChange(of: name) {
+                        //40 characters at most, and no line break
+                        let cleaned = String(name.filter { $0 != "\n" && $0 != "\r" }.prefix(40))
+                        if cleaned != name {
+                            name = cleaned
+                        }
+                    }
+            } header: {
+                Text("Name")
+            }
+            Section {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
+                    ForEach(isaCloudIconChoices) { choice in
+                        iconButton(choice)
+                    }
+                }
+                .padding(.vertical, 4)
+            } footer: {
+                if editing == nil {
+                    Text("People in the circle see when the others are online.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if editing == nil && (maxMembers != nil || maxOwned != nil) {
+                Section {
+                    if let maxMembers = maxMembers {
+                        Text("Up to \(maxMembers) people per circle, counting the invites.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let maxOwned = maxOwned {
+                        Text("You can create up to \(maxOwned) circles.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle(titleKey)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") {
+                    dismiss()
+                }
+                .disabled(isSaving)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                if isSaving {
+                    ProgressView()
+                } else {
+                    Button(saveKey) {
+                        save()
+                    }
+                    .disabled(!canSave)
+                }
+            }
+        }
+        .alert(failureTitleKey, isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
+            Button("OK", role: .cancel) { errorText = nil }
+        } message: {
+            Text(errorText ?? "")
+        }
+    }
+}
+
+//isaCloud circles: the actions that ask first whether it is only from the circle or also from the contacts (contract, sections 6.8 to 6.10)
+enum IsaCloudScopeAction {
+    case remove(IsaCloudCircleMember)
+    case leave
+    case delete
+}
+
+//isaCloud circles: the details of one circle: the header, the invites, the people and the invites waiting for an answer.
+//It reads the cache again on every change of the circles.
+struct CircleDetailView: View {
+    let account: xmpp
+    let circleId: String
+    let dismissWithContact: (MLContact) -> ()
+    @Environment(\.dismiss) private var dismiss
+    @State private var circle: IsaCloudCircle? = nil
+    @State private var loaded = false
+    @State private var invitesLeft: Int? = nil
+    @State private var showingRename = false
+    @State private var inviteToCancel: IsaCloudCirclePending? = nil
+    @State private var cancelError: String? = nil
+    @State private var busy = false                                     //a command is on its way: the screen is disabled
+    @State private var memberToTransfer: IsaCloudCircleMember? = nil   //the owner is asked before handing the circle over
+    @State private var scopeAction: IsaCloudScopeAction? = nil         //remove, leave or delete: asks the scope first
+    @State private var commandError: String? = nil
+    @State private var joiningGroup = false                            //the group is being joined again: the button waits
+
+    //isaCloud circles: the group left the list. It is joined like a pending invite (no roster request for the room), then opened.
+    private func joinGroup(room: String) {
+        joiningGroup = true
+        account.mucProcessor.addUIHandler({ _data in
+            let data = _data as! NSDictionary
+            let success: Bool = (data["success"] as? Bool) ?? false
+            DispatchQueue.main.async {
+                if success {
+                    //the chat opens only once the room is in the buddylist as a muc: before that the contact would be taken for a 1:1 chat
+                    isaCloudWaitForMucJoin(room: room, account: account, attempt: 0, onJoined: { contact in
+                        joiningGroup = false
+                        dismissWithContact(contact)
+                    }, onGaveUp: {
+                        joiningGroup = false
+                        commandError = NSLocalizedString("Unknown error!", comment: "")
+                    })
+                } else {
+                    joiningGroup = false
+                    commandError = data["errorMessage"] as? String ?? NSLocalizedString("Unknown error!", comment: "")
+                }
+            }
+        }, forMuc: room)
+        account.joinMuc(room)
+    }
+
+    private func reload() {
+        circle = IsaCloudCircle.load(for: account).first { $0.circleId == circleId }
+        if let left = DataLayer.sharedInstance().isaCloudCirclesInvitesLeft(forAccount: account.accountID) {
+            invitesLeft = left.intValue
+        } else {
+            invitesLeft = nil
+        }
+        loaded = true
+    }
+
+    private var myJid: String {
+        account.connectionProperties.identity.jid.lowercased()
+    }
+
+    //the owner and the admins can cancel any invite; the others only the invites they made
+    private func canCancel(_ invite: IsaCloudCirclePending, in circle: IsaCloudCircle) -> Bool {
+        circle.myRole == "owner" || circle.myRole == "admin" || invite.invitedBy == myJid
+    }
+
+    private func cancel(_ invite: IsaCloudCirclePending) {
+        account.isaCloudCancelInvite(invite.id, ofCircle: circleId) { _, failure in
+            if let failure = failure {
+                cancelError = failure
+            }
+        }
+    }
+
+    private var isDeleteScope: Bool {
+        if case .delete = scopeAction {
+            return true
+        }
+        return false
+    }
+
+    //the title of the scope dialog: what is removed, left or deleted, and from which circle
+    private func scopeTitle(in circle: IsaCloudCircle) -> LocalizedStringKey {
+        guard let action = scopeAction else {
+            return ""
+        }
+        switch action {
+        case .remove(let member):
+            let name = isaCloudCirclePersonName(member.jid, account: account)
+            return "Remove \(name) from \(circle.name)?"
+        case .leave:
+            return "Leave \(circle.name)?"
+        case .delete:
+            return "Delete \(circle.name)?"
+        }
+    }
+
+    private func transferTitle(_ circle: IsaCloudCircle) -> LocalizedStringKey {
+        guard let member = memberToTransfer else {
+            return ""
+        }
+        let name = isaCloudCirclePersonName(member.jid, account: account)
+        return "Transfer \(circle.name) to \(name)? You will become an admin."
+    }
+
+    //the actions on a person of the circle, as the table of permissions of the contract (section 3); never on me
+    @ViewBuilder
+    private func memberActions(_ member: IsaCloudCircleMember, in circle: IsaCloudCircle) -> some View {
+        if member.jid != myJid {
+            if circle.myRole == "owner" {
+                if member.role == "member" {
+                    Button("Make admin") {
+                        setRole("admin", of: member)
+                    }
+                }
+                if member.role == "admin" {
+                    Button("Remove admin") {
+                        setRole("member", of: member)
+                    }
+                }
+                Button("Transfer the circle") {
+                    memberToTransfer = member
+                }
+                Button("Remove from circle", role: .destructive) {
+                    scopeAction = .remove(member)
+                }
+            } else if circle.myRole == "admin" && member.role == "member" {
+                Button("Remove from circle", role: .destructive) {
+                    scopeAction = .remove(member)
+                }
+            }
+        }
+    }
+
+    //every command ends here: the screen is enabled again; a failure is shown, and a leave or a delete closes the screen
+    private func commandDone(_ failure: String?, dismissOnSuccess: Bool) {
+        busy = false
+        if let failure = failure {
+            commandError = failure
+        } else if dismissOnSuccess {
+            dismiss()
+        }
+    }
+
+    private func setRole(_ role: String, of member: IsaCloudCircleMember) {
+        busy = true
+        account.isaCloudSetRole(role, ofMember: member.jid, inCircle: circleId) { _, failure in
+            commandDone(failure, dismissOnSuccess: false)
+        }
+    }
+
+    private func transfer(_ member: IsaCloudCircleMember) {
+        busy = true
+        account.isaCloudTransferCircle(circleId, to: member.jid) { _, failure in
+            commandDone(failure, dismissOnSuccess: false)
+        }
+    }
+
+    private func run(_ action: IsaCloudScopeAction, alsoContacts: Bool) {
+        busy = true
+        switch action {
+        case .remove(let member):
+            account.isaCloudRemoveMember(member.jid, fromCircle: circleId, alsoContacts: alsoContacts) { _, failure in
+                commandDone(failure, dismissOnSuccess: false)
+            }
+        case .leave:
+            account.isaCloudLeaveCircle(circleId, alsoContacts: alsoContacts) { _, failure in
+                commandDone(failure, dismissOnSuccess: true)
+            }
+        case .delete:
+            account.isaCloudDeleteCircle(circleId, alsoContacts: alsoContacts) { _, failure in
+                commandDone(failure, dismissOnSuccess: true)
+            }
+        }
+    }
+
+    private func pendingTitle(_ invite: IsaCloudCirclePending) -> String {
+        if invite.kind == "existing", let jid = invite.jid, !jid.isEmpty {
+            return isaCloudCirclePersonName(jid, account: account)
+        }
+        return NSLocalizedString("Invite link", comment: "isaCloud circles: an invite made as a link, for a person who is not in the server yet")
+    }
+
+    var body: some View {
+        Group {
+            if let circle = circle {
+                content(circle)
+            } else if loaded {
+                Text("This circle does not exist anymore.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(circle?.name ?? "")
+        .onAppear {
+            reload()
+        }
+        //isaCloud circles: the cache of the circles changed (see xmpp.m)
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudCirclesUpdated)).receive(on: DispatchQueue.main)) { _ in
+            reload()
+        }
+    }
+
+    private func content(_ circle: IsaCloudCircle) -> some View {
+        let room = circle.room
+        let roomContact: MLContact? = room.isEmpty ? nil : MLContact.createContact(fromJid: room, andAccountID: account.accountID)
+        let canOpenGroup = roomContact != nil && DataLayer.sharedInstance().isBuddyMuc(room, forAccount: account.accountID)
+        let canManage = circle.myRole == "owner" || circle.myRole == "admin"
+        let members = circle.members.sorted { a, b in
+            let rankA = IsaCloudCircle.roleRank(a.role)
+            let rankB = IsaCloudCircle.roleRank(b.role)
+            if rankA != rankB {
+                return rankA < rankB
+            }
+            return isaCloudNameIsBefore(isaCloudCirclePersonName(a.jid, account: account), isaCloudCirclePersonName(b.jid, account: account))
+        }
+
+        return List {
+            //the header: the circle, its name, my role, and the actions on the circle itself
+            Section {
+                VStack(spacing: 12) {
+                    IsaCloudCircleIcon(icon: circle.icon, size: 64)
+                    Text(circle.name)
+                        .font(.title2.bold())
+                        .multilineTextAlignment(.center)
+                    Text(IsaCloudCircle.roleName(circle.myRole))
+                        .circleTagStyle()
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                if canManage {
+                    Button {
+                        showingRename = true
+                    } label: {
+                        Label("Rename", systemImage: "pencil")
+                    }
+                }
+                if roomContact != nil, !canOpenGroup {
+                    //isaCloud circles: the group was removed from the list, so it is joined again (as "Join Group" in the contact details) and then opened
+                    Button {
+                        joinGroup(room: room)
+                    } label: {
+                        Label {
+                            Text("Join group")
+                        } icon: {
+                            if joiningGroup {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "person.3.fill")
+                            }
+                        }
+                    }
+                    .disabled(joiningGroup)
+                } else {
+                    Button {
+                        if let roomContact = roomContact {
+                            dismissWithContact(roomContact)
+                        }
+                    } label: {
+                        Label("Open group", systemImage: "bubble.left.and.bubble.right")
+                    }
+                    .disabled(!canOpenGroup)
+                }
+            }
+            //the invites: a new person by a link, or an account that already exists
+            Section {
+                NavigationLink {
+                    CircleInvitationView(account: account, circleId: circleId, circleName: circle.name)
+                } label: {
+                    Label("Invite someone new", systemImage: "qrcode")
+                }
+                NavigationLink {
+                    CircleAddContactView(account: account, circle: circle)
+                } label: {
+                    Label("Add an existing contact", systemImage: "person.badge.plus")
+                }
+            } footer: {
+                if let invitesLeft = invitesLeft {
+                    Text("Invites left: \(invitesLeft)")
+                }
+            }
+            //the people of the circle, owner first; the actions on them follow the table of permissions (contract, section 3)
+            Section {
+                ForEach(members, id: \.self) { member in
+                    HStack {
+                        Text(isaCloudCirclePersonName(member.jid, account: account))
+                        Spacer()
+                        Text(IsaCloudCircle.roleName(member.role))
+                            .foregroundStyle(.secondary)
+                    }
+                    .swipeActions(edge: .trailing) {
+                        memberActions(member, in: circle)
+                    }
+                    .contextMenu {
+                        memberActions(member, in: circle)
+                    }
+                }
+            } header: {
+                Text("People")
+            }
+            //the invites waiting for an answer, only the ones not expired
+            if !circle.pending.isEmpty {
+                Section {
+                    ForEach(circle.pending, id: \.self) { invite in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(pendingTitle(invite))
+                                .font(.body)
+                            Text("Invited by \(isaCloudCirclePersonName(invite.invitedBy, account: account)) · expires on \(invite.expires.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            if canCancel(invite, in: circle) {
+                                Button("Cancel invite", role: .destructive) {
+                                    inviteToCancel = invite
+                                }
+                            }
+                        }
+                        .contextMenu {
+                            if canCancel(invite, in: circle) {
+                                Button("Cancel invite", role: .destructive) {
+                                    inviteToCancel = invite
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Waiting for an answer")
+                }
+            }
+            //leaving (anyone) and deleting (the owner only) ask the scope first
+            Section {
+                Button("Leave circle", role: .destructive) {
+                    scopeAction = .leave
+                }
+                if circle.myRole == "owner" {
+                    Button("Delete circle", role: .destructive) {
+                        scopeAction = .delete
+                    }
+                }
+            }
+        }
+        .disabled(busy)
+        .sheet(isPresented: $showingRename) {
+            NavigationStack {
+                NewCircleView(account: account, editing: circle)
+            }
+        }
+        .confirmationDialog("Cancel this invite?", isPresented: Binding(get: { inviteToCancel != nil }, set: { if !$0 { inviteToCancel = nil } }), titleVisibility: .visible) {
+            Button("Cancel invite", role: .destructive) {
+                if let invite = inviteToCancel {
+                    cancel(invite)
+                }
+                inviteToCancel = nil
+            }
+            Button("Keep", role: .cancel) {
+                inviteToCancel = nil
+            }
+        }
+        .alert("Could not cancel the invite", isPresented: Binding(get: { cancelError != nil }, set: { if !$0 { cancelError = nil } })) {
+            Button("OK", role: .cancel) { cancelError = nil }
+        } message: {
+            Text(cancelError ?? "")
+        }
+        .confirmationDialog(scopeTitle(in: circle), isPresented: Binding(get: { scopeAction != nil }, set: { if !$0 { scopeAction = nil } }), titleVisibility: .visible) {
+            Button("Only from the circle") {
+                if let action = scopeAction {
+                    scopeAction = nil
+                    run(action, alsoContacts: false)
+                }
+            }
+            Button("Also from everyone's contacts", role: .destructive) {
+                if let action = scopeAction {
+                    scopeAction = nil
+                    run(action, alsoContacts: true)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                scopeAction = nil
+            }
+        } message: {
+            if isDeleteScope {
+                Text("The group and the pending invites are deleted too.")
+            }
+            Text("Contacts you had before, or that another circle you share keeps, stay.")
+        }
+        .confirmationDialog(transferTitle(circle), isPresented: Binding(get: { memberToTransfer != nil }, set: { if !$0 { memberToTransfer = nil } }), titleVisibility: .visible) {
+            Button("Transfer the circle") {
+                if let member = memberToTransfer {
+                    memberToTransfer = nil
+                    transfer(member)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                memberToTransfer = nil
+            }
+        }
+        .alert("Could not complete", isPresented: Binding(get: { commandError != nil }, set: { if !$0 { commandError = nil } })) {
+            Button("OK", role: .cancel) { commandError = nil }
+        } message: {
+            Text(commandError ?? "")
+        }
+    }
+}
+
+//isaCloud circles: invites a new person with a link to the circle. The invite is made once, when the screen appears;
+//coming back to the screen does not make another one.
+struct CircleInvitationView: View {
+    let account: xmpp
+    let circleId: String
+    let circleName: String
+    @State private var started = false
+    @State private var loading = true
+    @State private var landing: String? = nil
+    @State private var expires: Date? = nil
+    @State private var errorText: String? = nil
+    @State private var copied = false
+
+    private func invite() {
+        loading = true
+        errorText = nil
+        account.isaCloudInviteNewPerson(toCircle: circleId) { result, failure in
+            loading = false
+            if let failure = failure {
+                errorText = failure
+                return
+            }
+            //the values come back as text; read them as Any so a missing field is just nil
+            let landingValue: Any? = result?["landing-url"]
+            let expireValue: Any? = result?["expire"]
+            if let link = landingValue as? String, !link.isEmpty {
+                landing = link
+            } else {
+                errorText = NSLocalizedString("Something went wrong. Try again in a moment.", comment: "isaCloud circles: generic error")
+            }
+            if let expire = expireValue as? String {
+                expires = HelperTools.parseDateTime(expire)
+            }
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                if loading {
+                    ProgressView()
+                        .padding(.top, 40)
+                } else if let landing = landing, let url = URL(string: landing) {
+                    Image(uiImage: createQrCode(value: landing))
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 280)
+                    if let expires = expires {
+                        Text("Valid for one person · expires on \(expires.formatted(date: .abbreviated, time: .omitted))")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    ShareLink("Share invitation link", item: url)
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color("isaCloudPink"))
+                    Button {
+                        UIPasteboard.general.string = landing
+                        copied = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                            copied = false
+                        }
+                    } label: {
+                        if copied {
+                            Text("Copied")
+                        } else {
+                            Text("Copy link")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(Color("isaCloudPink"))
+                } else if let errorText = errorText {
+                    Text(errorText)
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                    Button("Try again") {
+                        invite()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color("isaCloudPink"))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
+        }
+        .navigationTitle(Text("Invite to \(circleName)"))
+        .navigationBarTitleDisplayMode(.inline)
+        //isaCloud: on iOS 27 the title above disappeared when the screen was opened a second time, so it is also placed in the bar by hand
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Invite to \(circleName)").font(.headline)
+            }
+        }
+        .onAppear {
+            if !started {
+                started = true
+                invite()
+            }
+        }
+    }
+}
+
+//isaCloud circles: adds a contact that already has an account, as an invite to the circle. Contacts of other domains are shown but disabled.
+struct CircleAddContactView: View {
+    let account: xmpp
+    let circle: IsaCloudCircle
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+    @State private var candidate: MLContact? = nil
+    @State private var inviting = false
+    @State private var inviteError: String? = nil
+
+    private var ownHost: String {
+        HelperTools.splitJid(account.connectionProperties.identity.jid)["host"] ?? ""
+    }
+
+    private func isSameDomain(_ contact: MLContact) -> Bool {
+        (HelperTools.splitJid(contact.contactJid)["host"] ?? "").lowercased() == ownHost.lowercased()
+    }
+
+    //the contacts that can still be invited: not members, and no invite waiting for them already
+    private var candidates: [MLContact] {
+        let taken = Set(circle.members.map { $0.jid } + circle.pending.compactMap { $0.jid })
+        let contacts: [MLContact] = DataLayer.sharedInstance().possibleGroupMembers(forAccount: account.accountID)
+        return contacts.filter { !taken.contains($0.contactJid.lowercased()) }
+    }
+
+    private var filtered: [MLContact] {
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if term.isEmpty {
+            return candidates
+        }
+        return candidates.filter { contact in
+            isaCloudCircleContactName(contact).lowercased().contains(term) || contact.contactJid.lowercased().contains(term)
+        }
+    }
+
+    private var confirmTitle: LocalizedStringKey {
+        let name = candidate.map { isaCloudCircleContactName($0) } ?? ""
+        return "Invite \(name) to \(circle.name)?"
+    }
+
+    private func invite(_ contact: MLContact) {
+        inviting = true
+        account.isaCloudInviteContact(contact.contactJid, toCircle: circle.circleId) { _, failure in
+            inviting = false
+            if let failure = failure {
+                inviteError = failure
+            } else {
+                dismiss()
+            }
+        }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                if filtered.isEmpty {
+                    Text("No contacts to add.")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(filtered, id: \.contactJid) { contact in
+                    let sameDomain = isSameDomain(contact)
+                    Button {
+                        candidate = contact
+                    } label: {
+                        //isaCloud: name and address of the contact, and the account it belongs to when more than one is enabled (same look as the contacts list)
+                        ContactEntry(contact: contact)
+                            .showingAccount(of: contact)
+                            .showingFooter(sameDomain ? nil : AnyView(
+                                Text("Only accounts of \(ownHost)")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            ))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!sameDomain || inviting)
+                }
+            }
+            //isaCloud: the invite question is an alert (readable, with the address of the contact), not a small dialog
+            .alert(confirmTitle, isPresented: Binding(get: { candidate != nil }, set: { if !$0 { candidate = nil } })) {
+                Button("Invite") {
+                    if let contact = candidate {
+                        candidate = nil
+                        invite(contact)
+                    }
+                }
+                Button("Cancel", role: .cancel) {
+                    candidate = nil
+                }
+            } message: {
+                Text("\(candidate?.contactJid ?? "")\n\nThey get the invite and join when they tap Join.")
+            }
+        }
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
+        .navigationTitle(Text("Add to \(circle.name)"))
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Could not invite", isPresented: Binding(get: { inviteError != nil }, set: { if !$0 { inviteError = nil } })) {
+            Button("OK", role: .cancel) { inviteError = nil }
+        } message: {
+            Text(inviteError ?? "")
+        }
+    }
+}

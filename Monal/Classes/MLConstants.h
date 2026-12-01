@@ -222,6 +222,8 @@ static inline NSString* _Nonnull LocalizationNotNeeded(NSString* _Nonnull s)
 #define kMonalIsaCloudPendingInvitesUpdated @"kMonalIsaCloudPendingInvitesUpdated"
 //isaCloud: the scheduled messages changed (scheduled, cancelled, sent and put in the history, or removed); no userInfo, read them again from the DataLayer
 #define kMonalIsaCloudScheduledMessagesUpdated @"kMonalIsaCloudScheduledMessagesUpdated"
+//isaCloud: the circles of an account were read again from the server (replaced in the cache); no userInfo, read them again from the DataLayer
+#define kMonalIsaCloudCirclesUpdated @"kMonalIsaCloudCirclesUpdated"
 
 #define kMucTypeGroup @"group"
 #define kMucTypeChannel @"channel"
@@ -243,6 +245,10 @@ static inline NSString* _Nonnull LocalizationNotNeeded(NSString* _Nonnull s)
 
 // max count of char's in a single message (both: sending and receiving)
 #define kMonalChatMaxAllowedTextLen 2048
+//isaCloud: message id of the line "your group history starts here", put where the old messages of a group could not be decrypted (MLMessageProcessor, ChatView)
+#define kIsaCloudHistoryStartMessageId @"isaCloud-history-start"
+//isaCloud: message id of the discreet line "a message could not be opened on this device", put in a 1:1 chat when a live message can't be decrypted
+#define kIsaCloudUndecryptableMessageId @"isaCloud-undecryptable"
 
 #if TARGET_OS_MACCATALYST
 #define kMonalBackscrollingMsgCount 75

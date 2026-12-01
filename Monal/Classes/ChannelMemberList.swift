@@ -41,10 +41,20 @@ struct ChannelMemberList: View {
                 ]
             }
         }
-        participants.sort {
-            (mucAffiliationToInt($0.value["affiliation"]), mucRoleToInt($0.value["role"]), $0.key.lowercased())
-            <
-            (mucAffiliationToInt($1.value["affiliation"]), mucRoleToInt($1.value["role"]), $1.key.lowercased())
+        //isaCloud: by level (owner, admin, moderator, member, visitor), then by name
+        participants.sort { a, b in
+            let levelA: Int = mucMemberLevel(a.value["affiliation"], a.value["role"])
+            let levelB: Int = mucMemberLevel(b.value["affiliation"], b.value["role"])
+            if levelA != levelB {
+                return levelA < levelB
+            }
+            if isaCloudNameIsBefore(a.key, b.key) {
+                return true
+            }
+            if isaCloudNameIsBefore(b.key, a.key) {
+                return false
+            }
+            return a.key < b.key
         }
     }
     

@@ -5,7 +5,18 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - O que está feito, em andamento ou pendente, com datas e resultados de teste, fica no `ROADMAP.md` (toda decisão daqui tem uma linha lá). O histórico de cada build fica no `CHANGELOG.md`.
 - Dados sensíveis ficam em `isaCloud/local/NOTAS-LOCAIS.md`, nunca aqui.
 
-## Círculos de contatos (30/11/2026, planejado)
+## Card de resposta dentro do balão (01/12/2026)
+
+- **O quê:** a resposta vinculada (XEP-0461, com `quotedMessageId`) mostra a citação como card acima do texto da resposta, igual ao Android (`Android aa957879f` e `3e59d37b8`). A mera citação (sem id, ou sem toque) segue como antes, em linha, com ⓘ e o balãozinho.
+- **Por quê:** a citação em linha não deixava claro quem escreveu nem era fácil de tocar; o card mostra o autor e o texto citado, e o toque no card salta para a original.
+- **Cores:** pelo tipo de balão. No meu, fundo preto a 18%. Nos dos outros, fundo da cor do texto a 8%, e barra e autor na cor do meu balão (`messageMyBG`, rosa por padrão, o mesmo que o Android faz com `message_bubble_outgoing`). Assim o card acompanha a cor escolhida em Ajustes > Aparência, sem cor nova no `ChatTheme`.
+- **Autor sempre presente na citação enviada:** em conversa individual o iOS passa a mandar o nome (do contato, se a mensagem chegou; o meu, se saiu). Antes só grupo e canal mandavam. Motivo: o Android e o Gajim precisam do `Nome:` para mostrar quem escreveu quando recebem a resposta do iOS.
+- **Autor de respostas antigas:** sem `Nome:` no texto (respostas antigas, outros apps), o autor sai da original, achada pelo id. Original apagada ou fora do banco: sem autor, o card fica sem a linha do autor.
+- **Descartado:** cor nova no `ChatTheme` (ficaria fora de Ajustes > Aparência); card só para mídia (a citação de texto também ganha o card); miniatura fora do card.
+- **Largura:** mínimo de 200 pt e máximo de 280 pt, para o card não ficar estreito nem estourar a tela em iPhone SE.
+- **Limitação conhecida (igual no Android):** uma citação sem autor cujo texto começa com "Algo: ..." lê "Algo" como autor. Com o autor sempre presente no iOS, só acontece com mensagens de apps de fora.
+
+## Círculos de contatos (30/11/2026, iOS implementado em 01/12/2026)
 
 - **O quê:** qualquer pessoa cria um círculo (ex.: "Família"), convida, e quem entra já nasce com os outros membros nos contatos, sem separar por VirtualHost e sem o `mod_roster_allinall`. Inspirado no Snikket, que só deixa o admin do servidor criar círculos; no isaCloud qualquer conta cria e qualquer membro convida.
 - **Onde:** no servidor (`mod_isacloud_circles` sobre o `mod_groups_internal` da comunidade), porque as inscrições e a sala precisam valer para qualquer cliente. Os apps só oferecem a interface.
@@ -15,6 +26,18 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - **Etiquetas pela leitura dos círculos, não pelo grupo do roster:** nomes podem se repetir (duas "Família").
 - **Remoção com escolha** (só do círculo ou também dos contatos de todos), com a origem de cada par guardada para não apagar quem já era contato antes ou divide outro círculo.
 - **Métricas anônimas** desde o início (`mod_isacloud_measure_circle`): nada de JID ou nome; círculos identificados só por um comando explícito que fica no log.
+- **Limite de convites (01/12/2026):** o limite diário (10 por dia) virou limite de **30 convites pendentes por conta convidante**, somando os círculos. A vaga volta quando o convite é aceito, cancelado ou vence. Nomes novos: `max-pending-invites` (disco#info), `invites-left` (leitura dos círculos) e `<invites-limit/>` (erro `resource-constraint`), sem compatibilidade com os antigos.
+- **Avatar próprio do círculo** (iOS): degradê rosa→azul com o ícone escolhido, para não parecer grupo comum.
+- **Sala de círculo não aceita endereço livre:** os membros entram só pela tela do círculo (convite, papéis, remover); o seletor de contatos não adiciona endereço nela.
+- **Grupos privados e canais aceitam endereço externo** pelo cartão "Adicionar pelo endereço" do seletor, fora de salas de círculo.
+- **Seletor de contatos:** confirma pelo botão da barra, com contador; voltar cancela, sem adicionar nada.
+- **Detalhes da sala sem rótulos:** sem "Nome do grupo:" nem "Assunto do grupo:"; renomear pelo lápis no título, só dona e admin.
+- **Ordem da lista de membros:** a própria conta primeiro ("Você"), depois dono, admin, moderador, membro, visitante; nomes sem acento e sem diferença de caixa.
+- **Sair ou ser removido de um círculo:** o grupo do círculo some da lista, sem aviso (como "Remover da lista"); o histórico local da sala é apagado.
+- **Remoção de sala sem banner vermelho:** em círculo, silêncio (a lista de círculos conta o resto); em grupo ou canal comum, um aviso neutro com o nome da sala, por 6 s.
+- **Etiquetas do círculo** também em "Notas para si mesmo" e nos detalhes do contato; o toque abre a tela do círculo.
+- **Botão Círculos na barra** da lista de contatos, à esquerda do +, fora do menu do +.
+- **"Ingressar no grupo" pela tela do círculo:** entra como sala (nunca como pedido de contato ao JID da sala).
 - Detalhes: `docs/analise-circulos.md`; contrato aprovado: `docs/contrato-circulos.md`.
 
 ## Mensagem agendada (27/11/2026)
@@ -573,6 +596,19 @@ No iOS 27, "Adicionar contato ou canal" (`AddContactMenu`) e "Convidar para o is
 - **Como:** `ChatView.swift`, linha de detalhe do cabeçalho: um círculo vazado (`circle`, com `.imageScale(.small)` e a fonte da linha da conta, `.caption`/`.caption2`) com um olho cheio desenhado por cima (`SolidEyeShape` em `ChatView.swift`: amêndoa com um furinho de pupila, preenchimento par-ímpar), na mesma cor cinza do texto. Nenhum símbolo do SF Symbols é "olho cheio em círculo vazio" (`eye.circle` tem os dois vazados, `eye.circle.fill` o círculo cheio) e o `eye.fill` pequeno demais lia como olho vazado, porque a íris recortada ocupa quase toda a forma; o texto é o que vem depois dos dois-pontos da frase traduzida de `HelperTools formatLastInteraction:` (`:` ou `：`). Assim não há chave de tradução nova nem mudança no `HelperTools` (menos atrito de merge com o Monal), e todos os idiomas do Weblate continuam funcionando.
 - **Sem dois-pontos** ("Visto agora", "Online"): fica o texto inteiro, sem ícone, porque ele já diz o que é. VoiceOver continua lendo a frase completa.
 - **Descartado:** chaves novas só com o tempo ("%d horas atrás"): exigiriam tradução em todos os idiomas, e o `chatViewController.m` (UIKit antigo) ainda usa a frase completa.
+
+## OMEMO sem avisos (30/11/2026 e 01/12/2026)
+
+- **Lema da dona do produto:** não tem que exibir mensagem de OMEMO para o usuário praticamente nunca. Tudo o que é aviso de criptografia vai para o log, salvo o caso em que a pessoa precisa decidir.
+- **Histórico (MAM) que não decifra:** some. No grupo, uma linha só: "Seu histórico do grupo começa a partir de agora" (uma por conversa). Decifragem silenciosa, sem tocar na sessão nem mandar chave de transporte.
+- **MUC sem mensagem local:** o pedido de histórico sai com `<before/>` vazio, não com o último stanza id (que deixava de fora a mensagem mais nova do arquivo).
+- **Ao vivo, 1:1:** mensagem que não abre vira uma linha discreta, uma por sequência; o reparo da sessão continua.
+- **Ao vivo, grupo:** mensagem que não abre fica só no log.
+- **Eco do próprio aparelho:** segue sem corpo, como antes (preserva stanzaid e agendadas).
+- **Sem notificação "New omemo device", sem "Loading OMEMO keys" e sem "No OMEMO keys found".**
+- **Envio sem chaves para contato:** só um alerta, "Criptografia ainda indisponível", para a pessoa decidir se manda sem criptografia desta vez (ou cancela e tenta de novo). Contato pendente mantém o alerta antigo, com a explicação de que ele ainda não aceitou.
+- **Correção junto:** crash ao ingressar por linha de histórico sem `participantJid` (`MLMessage.m`).
+- **Código:** `MLMessageProcessor.m`, `MLOMEMO.m`/`.h`, `ChatView.swift`, `DataLayer.m`/`.h`, `MLConstants.h`, `xmpp.m`, `OmemoKeysView.swift`. Detalhes no `CHANGELOG.md`.
 
 ## OMEMO com quem não é contato (31/10/2026, build 80)
 - **Sintoma:** mensagens de pessoas fora dos contatos, em grupos, vinham como "não foi possível descriptografar porque você não confiou no dispositivo X"; na tela do contato o interruptor de criptografia 1:1 dava erro no 1º toque.

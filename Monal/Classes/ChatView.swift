@@ -173,6 +173,7 @@ struct ChatView: View {
     @State private var confirmationPrompt: ConfirmationPrompt?
     @State private var plainSendPrompt = false      //isaCloud: the "send without encryption this time" alert (see askToSendWithoutEncryption)
     @State private var plainSendAction: (() -> Void)? = nil
+    @State private var plainSendDestinationPending = false      //isaCloud: the destination of that alert has not accepted yet (its title and text)
     @State private var plainSendCancelAction: (() -> Void)? = nil
     @State private var showDisableEncryptionDialog = false        //isaCloud: anchored to the lock button, see the toolbar
     @State private var waitingForAcceptance = false      //isaCloud: a 1:1 contact that has not accepted yet and has no keys: the line above the input says so
@@ -187,7 +188,7 @@ struct ChatView: View {
     @State var messages: [ChatViewMessage] = []
     /// isaCloud: a voice message, after the quote in the field (if any). Asks first when the contact has not accepted yet (see askToSendWithoutEncryption)
     private func sendRecording(_ url: URL, plain: Bool = false) {
-        if !plain && isWaitingForAcceptance() {
+        if !plain && needsPlainSendPrompt() {
             askToSendWithoutEncryption { sendRecording(url, plain: true) }
             return
         }
@@ -503,12 +504,30 @@ struct ChatView: View {
         return targetAccount.omemo.knownDevices(forAddressName: target.contactJid).count == 0
     }
 
-    /// isaCloud: asks before sending to a contact that has not accepted yet. The send goes out without encryption for this message only:
+    /// isaCloud: a 1:1 encrypted chat with no keys yet (pending or not): the send asks first, because it would go out without its text.
+    /// Unlike isWaitingForAcceptance, it does not depend on the contact having accepted: a contact that accepted and has no keys yet is asked too
+    private func needsPlainSendPrompt() -> Bool {
+        return needsPlainSendPrompt(contact.obj)
+    }
+
+    private func needsPlainSendPrompt(_ target: MLContact) -> Bool {
+        guard !target.isMuc, target.isEncrypted else {
+            return false
+        }
+        guard let targetAccount = MLXMPPManager.sharedInstance().getEnabledAccount(forID: target.accountID) else {
+            return false
+        }
+        return targetAccount.omemo.knownDevices(forAddressName: target.contactJid).count == 0
+    }
+
+    /// isaCloud: asks before sending to a contact that has no keys yet. The send goes out without encryption for this message only:
     /// the chat stays encrypted, and the setting is not changed. Cancel leaves the text and the attachments in the input.
     /// An alert (not an action sheet: the sheet showed at the top of the screen and cut the text off)
-    private func askToSendWithoutEncryption(_ send: @escaping () -> Void, cancel: (() -> Void)? = nil) {
+    /// destinationPending: the destination has not accepted our request yet (the alert says so); by default the chat itself
+    private func askToSendWithoutEncryption(_ send: @escaping () -> Void, cancel: (() -> Void)? = nil, destinationPending: Bool? = nil) {
         plainSendAction = send
         plainSendCancelAction = cancel
+        plainSendDestinationPending = destinationPending ?? isPendingContact()
         plainSendPrompt = true
     }
 
@@ -564,24 +583,13 @@ struct ChatView: View {
                         ]
                     )
                 } else if !contact.isMuc || (contact.isMuc && contact.mucType == kMucTypeGroup) {
+                    //isaCloud: no alert and no waiting overlay (the user almost never sees OMEMO text): the log only, or the keys are fetched in the background
                     if showWarning {
-                        DDLogWarn("Showing omemo not supported alert for: \(self.contact)")
-                        alertPrompt = AlertPrompt(
-                            title: Text("No OMEMO keys found"),
-                            message: Text("This contact may not support OMEMO encrypted messages. Please try to enable encryption again in a few seconds, if you think this is wrong."),
-                            dismissLabel: Text("Disable Encryption")
-                        ) {
-                            contact.obj.toggleEncryption(false)
-                        }
+                        DDLogWarn("OMEMO keys still missing for: \(self.contact) (no alert, only the log)")
                     } else {
                         DDLogInfo("Trying to fetch omemo keys for: \(self.contact)")
-
-                        // we won't do this twice, because the user won't be able to change isEncrypted to YES,
-                        // unless we have omemo devices for that contact
-                        showPromisingLoadingOverlay(overlay, headlineView:Text("Loading OMEMO keys"), descriptionView:Text("")).done {
-                            // request omemo devicelist
-                            account.omemo.subscribeAndFetchDevicelistIfNoSessionExists(forJid:contact.contactJid)
-                        }
+                        // request omemo devicelist
+                        account.omemo.subscribeAndFetchDevicelistIfNoSessionExists(forJid:contact.contactJid)
                     }
                 }
             }
@@ -968,15 +976,15 @@ struct ChatView: View {
     /// from an app without XEP-0461, or a quote typed by hand) does nothing here: it has the info icon, and its tap shows a balloon over it (see onQuoteTap's unlinkedHint).
     /// If the message cannot be found, or it is too far back, a short notice says so.
     private func jumpToQuotedMessage(_ mlMessage: MLMessage) {
-        guard let quotedId = mlMessage.quotedMessageId else {
+        guard mlMessage.quotedMessageId != nil else {
             return
         }
-        //a retracted original counts as unavailable too (docs/contrato-reply-xep0461.md, section 4)
-        guard let historyId = DataLayer.sharedInstance().historyId(ofQuotedMessageId: quotedId, inChat: mlMessage.buddyName, forAccount: mlMessage.accountID),
-              let quoted = MLMessage.createMessage(fromHistoryID: historyId) as MLMessage?, !quoted.retracted else {
+        //isaCloud: a retracted original counts as unavailable too (docs/contrato-reply-xep0461.md, section 4), see QuotedOriginal
+        guard let quoted = QuotedOriginal.message(for: mlMessage) else {
             showQuoteNotice(.unavailable)
             return
         }
+        let historyId = quoted.messageDBId
         jumpToHistoryId = historyId
         flashAfterJump = historyId      //isaCloud: the original glows once the list is there, even when it was already on screen
         jumpKeepsListVisible = true
@@ -1083,7 +1091,7 @@ struct ChatView: View {
     /// isaCloud: a sticker goes out like a photo (its file is uploaded as it is: PNG or GIF), with the XEP-0449 marker: `isSticker` is stored with the message
     /// (see MLXMPPManager sendMessageAndAddToHistory). The upload copies the file to its own cache, so the library keeps its PNG.
     private func sendSticker(_ sticker: Sticker, plain: Bool = false) {
-        if !plain && isWaitingForAcceptance() {
+        if !plain && needsPlainSendPrompt() {
             askToSendWithoutEncryption { sendSticker(sticker, plain: true) }
             return
         }
@@ -1384,7 +1392,7 @@ struct ChatView: View {
     /// isaCloud: sends what the input holds: attachments first, then the text (same order as before)
     private func sendFromInputBar() {
         //isaCloud: before inputModel.send(), which clears the input: a cancel keeps the text and the attachments
-        if isWaitingForAcceptance() {
+        if needsPlainSendPrompt() {
             askToSendWithoutEncryption { performSendFromInputBar(plain: true) }
             return
         }
@@ -1473,7 +1481,7 @@ struct ChatView: View {
 
     /// isaCloud: sends the place chosen on the map as a location message, as the other clients do
     private func sendLocation(_ coordinate: CLLocationCoordinate2D, plain: Bool = false) {
-        if !plain && isWaitingForAcceptance() {
+        if !plain && needsPlainSendPrompt() {
             askToSendWithoutEncryption { sendLocation(coordinate, plain: true) }
             return
         }
@@ -1496,7 +1504,7 @@ struct ChatView: View {
         guard !text.isEmpty else {
             return
         }
-        if isWaitingForAcceptance() {
+        if needsPlainSendPrompt() {
             askToSendWithoutEncryption { scheduleText(text, at: date, plain: true) }
             return
         }
@@ -1803,8 +1811,15 @@ struct ChatView: View {
                     ReadMarkerLine()
                 }
                 Group {
+                //isaCloud: the line "your group history starts here" (old group messages that could not be decrypted, see MLMessageProcessor) is a
+                //centered line like "Read up to here", never a bubble
+                if (params.message as! ChatViewMessage).innerMessage.obj.messageId == kIsaCloudHistoryStartMessageId {
+                    HistoryStartLine(text: (params.message as! ChatViewMessage).innerMessage.obj.messageText)
+                //isaCloud: the discreet line "a message could not be opened on this device" (a 1:1 message that can't be decrypted, see MLMessageProcessor)
+                } else if (params.message as! ChatViewMessage).innerMessage.obj.messageId == kIsaCloudUndecryptableMessageId {
+                    HistoryStartLine(text: (params.message as! ChatViewMessage).innerMessage.obj.messageText)
                 //isaCloud: a sticker (XEP-0449 marker) is a still picture without a bubble, once its picture is downloaded (see Stickers.swift)
-                if (params.message as! ChatViewMessage).innerMessage.obj.isSticker,
+                } else if (params.message as! ChatViewMessage).innerMessage.obj.isSticker,
                    let sticker = params.message.attachments.first(where: { $0.type == .image }) {
                     GifMessageBubble(
                         url: sticker.full,
@@ -1876,8 +1891,8 @@ struct ChatView: View {
                 case .copy:
                     defaultActionClosure(message, .copy)
                 case .quote:
-                    // the author is only needed where several people write: groups and channels
-                    inputModel.quote(author: mlMessage.isMuc ? mlMessage.contactDisplayName : nil, text: (message as! ChatViewMessage).replyQuoteText ?? mlMessage.messageText, quotedMessageId: (message as! ChatViewMessage).quotableMessageId)
+                    // isaCloud: every quote names its author (see QuoteAuthor), in groups, in chats with a contact and in my own messages
+                    inputModel.quote(author: QuoteAuthor.name(for: mlMessage), text: (message as! ChatViewMessage).replyQuoteText ?? mlMessage.messageText, quotedMessageId: (message as! ChatViewMessage).quotableMessageId)
                 case .forward:
                     if mlMessage.messageType == kMessageTypeFiletransfer {
                         messageToForward = .file(messageDBId: messageDBId, message: mlMessage)
@@ -2022,7 +2037,7 @@ struct ChatView: View {
             guard let text = chatMessage.replyQuoteText else {
                 return
             }
-            inputModel.quote(author: chatMessage.innerMessage.obj.isMuc ? chatMessage.innerMessage.obj.contactDisplayName : nil, text: text, quotedMessageId: chatMessage.quotableMessageId)
+            inputModel.quote(author: QuoteAuthor.name(for: chatMessage.innerMessage.obj), text: text, quotedMessageId: chatMessage.quotableMessageId)
         })
         //isaCloud: a tap on the quote (the first block of a reply) goes to the message it quotes (see jumpToQuotedMessage())
         //isaCloud: a quote with no id of the original gets a small info icon; its tap shows, in a small balloon over the quote, why it does not jump
@@ -2568,7 +2583,7 @@ struct ChatView: View {
                         break
                     }
                 }
-                let waiting = destinations.filter { isWaitingForAcceptance($0) }
+                let waiting = destinations.filter { needsPlainSendPrompt($0) }
                 if waiting.isEmpty {
                     dispatch(destinations, false)
                 } else {
@@ -2584,7 +2599,7 @@ struct ChatView: View {
                         if !ready.isEmpty {
                             dispatch(ready, false)
                         }
-                    })
+                    }, destinationPending: waiting.contains { !$0.isSubscribedTo })
                 }
             }
         }
@@ -2598,7 +2613,7 @@ struct ChatView: View {
             ActivityViewController(activityItems: [file.url])
         }
         //isaCloud: after all the sheets (see the note above the camera alert): the send to a contact that has not accepted yet
-        .alert(Text("Contact has not accepted yet"), isPresented: $plainSendPrompt) {
+        .alert(plainSendDestinationPending ? Text("Contact has not accepted yet") : Text("Encryption not available yet"), isPresented: $plainSendPrompt) {
             Button("Send without encryption this time") {
                 let action = plainSendAction
                 plainSendAction = nil
@@ -2612,7 +2627,11 @@ struct ChatView: View {
                 cancel?()
             }
         } message: {
-            Text("Without encryption keys the message can't be encrypted. You can send it without encryption just this time, or cancel and wait for the contact to accept.")
+            if plainSendDestinationPending {
+                Text("Without encryption keys the message can't be encrypted. You can send it without encryption just this time, or cancel and wait for the contact to accept.")
+            } else {
+                Text("This contact has no encryption keys yet, so the message can't be protected. You can send it without encryption just this time, or cancel and try again in a moment.")
+            }
         }
         .toolbarRole(.editor)       //make sure to never show the title of the previous view in the back bar button
         .canContainExternalLinks()
@@ -2881,20 +2900,46 @@ struct ChatView: View {
     }
 }
 
-/// isaCloud: the thumbnail of a photo, GIF or sticker that a reply quotes. The quoted message is looked up by the id the reply carries
-/// (see DataLayer historyIdOfQuotedMessageId), in the same chat. Only a file already on the device is shown; a downsampled copy is
-/// made (never the original size in a list) and kept in a cache. Nil in every other case: the quote stays a text label.
+/// isaCloud: the original of a reply: the message it quotes, found by the id the reply carries (XEP-0461, see DataLayer
+/// historyIdOfQuotedMessageId), in the same chat. Nil when the reply has no id, the original is not in the database, or it was retracted.
+/// One lookup, used by the jump to the original, the thumbnail and the author of the quote.
+enum QuotedOriginal {
+    static func message(for message: MLMessage) -> MLMessage? {
+        guard let quotedId = message.quotedMessageId,
+              let historyId = DataLayer.sharedInstance().historyId(ofQuotedMessageId: quotedId, inChat: message.buddyName, forAccount: message.accountID),
+              let quoted = MLMessage.createMessage(fromHistoryID: historyId) as MLMessage?,
+              !quoted.retracted
+        else {
+            return nil
+        }
+        return quoted
+    }
+}
+
+/// isaCloud: the name that a quote carries in front of its text ("Nome: texto"). In a group or channel it is the name of the sender, as
+/// before. In a chat with a contact it is the contact's name for a message that came in, and my own name for one that went out, so a
+/// quote always names its author (as the Android app does). Nil when the account is not enabled: there is no name to put.
+enum QuoteAuthor {
+    static func name(for message: MLMessage) -> String? {
+        if message.isMuc || message.inbound {
+            return message.contactDisplayName
+        }
+        guard let account = MLXMPPManager.sharedInstance().getEnabledAccount(forID: message.accountID) else {
+            return nil
+        }
+        return MLContact.ownDisplayName(forAccount: account)
+    }
+}
+
+/// isaCloud: the thumbnail of a photo, GIF or sticker that a reply quotes. The quoted message is the original (see QuotedOriginal),
+/// in the same chat. Only a file already on the device is shown; a downsampled copy is made (never the original size in a list) and kept
+/// in a cache. Nil in every other case: the quote stays a text label.
 enum QuotedMediaPreview {
     static let maxPixelSize: CGFloat = 240
     private static let cache = NSCache<NSString, UIImage>()
 
-    static func image(for message: MLMessage) -> UIImage? {
-        guard let quotedId = message.quotedMessageId else {
-            return nil
-        }
-        guard let historyId = DataLayer.sharedInstance().historyId(ofQuotedMessageId: quotedId, inChat: message.buddyName, forAccount: message.accountID),
-              let quoted = MLMessage.createMessage(fromHistoryID: historyId) as MLMessage?,
-              quoted.messageType == kMessageTypeFiletransfer, !quoted.retracted,
+    static func image(for quoted: MLMessage) -> UIImage? {
+        guard quoted.messageType == kMessageTypeFiletransfer,
               let info = MLFiletransferInfo.createFiletransferInfo(for: quoted) as MLFiletransferInfo?,
               info.downloadState == .complete,
               info.isImage || quoted.isSticker,
@@ -3219,8 +3264,8 @@ class ChatViewMessage: ExyteChat.Message {
         super.init(id: message.id, user: user, createdAt: Date(), text: "")
 
         observeInnerMessage()
-        //isaCloud: the thumbnail of a photo, GIF or sticker that this message quotes, when it is already on the device (see QuotedMediaPreview)
-        quotePreview = QuotedMediaPreview.image(for: message)
+        //isaCloud: the thumbnail and the author of the message this one quotes (see loadQuoteOriginal)
+        loadQuoteOriginal(of: message)
 
         // Forward fileInfo changes as ChatViewMessage changes
         fileInfo?.objectWillChange
@@ -3241,11 +3286,20 @@ class ChatViewMessage: ExyteChat.Message {
     func adopt(_ saved: MLMessage) {
         innerMessage = ObservableKVOWrapper(saved)
         isPending = false
-        //isaCloud: the pending message was built before the id of the quoted media was saved: its thumbnail is looked up again now
-        quotePreview = QuotedMediaPreview.image(for: saved)
+        //isaCloud: the pending message was built before the id of the quoted media was saved: its thumbnail and author are looked up again now
+        loadQuoteOriginal(of: saved)
         observeInnerMessage()
         objectWillChange.send()
     }
+
+    /// isaCloud: the thumbnail (see QuotedMediaPreview) and the author (see QuoteAuthor) of the message this one quotes, from one lookup
+    /// of the original (see QuotedOriginal). Both stay nil when there is no original.
+    private func loadQuoteOriginal(of message: MLMessage) {
+        let original = QuotedOriginal.message(for: message)
+        quotePreview = original.flatMap { QuotedMediaPreview.image(for: $0) }
+        quoteAuthor = original.flatMap { QuoteAuthor.name(for: $0) }
+    }
+
     /// isaCloud: the text message that was just sent, before it is saved (see ChatView.sendTextAtOnce): not in the database yet, no
     /// history id, not sent yet, so it shows the sending state
     static func pending(text: String, to contact: MLContact, ownJid: String) -> ChatViewMessage {
@@ -3481,6 +3535,27 @@ struct JumpHighlightBand: View {
 /// The list is upside down: 0 or less means the newest message is in view
 final class ListOffset {
     var value: CGFloat = 0
+}
+
+/// isaCloud: "Your group history starts from now on": where the readable history of a group begins (old messages that could not be decrypted are hidden)
+struct HistoryStartLine: View {
+    let text: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(Color(uiColor: .systemGray3)).frame(minWidth: 12, maxHeight: 1)
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(Color.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+            Rectangle().fill(Color(uiColor: .systemGray3)).frame(minWidth: 12, maxHeight: 1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// isaCloud: a light gray line with "Read up to here", drawn above the first unread message a group or channel opened at

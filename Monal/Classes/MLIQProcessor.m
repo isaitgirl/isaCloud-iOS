@@ -32,6 +32,33 @@ static NSInteger isaCloudMaxFilesizeFromUploadDiscoInfo(MLXMLNode* iqNode)
     return 0;
 }
 
+//isaCloud: the data form of the disco#info with FORM_TYPE urn:xmpp:isacloud:circle:0 (docs/contrato-circulos.md, section 2). The domain has other forms too, so the FORM_TYPE picks ours.
+//Empty dictionary when the server has no circles (then the app shows nothing about them).
+static NSDictionary* isaCloudCircleInfoFromDiscoInfo(MLXMLNode* iqNode)
+{
+    NSMutableDictionary* info = [NSMutableDictionary new];
+    for(MLXMLNode* form in [iqNode find:@"{http://jabber.org/protocol/disco#info}query/{jabber:x:data}x"])
+    {
+        NSString* formType = nil;
+        for(MLXMLNode* field in [form find:@"field"])
+            if([field.attributes[@"var"] isEqualToString:@"FORM_TYPE"])
+                formType = [field findFirst:@"value#"];
+        if(![formType isEqualToString:@"urn:xmpp:isacloud:circle:0"])
+            continue;
+        for(MLXMLNode* field in [form find:@"field"])
+        {
+            NSString* fieldName = field.attributes[@"var"];
+            NSString* value = [field findFirst:@"value#"];
+            if([fieldName isEqualToString:@"rooms-host"] && value.length > 0)
+                info[@"rooms-host"] = value.lowercaseString;
+            else if(([fieldName isEqualToString:@"max-owned"] || [fieldName isEqualToString:@"max-members"] || [fieldName isEqualToString:@"max-pending-invites"]) && value.length > 0)
+                info[fieldName] = [NSNumber numberWithInteger:[value integerValue]];
+        }
+        break;
+    }
+    return info;
+}
+
 /**
  Validate and process any iq elements.
  @link https://xmpp.org/rfcs/rfc6120.html#stanzas-semantics-iq
@@ -684,6 +711,8 @@ $$class_handler(handleServerDiscoInfo, $$ID(xmpp*, account), $$ID(XMPPIQ*, iqNod
     
     NSSet* features = [NSSet setWithArray:[iqNode find:@"{http://jabber.org/protocol/disco#info}query/feature@var"]];
     account.connectionProperties.serverDiscoFeatures = features;
+    //isaCloud: circles (docs/contrato-circulos.md, section 2); without the form, the dictionary is empty
+    account.connectionProperties.isaCloudCircleInfo = isaCloudCircleInfoFromDiscoInfo(iqNode);
     
     if([features containsObject:@"urn:xmpp:carbons:2"])
     {

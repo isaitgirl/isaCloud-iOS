@@ -25,7 +25,7 @@ O app pergunta ao **domínio da própria conta** (`disco#info` para `isacloud.im
       <field var='rooms-host'><value>groups.isacloud.cc</value></field>
       <field var='max-owned'><value>5</value></field>
       <field var='max-members'><value>20</value></field>
-      <field var='max-invites-per-day'><value>10</value></field>
+      <field var='max-pending-invites'><value>30</value></field>
     </x>
   </query>
 </iq>
@@ -71,7 +71,7 @@ Um `iq get` para a própria conta (sem `to`) devolve tudo de uma vez. É a **fon
 </iq>
 
 <iq type='result' id='c1' to='isadora@isacloud.im/iPhone'>
-  <circles xmlns='urn:xmpp:isacloud:circle:0' invites-left-today='8'>
+  <circles xmlns='urn:xmpp:isacloud:circle:0' invites-left='22'>
     <circle id='f3k9x2' name='Família' icon='home' role='owner'
             room='f3k9x2@groups.isacloud.cc'>
       <member jid='isadora@isacloud.im' role='owner'/>
@@ -172,15 +172,15 @@ Todos os formulários têm `FORM_TYPE` = `urn:xmpp:isacloud:circle:0`.
 
 - Cria um convite XEP-0401 de registro, **de uso único**, no host do círculo, com validade de 7 dias.
 - Os campos `uri`, `landing-url` e `expire` têm **o mesmo nome e formato** do `urn:xmpp:invite#invite`, para os dois apps reaproveitarem o parser e a tela de QR. `invite` é o id do pendente (o mesmo de `<pending id>`).
-- Conta contra `max-members` e contra `max-invites-per-day` de quem convidou.
+- Conta contra `max-members` e contra `max-pending-invites` de quem convidou: o convite pendente ocupa uma vaga até ser aceito, cancelado ou vencer.
 - A página do convite (`landing-url`) mostra "Fulana te chamou para o círculo Família" e quem já está no círculo.
 - Ao registrar pelo convite: a conta entra no círculo, ganha os contatos de todos (roster push) e o favorito da sala. **O app não faz nada além do registro com `preauth` que já faz.**
 
 ### 6.4. `invite-existing` (conta que já existe)
 
-- O servidor confere: mesmo host, conta existe, não está no círculo, não tem convite pendente para esse círculo, vagas e limite diário.
+- O servidor confere: mesmo host, conta existe, não está no círculo, não tem convite pendente para esse círculo, vagas e limite de convites pendentes.
 - Se passar, grava o pendente e manda **o convite da sala** para a pessoa (seção 7).
-- Conta contra `max-members` e `max-invites-per-day`.
+- Conta contra `max-members` e `max-pending-invites`.
 - Se a pessoa bloqueou quem convidou, o servidor responde sucesso e **não entrega** o convite (não revela o bloqueio); o pendente expira sozinho.
 
 ### 6.5. `cancel-invite`
@@ -284,7 +284,7 @@ Erros padrão do XMPP, com um elemento específico no namespace quando o app pre
 | `conflict` | `<owner-must-transfer/>` | Dono saindo sem admin para herdar | "Antes de sair, passe o círculo para outra pessoa." |
 | `resource-constraint` | `<members-limit/>` | Vagas esgotadas (membros + pendentes) | "O círculo já tem 20 pessoas, contando os convites." |
 | `resource-constraint` | `<owned-limit/>` | `max-owned` atingido | "Você já criou 5 círculos." |
-| `resource-constraint` | `<daily-limit/>` | `max-invites-per-day` atingido | "Você já mandou todos os convites de hoje. Tente amanhã." |
+| `resource-constraint` | `<invites-limit/>` | `max-pending-invites` atingido (convites pendentes da conta, somando os círculos) | "Você já tem 30 convites esperando resposta. Cancele algum ou espere a pessoa aceitar." (o número vem de `max-pending-invites`; sem ele, a frase sem número) |
 | `service-unavailable` | — | Servidor sem círculos | (o app nem mostra a opção) |
 
 Exemplo:
@@ -318,7 +318,7 @@ Exemplo:
 11. Sair da sala → continua no círculo e nos contatos.
 12. Dono sai com um admin → o admin vira dono. Dono sai sem admin e com membros → `owner-must-transfer`.
 13. Dois círculos chamados "Família" → duas etiquetas distintas, filtro separado por `id`.
-14. Estourar `max-members` contando pendentes, `max-owned` e `max-invites-per-day` → erros da seção 9.
+14. Estourar `max-members` contando pendentes, `max-owned` e `max-pending-invites` → erros da seção 9.
 15. Conta de outro domínio do nosso servidor (`xmpp.social.br` num círculo de `isacloud.im`) → `other-host`.
 16. App antigo (sem suporte): convite de conta existente aparece como convite de grupo com o `<reason>`; aceitar funciona.
 
@@ -330,6 +330,6 @@ Exemplo:
 
 ## 12. Em aberto
 
-- **Valores dos limites:** proposta inicial `max-owned` = 5, `max-members` = 20, `max-invites-per-day` = 10, validade do convite = 7 dias.
+- **Valores dos limites:** proposta inicial `max-owned` = 5, `max-members` = 20, `max-pending-invites` = 30 (convites pendentes por conta convidante, somando os círculos; a vaga volta ao aceitar, cancelar ou vencer), validade do convite = 7 dias.
 - **Revelar se a conta existe:** o `<unknown-account/>` diz a um membro se um nome de usuário existe no host. O registro já revela isso, então a proposta é manter.
 - **Nome do namespace:** ver a observação da seção 1.

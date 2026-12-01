@@ -802,6 +802,13 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
     [[MLNotificationQueue currentQueue] postNotificationName:kXMPPError object:account userInfo:@{@"message": message, @"isSevere":@NO, @"isQuiet":@YES}];
 }
 
+//isaCloud: a soft, non-severe notice for the person (shown as a neutral banner, not a red one), see -[MonalAppDelegate showConnectionStatus:]
++(void) isaCloudPostNotice:(NSString*) message forAccount:(xmpp*) account
+{
+    DDLogInfo(@"isaCloud notice: %@", message);
+    [[MLNotificationQueue currentQueue] postNotificationName:kXMPPError object:account userInfo:@{@"message": message, @"isSevere":@NO, @"isaCloudNotice":@YES}];
+}
+
 +(void) showErrorOnAlpha:(NSString*) description withNode:(XMPPStanza* _Nullable) node andAccount:(xmpp* _Nullable) account andFile:(char*) file andLine:(int) line andFunc:(char*) func
 {
     NSString* fileStr = [self sanitizeFilePath:file];

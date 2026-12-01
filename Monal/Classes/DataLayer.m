@@ -542,6 +542,8 @@ static NSDateFormatter* dbFormatter;
         // delete account and all entries with the same account_id (CASCADE DELETE)
         [MLMessageSearch removeFromIndexMessagesWhere:@"account_id=?" arguments:@[accountID] inDatabase:self.db];      //isaCloud: search index
         [self.db executeNonQuery:@"DELETE FROM isacloud_pending_invites WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: pending invites of the account (no foreign key, so not by the cascade)
+        [self.db executeNonQuery:@"DELETE FROM isacloud_circles WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: cache of the circles of the account (no foreign key, so not by the cascade)
+        [self.db executeNonQuery:@"DELETE FROM isacloud_circles_meta WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: invites left of the account
         BOOL accountDeleted = [self.db executeNonQuery:@"DELETE FROM account WHERE account_id=?;" andArguments:@[accountID]];
 
         // disable secure delete again
@@ -2911,11 +2913,14 @@ static NSNumber* isacloudNowMillis(void)
 #pragma mark isaCloud: pending group and channel invites (table isacloud_pending_invites, migration 8 of +migrateISACloudDB:)
 
 //isaCloud: every pending invite of the enabled accounts, newest first. Each dictionary has the columns of the table as keys.
+//isaCloud circles: a circle invite whose circle_expires is in the past is left out (nothing is deleted here)
 -(NSArray<NSDictionary*>*) isaCloudPendingInvites
 {
     return [self.db idReadTransaction:^{
-        NSString* query = @"SELECT isacloud_pending_invites.* FROM isacloud_pending_invites, account WHERE isacloud_pending_invites.account_id = account.account_id AND account.enabled ORDER BY isacloud_pending_invites.received_at DESC;";
-        return [self.db executeReader:query];
+        NSString* query = @"SELECT isacloud_pending_invites.* FROM isacloud_pending_invites, account WHERE isacloud_pending_invites.account_id = account.account_id AND account.enabled \
+            AND (isacloud_pending_invites.circle_expires IS NULL OR isacloud_pending_invites.circle_expires >= ?) ORDER BY isacloud_pending_invites.received_at DESC;";
+        NSNumber* now = [NSNumber numberWithLongLong:(long long)[[NSDate date] timeIntervalSince1970]];
+        return [self.db executeReader:query andArguments:@[now]];
     }];
 }
 
@@ -2941,12 +2946,31 @@ static NSNumber* isacloudNowMillis(void)
     return count.unsignedIntegerValue;
 }
 
+-(BOOL) isaCloudHasHistoryStartLineInChat:(NSString*) buddyName onAccount:(NSNumber*) accountID
+{
+    return [self.db boolReadTransaction:^{
+        return (BOOL)([self.db executeScalar:@"SELECT 1 FROM message_history WHERE account_id=? AND buddy_name=? AND messageid=? LIMIT 1;" andArguments:@[accountID, buddyName, kIsaCloudHistoryStartMessageId]] != nil);
+    }];
+}
+
+//isaCloud: YES when the last message stored in the chat (the highest message_history_id) has this messageid
+-(BOOL) isaCloudLastMessageInChat:(NSString*) buddyName onAccount:(NSNumber*) accountID hasMessageId:(NSString*) messageId
+{
+    return [self.db boolReadTransaction:^{
+        NSString* lastMessageId = (NSString*)[self.db executeScalar:@"SELECT messageid FROM message_history WHERE account_id=? AND buddy_name=? ORDER BY message_history_id DESC LIMIT 1;" andArguments:@[accountID, buddyName]];
+        return (BOOL)(lastMessageId != nil && [lastMessageId isEqualToString:messageId]);
+    }];
+}
+
 //isaCloud: how many pending invites the enabled accounts have (the badge of the contacts button)
+//isaCloud circles: without the circle invites that expired, like the list of isaCloudPendingInvites
 -(NSUInteger) isaCloudPendingInviteCount
 {
     NSNumber* count = [self.db idReadTransaction:^{
-        NSString* query = @"SELECT COUNT(*) FROM isacloud_pending_invites, account WHERE isacloud_pending_invites.account_id = account.account_id AND account.enabled;";
-        return (id)[self.db executeScalar:query];
+        NSString* query = @"SELECT COUNT(*) FROM isacloud_pending_invites, account WHERE isacloud_pending_invites.account_id = account.account_id AND account.enabled \
+            AND (isacloud_pending_invites.circle_expires IS NULL OR isacloud_pending_invites.circle_expires >= ?);";
+        NSNumber* now = [NSNumber numberWithLongLong:(long long)[[NSDate date] timeIntervalSince1970]];
+        return (id)[self.db executeScalar:query andArguments:@[now]];
     }];
     return count.unsignedIntegerValue;
 }
@@ -2986,6 +3010,17 @@ static NSNumber* isacloudNowMillis(void)
     [self.db voidWriteTransaction:^{
         [self.db executeNonQuery:@"UPDATE isacloud_pending_invites SET room_name=?, is_channel=? WHERE account_id=? AND room=?;"
             andArguments:@[name ? (id)name : (id)[NSNull null], isChannel ? (id)isChannel : (id)[NSNull null], accountID, room.lowercaseString]];
+    }];
+}
+
+//isaCloud circles: sets the circle data of a pending invite; all nil clears it (a plain invite). circle_expires is epoch seconds
+-(void) isaCloudSetPendingInviteCircle:(NSString* _Nullable) circleId name:(NSString* _Nullable) name icon:(NSString* _Nullable) icon expires:(NSNumber* _Nullable) expires forRoom:(NSString*) room andAccount:(NSNumber*) accountID
+{
+    if(!room || accountID == nil)
+        return;
+    [self.db voidWriteTransaction:^{
+        [self.db executeNonQuery:@"UPDATE isacloud_pending_invites SET circle_id=?, circle_name=?, circle_icon=?, circle_expires=? WHERE account_id=? AND room=?;"
+            andArguments:@[circleId ? (id)circleId : (id)[NSNull null], name ? (id)name : (id)[NSNull null], icon ? (id)icon : (id)[NSNull null], expires != nil ? (id)expires : (id)[NSNull null], accountID, room.lowercaseString]];
     }];
 }
 
@@ -3583,6 +3618,111 @@ static NSNumber* isacloudNowMillis(void)
 {
     return [self.db boolReadTransaction:^{
         return (BOOL)([[self.db executeScalar:@"SELECT COUNT(*) FROM idle_timers WHERE account_id=?;" andArguments:@[accountID]] integerValue] > 0);
+    }];
+}
+
+#pragma mark isaCloud: circles (tables isacloud_circles and isacloud_circles_meta, migration 12 of +migrateISACloudDB:)
+
+//isaCloud circles: members and pending invites are stored as JSON text, an empty array when there is nothing (or the text is broken)
+static NSString* isaCloudCirclesJsonText(id object)
+{
+    NSData* data = [NSJSONSerialization dataWithJSONObject:(object ?: @[]) options:0 error:nil];
+    return data != nil ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"[]";
+}
+
+static NSArray* isaCloudCirclesJsonArray(NSString* text)
+{
+    if(![text isKindOfClass:[NSString class]])
+        return @[];
+    NSArray* decoded = [NSJSONSerialization JSONObjectWithData:[text dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    return [decoded isKindOfClass:[NSArray class]] ? decoded : @[];
+}
+
+//isaCloud circles: one row of isacloud_circles as the dictionary the callers use (members and pending decoded)
+static NSDictionary* isaCloudCircleFromRow(NSDictionary* row)
+{
+    NSMutableDictionary* circle = [row mutableCopy];
+    circle[@"members"] = isaCloudCirclesJsonArray(row[@"members"]);
+    circle[@"pending"] = isaCloudCirclesJsonArray(row[@"pending"]);
+    return circle;
+}
+
+-(void) isaCloudReplaceCircles:(NSArray<NSDictionary*>*) circles invitesLeft:(NSNumber* _Nullable) left forAccount:(NSNumber*) accountID
+{
+    if(accountID == nil || circles == nil)
+        return;
+    [self.db voidWriteTransaction:^{
+        //the read of the server is the truth: a circle that is not in it anymore goes away
+        [self.db executeNonQuery:@"DELETE FROM isacloud_circles WHERE account_id=?;" andArguments:@[accountID]];
+        for(NSDictionary* circle in circles)
+        {
+            [self.db executeNonQuery:@"INSERT INTO isacloud_circles (account_id, circle_id, name, icon, role, room, members, pending) VALUES(?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
+                accountID,
+                circle[@"circle_id"],
+                circle[@"name"],
+                circle[@"icon"],
+                circle[@"role"],
+                circle[@"room"],
+                isaCloudCirclesJsonText(circle[@"members"]),
+                isaCloudCirclesJsonText(circle[@"pending"]),
+            ]];
+        }
+        [self.db executeNonQuery:@"INSERT OR REPLACE INTO isacloud_circles_meta (account_id, invites_left_today, fetched_at) VALUES(?, ?, ?);" andArguments:@[
+            accountID,
+            nilWrapper(left),
+            [NSNumber numberWithLongLong:(long long)[NSDate date].timeIntervalSince1970],
+        ]];
+    }];
+}
+
+-(NSArray<NSDictionary*>*) isaCloudCirclesForAccount:(NSNumber*) accountID
+{
+    if(accountID == nil)
+        return @[];
+    NSArray* rows = [self.db idReadTransaction:^{
+        return (id)[self.db executeReader:@"SELECT * FROM isacloud_circles WHERE account_id=? ORDER BY name COLLATE NOCASE ASC, circle_id ASC;" andArguments:@[accountID]];
+    }];
+    NSMutableArray<NSDictionary*>* circles = [NSMutableArray new];
+    for(NSDictionary* row in rows)
+        [circles addObject:isaCloudCircleFromRow(row)];
+    return circles;
+}
+
+-(NSArray<NSDictionary*>*) isaCloudCirclesForContact:(NSString*) jid andAccount:(NSNumber*) accountID
+{
+    if(!jid)
+        return @[];
+    NSString* lowerJid = jid.lowercaseString;
+    NSMutableArray<NSDictionary*>* circles = [NSMutableArray new];
+    for(NSDictionary* circle in [self isaCloudCirclesForAccount:accountID])
+    {
+        for(NSDictionary* member in circle[@"members"])
+            if([member[@"jid"] isEqualToString:lowerJid])
+            {
+                [circles addObject:circle];
+                break;
+            }
+    }
+    return circles;
+}
+
+-(NSDictionary* _Nullable) isaCloudCircleForRoom:(NSString*) room andAccount:(NSNumber*) accountID
+{
+    if(!room)
+        return nil;
+    NSString* lowerRoom = room.lowercaseString;
+    for(NSDictionary* circle in [self isaCloudCirclesForAccount:accountID])
+        if([circle[@"room"] isEqualToString:lowerRoom])
+            return circle;
+    return nil;
+}
+
+-(NSNumber* _Nullable) isaCloudCirclesInvitesLeftForAccount:(NSNumber*) accountID
+{
+    if(accountID == nil)
+        return nil;
+    return (NSNumber*)[self.db idReadTransaction:^{
+        return (id)[self.db executeScalar:@"SELECT invites_left_today FROM isacloud_circles_meta WHERE account_id=?;" andArguments:@[accountID]];
     }];
 }
 

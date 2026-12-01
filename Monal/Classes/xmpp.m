@@ -102,6 +102,8 @@ static NSRegularExpression* fastTokenRemovalRegex;
     BOOL _loggedInOnce;
     BOOL _isCSIActive;
     BOOL _isaCloudMucLightEnablePending;     //isaCloud muc-light: an enable list is waiting for its one second (memory only)
+    BOOL _isaCloudCirclesRefreshing;         //isaCloud circles: a read of our circles is on its way (memory only)
+    BOOL _isaCloudCirclesRefreshAgain;       //isaCloud circles: a change came during that read, read once more when it ends (memory only)
     
     //internal handlers and flags
     monal_void_block_t _pingDelayTimer;
@@ -3982,13 +3984,17 @@ static NSLock* isaCloudTimeoutsLock(void)
 //without a 'to' and fail with service-unavailable until the account is disabled and enabled again.
 //In the main app, drop such a session and bind a new one (unacked messages are resent after <enabled>, see resendUnackedMessageStanzasOnly).
 //Only once per process and account, so a server whose account disco always fails does not lose resumption for good.
+//isaCloud circles: the same when the server announces circles but the saved state has no rooms-host. That happens to a session saved by a
+//build without circles (it never kept the form) or whose disco was cut short: without rooms-host every circle invite is taken for a plain
+//group invite (seen on 30/11/2026 in the .dev, which kept resuming a session saved before the circles).
 //Must be called with _stateLockObject held.
 -(void) isaCloudDropResumeIfDiscoIncomplete
 {
-    if([HelperTools isAppExtension] || self.streamID == nil || self.connectionProperties.accountDiscoDone || _isaCloudDroppedResumeForDisco)
+    BOOL circlesInfoMissing = [self supportsCircles] && [self isaCloudCirclesRoomsHost] == nil;
+    if([HelperTools isAppExtension] || self.streamID == nil || (self.connectionProperties.accountDiscoDone && !circlesInfoMissing) || _isaCloudDroppedResumeForDisco)
         return;
     _isaCloudDroppedResumeForDisco = YES;
-    DDLogWarn(@"isaCloud: account %@ has a resumable session (%@) whose disco never finished (supportsHTTPUpload=%@, supportsPubSub=%@), binding a new session instead of resuming", self.accountID, self.streamID, bool2str(self.connectionProperties.supportsHTTPUpload), bool2str(self.connectionProperties.supportsPubSub));
+    DDLogWarn(@"isaCloud: account %@ has a resumable session (%@) whose disco never finished (supportsHTTPUpload=%@, supportsPubSub=%@, circles info missing=%@), binding a new session instead of resuming", self.accountID, self.streamID, bool2str(self.connectionProperties.supportsHTTPUpload), bool2str(self.connectionProperties.supportsPubSub), bool2str(circlesInfoMissing));
     self.streamID = nil;
 }
 
@@ -4408,6 +4414,319 @@ static NSLock* isaCloudTimeoutsLock(void)
         [messageNode setLMCFor:LMCId];
 
     [self send:messageNode];
+}
+
+#pragma mark isaCloud: circles (urn:xmpp:isacloud:circle:0, docs/contrato-circulos.md)
+
+//isaCloud circles: the server announces the feature in the disco#info of the account's domain (see xmpp.h)
+-(BOOL) supportsCircles
+{
+    return [self.connectionProperties.serverDiscoFeatures containsObject:@"urn:xmpp:isacloud:circle:0"];
+}
+
+//isaCloud circles: the domain of the rooms of the circles (contract, section 2), nil when the server does not say it
+-(NSString* _Nullable) isaCloudCirclesRoomsHost
+{
+    return self.connectionProperties.isaCloudCircleInfo[@"rooms-host"];
+}
+
+//isaCloud circles: the icon keys of the contract (section 3); an unknown key is shown as "users"
+#define kIsaCloudCircleIcons @[@"home", @"heart", @"users", @"star", @"briefcase", @"school", @"ball", @"paw", @"plane", @"music"]
+
+//isaCloud circles: a read of our circles (contract, section 4) that finished. A change that came during the read makes one more read.
+-(void) isaCloudCirclesReadFinished
+{
+    _isaCloudCirclesRefreshing = NO;
+    if(_isaCloudCirclesRefreshAgain)
+    {
+        _isaCloudCirclesRefreshAgain = NO;
+        [self isaCloudRefreshCircles];
+    }
+}
+
+//isaCloud circles: reads all our circles at once and replaces the cache with them (the read is the truth: a circle that is gone disappears).
+//A read on the way makes the next one wait for it, so only one read runs at a time. A failed read keeps the cache.
+-(void) isaCloudRefreshCircles
+{
+    [self dispatchAsyncOnReceiveQueue:^{
+        if(![self supportsCircles])
+            return;
+        if(self->_isaCloudCirclesRefreshing)
+        {
+            self->_isaCloudCirclesRefreshAgain = YES;
+            return;
+        }
+        self->_isaCloudCirclesRefreshing = YES;
+        XMPPIQ* iq = [[XMPPIQ alloc] initWithType:kiqGetType];
+        [iq addChildNode:[[MLXMLNode alloc] initWithElement:@"circles" andNamespace:@"urn:xmpp:isacloud:circle:0"]];
+        [self sendIq:iq withResponseHandler:^(XMPPIQ* result) {
+            [self dispatchAsyncOnReceiveQueue:^{
+                NSMutableArray<NSDictionary*>* circles = [NSMutableArray new];
+                for(MLXMLNode* circle in [result find:@"{urn:xmpp:isacloud:circle:0}circles/{urn:xmpp:isacloud:circle:0}circle"])
+                {
+                    NSString* circleId = circle.attributes[@"id"];
+                    NSString* name = [circle.attributes[@"name"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                    NSString* room = [circle.attributes[@"room"] lowercaseString];
+                    NSString* role = circle.attributes[@"role"];
+                    if(circleId.length == 0 || name.length == 0 || room.length == 0 || role.length == 0)
+                        continue;
+                    NSString* icon = circle.attributes[@"icon"];
+                    if(![kIsaCloudCircleIcons containsObject:icon])
+                        icon = @"users";
+                    NSMutableArray<NSDictionary*>* members = [NSMutableArray new];
+                    for(MLXMLNode* member in [circle find:@"{urn:xmpp:isacloud:circle:0}member"])
+                    {
+                        NSString* memberJid = member.attributes[@"jid"];
+                        if(memberJid == nil)
+                            continue;
+                        [members addObject:@{@"jid": [memberJid lowercaseString], @"role": member.attributes[@"role"] ?: @"member"}];
+                    }
+                    NSMutableArray<NSDictionary*>* pending = [NSMutableArray new];
+                    for(MLXMLNode* invite in [circle find:@"{urn:xmpp:isacloud:circle:0}pending"])
+                    {
+                        NSString* inviteId = invite.attributes[@"id"];
+                        NSDate* expires = [HelperTools parseDateTimeString:invite.attributes[@"expires"]];
+                        if(inviteId == nil || expires == nil)
+                            continue;
+                        NSMutableDictionary* entry = [NSMutableDictionary dictionaryWithDictionary:@{
+                            @"id": inviteId,
+                            @"kind": invite.attributes[@"kind"] ?: @"new",
+                            @"invited_by": invite.attributes[@"invited-by"] ?: @"",
+                            @"expires": [NSNumber numberWithLongLong:(long long)expires.timeIntervalSince1970],
+                        }];
+                        NSString* inviteJid = invite.attributes[@"jid"];
+                        if(inviteJid != nil)
+                            entry[@"jid"] = [inviteJid lowercaseString];
+                        [pending addObject:entry];
+                    }
+                    [circles addObject:@{
+                        @"circle_id": circleId,
+                        @"name": name,
+                        @"icon": icon,
+                        @"role": role,
+                        @"room": room,
+                        @"members": members,
+                        @"pending": pending,
+                    }];
+                }
+                NSNumber* invitesLeft = nil;
+                NSString* invitesLeftText = [result findFirst:@"{urn:xmpp:isacloud:circle:0}circles@invites-left"];
+                if(invitesLeftText != nil)
+                    invitesLeft = [NSNumber numberWithInteger:[invitesLeftText integerValue]];
+                [[DataLayer sharedInstance] isaCloudReplaceCircles:circles invitesLeft:invitesLeft forAccount:self.accountID];
+                DDLogInfo(@"isaCloud circles: %lu circles cached", (unsigned long)circles.count);
+                [[MLNotificationQueue currentQueue] postNotificationName:kMonalIsaCloudCirclesUpdated object:self userInfo:nil];
+                [self isaCloudCirclesReadFinished];
+            }];
+        } andErrorHandler:^(XMPPIQ* error) {
+            [self dispatchAsyncOnReceiveQueue:^{
+                DDLogWarn(@"isaCloud circles: the server did not give the circles, the cache is kept");
+                [self isaCloudCirclesReadFinished];
+            }];
+        }];
+    }];
+}
+
+#pragma mark isaCloud: circle commands (XEP-0050, docs/contrato-circulos.md, sections 6 and 9)
+
+//isaCloud circles: the text for the user of a failed command (contract, section 9). Only texts of the app or the server's text, never a condition name, a jid or HelperTools' text
+-(NSString*) isaCloudCircleErrorText:(XMPPIQ*) errorIq
+{
+    MLXMLNode* errorNode = [errorIq findFirst:@"error"];
+    NSString* specific = nil;
+    NSString* condition = nil;
+    NSString* serverText = nil;
+    //the queries of MLXMLNode only take format arguments in attribute values, so the children are read directly (see isaCloudJoinErrorTextForRoom:node:)
+    for(MLXMLNode* child in errorNode.children)
+    {
+        if([child.attributes[@"xmlns"] isEqualToString:@"urn:xmpp:isacloud:circle:0"])
+            specific = child.element;
+        else if([child.attributes[@"xmlns"] isEqualToString:@"urn:ietf:params:xml:ns:xmpp-stanzas"])
+        {
+            if([child.element isEqualToString:@"text"])
+                serverText = child.data;
+            else
+                condition = child.element;
+        }
+    }
+    NSNumber* maxMembers = self.connectionProperties.isaCloudCircleInfo[@"max-members"];
+    NSNumber* maxOwned = self.connectionProperties.isaCloudCircleInfo[@"max-owned"];
+    NSNumber* maxPendingInvites = self.connectionProperties.isaCloudCircleInfo[@"max-pending-invites"];
+
+    if([specific isEqualToString:@"unknown-circle"])
+        return NSLocalizedString(@"This circle does not exist anymore.", @"isaCloud circles");
+    if([specific isEqualToString:@"unknown-account"])
+        return NSLocalizedString(@"We could not find this account.", @"isaCloud circles");
+    if([specific isEqualToString:@"other-host"])
+        return [NSString stringWithFormat:NSLocalizedString(@"Only accounts of %@ can join this circle.", @"isaCloud circles"), self.connectionProperties.identity.domain];
+    if([specific isEqualToString:@"invalid-name"])
+        return NSLocalizedString(@"Choose a name of up to 40 letters.", @"isaCloud circles");
+    if([specific isEqualToString:@"already-member"])
+        return NSLocalizedString(@"This person is already in the circle.", @"isaCloud circles");
+    if([specific isEqualToString:@"already-invited"])
+        return NSLocalizedString(@"There is already an invite waiting for this person's answer.", @"isaCloud circles");
+    if([specific isEqualToString:@"owner-must-transfer"])
+        return NSLocalizedString(@"Before leaving, hand the circle over to someone else.", @"isaCloud circles");
+    if([specific isEqualToString:@"members-limit"])
+    {
+        if(maxMembers != nil)
+            return [NSString stringWithFormat:NSLocalizedString(@"The circle already has %ld people, counting the invites.", @"isaCloud circles"), (long)maxMembers.longValue];
+        return NSLocalizedString(@"The circle is already full, counting the invites.", @"isaCloud circles");
+    }
+    if([specific isEqualToString:@"owned-limit"])
+    {
+        if(maxOwned != nil)
+            return [NSString stringWithFormat:NSLocalizedString(@"You have already created %ld circles.", @"isaCloud circles"), (long)maxOwned.longValue];
+        return NSLocalizedString(@"You have already created all the circles you can.", @"isaCloud circles");
+    }
+    //isaCloud circles: the limit is on the invites waiting for an answer (max-pending-invites of disco#info), not per day
+    if([specific isEqualToString:@"invites-limit"])
+    {
+        if(maxPendingInvites != nil)
+            return [NSString stringWithFormat:NSLocalizedString(@"You already have %ld invites waiting for an answer. Cancel one or wait for the person to accept.", @"isaCloud circles"), (long)maxPendingInvites.longValue];
+        return NSLocalizedString(@"You already have all the invites you can waiting for an answer. Cancel one or wait for the person to accept.", @"isaCloud circles");
+    }
+    if([condition isEqualToString:@"forbidden"])
+        return NSLocalizedString(@"Only who manages the circle can do this.", @"isaCloud circles");
+    if(serverText.length > 0)
+        return serverText;
+    return NSLocalizedString(@"Something went wrong. Try again in a moment.", @"isaCloud circles");
+}
+
+//isaCloud circles: sends one command (node urn:xmpp:isacloud:circle:0#<command>) with its form filled in, in one round trip, and reads the answer.
+//The completion always runs on the main queue. On success the cache of the circles is read again (the fields the command returns come in result).
+-(void) isaCloudCircleCommand:(NSString*) command fields:(NSDictionary<NSString*, NSString*>*) fields completion:(void (^)(NSDictionary<NSString*, NSString*>* _Nullable result, NSString* _Nullable errorText)) completion
+{
+    void (^finish)(NSDictionary<NSString*, NSString*>* _Nullable, NSString* _Nullable) = ^(NSDictionary<NSString*, NSString*>* _Nullable result, NSString* _Nullable errorText) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(result, errorText);
+        });
+    };
+    NSString* genericError = NSLocalizedString(@"Something went wrong. Try again in a moment.", @"isaCloud circles");
+    if(![self supportsCircles])
+    {
+        DDLogInfo(@"isaCloud circles: command %@ not sent, the server has no circles", command);
+        finish(nil, NSLocalizedString(@"Circles are not available for this account.", @"isaCloud circles"));
+        return;
+    }
+    if(self.accountState < kStateBound)
+    {
+        DDLogInfo(@"isaCloud circles: command %@ not sent, no connection", command);
+        finish(nil, NSLocalizedString(@"No connection. Try again in a moment.", @"isaCloud circles"));
+        return;
+    }
+
+    //the form is built with MLXMLNode, never by joining text: the values come from the user
+    NSMutableArray<MLXMLNode*>* fieldNodes = [NSMutableArray new];
+    [fieldNodes addObject:[[MLXMLNode alloc] initWithElement:@"field" withAttributes:@{@"var": @"FORM_TYPE", @"type": @"hidden"} andChildren:@[
+        [[MLXMLNode alloc] initWithElement:@"value" andData:@"urn:xmpp:isacloud:circle:0"]
+    ] andData:nil]];
+    for(NSString* fieldName in [[fields allKeys] sortedArrayUsingSelector:@selector(compare:)])
+        [fieldNodes addObject:[[MLXMLNode alloc] initWithElement:@"field" withAttributes:@{@"var": fieldName} andChildren:@[
+            [[MLXMLNode alloc] initWithElement:@"value" andData:fields[fieldName]]
+        ] andData:nil]];
+    MLXMLNode* form = [[MLXMLNode alloc] initWithElement:@"x" andNamespace:@"jabber:x:data" withAttributes:@{@"type": @"submit"} andChildren:fieldNodes andData:nil];
+    MLXMLNode* commandNode = [[MLXMLNode alloc] initWithElement:@"command" andNamespace:@"http://jabber.org/protocol/commands" withAttributes:@{
+        @"node": [NSString stringWithFormat:@"urn:xmpp:isacloud:circle:0#%@", command],
+        @"action": @"execute",
+    } andChildren:@[form] andData:nil];
+    XMPPIQ* iq = [[XMPPIQ alloc] initWithType:kiqSetType to:self.connectionProperties.identity.domain];
+    [iq addChildNode:commandNode];
+
+    [self sendIq:iq withResponseHandler:^(XMPPIQ* response) {
+        [self dispatchAsyncOnReceiveQueue:^{
+            MLXMLNode* resultCommand = [response findFirst:@"{http://jabber.org/protocol/commands}command"];
+            if(![@"completed" isEqualToString:resultCommand.attributes[@"status"]])
+            {
+                DDLogWarn(@"isaCloud circles: command %@ was not completed", command);
+                finish(nil, genericError);
+                return;
+            }
+            NSMutableDictionary<NSString*, NSString*>* result = [NSMutableDictionary new];
+            for(MLXMLNode* resultForm in [resultCommand find:@"{jabber:x:data}x"])
+                for(MLXMLNode* field in [resultForm find:@"field"])
+                {
+                    NSString* fieldName = field.attributes[@"var"];
+                    NSString* value = [field findFirst:@"value#"];
+                    if(fieldName.length > 0 && value != nil && ![fieldName isEqualToString:@"FORM_TYPE"])
+                        result[fieldName] = value;
+                }
+            DDLogInfo(@"isaCloud circles: command %@ completed", command);
+            [self isaCloudRefreshCircles];
+            finish(result, nil);
+        }];
+    } andErrorHandler:^(XMPPIQ* error) {
+        [self dispatchAsyncOnReceiveQueue:^{
+            //a nil error means the handler was invalidated (the connection dropped before the answer came)
+            if(error == nil)
+            {
+                DDLogWarn(@"isaCloud circles: command %@ lost its answer, the connection dropped", command);
+                finish(nil, NSLocalizedString(@"No connection. Try again in a moment.", @"isaCloud circles"));
+                return;
+            }
+            NSMutableArray<NSString*>* names = [NSMutableArray new];
+            MLXMLNode* errorNode = [error findFirst:@"error"];
+            for(MLXMLNode* child in errorNode.children)
+                [names addObject:child.element];
+            DDLogWarn(@"isaCloud circles: command %@ failed: %@", command, [names componentsJoinedByString:@" "]);
+            finish(nil, [self isaCloudCircleErrorText:error]);
+        }];
+    }];
+}
+
+-(void) isaCloudCreateCircleNamed:(NSString*) name icon:(NSString*) icon completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"create" fields:@{@"name": name, @"icon": icon} completion:completion];
+}
+
+-(void) isaCloudInviteNewPersonToCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"invite" fields:@{@"circle": circle} completion:completion];
+}
+
+-(void) isaCloudInviteContact:(NSString*) jid toCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"invite-existing" fields:@{@"circle": circle, @"jid": jid.lowercaseString} completion:completion];
+}
+
+-(void) isaCloudCancelInvite:(NSString*) invite ofCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"cancel-invite" fields:@{@"circle": circle, @"invite": invite} completion:completion];
+}
+
+-(void) isaCloudRenameCircle:(NSString*) circle name:(NSString* _Nullable) name icon:(NSString* _Nullable) icon completion:(isaCloud_circle_completion_t) completion
+{
+    NSMutableDictionary<NSString*, NSString*>* fields = [NSMutableDictionary dictionaryWithDictionary:@{@"circle": circle}];
+    if(name != nil)
+        fields[@"name"] = name;
+    if(icon != nil)
+        fields[@"icon"] = icon;
+    [self isaCloudCircleCommand:@"rename" fields:fields completion:completion];
+}
+
+-(void) isaCloudSetRole:(NSString*) role ofMember:(NSString*) jid inCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"set-role" fields:@{@"circle": circle, @"jid": jid.lowercaseString, @"role": role} completion:completion];
+}
+
+-(void) isaCloudTransferCircle:(NSString*) circle to:(NSString*) jid completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"transfer" fields:@{@"circle": circle, @"jid": jid.lowercaseString} completion:completion];
+}
+
+-(void) isaCloudRemoveMember:(NSString*) jid fromCircle:(NSString*) circle alsoContacts:(BOOL) alsoContacts completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"remove" fields:@{@"circle": circle, @"jid": jid.lowercaseString, @"scope": alsoContacts ? @"all-contacts" : @"circle-only"} completion:completion];
+}
+
+-(void) isaCloudLeaveCircle:(NSString*) circle alsoContacts:(BOOL) alsoContacts completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"leave" fields:@{@"circle": circle, @"scope": alsoContacts ? @"all-contacts" : @"circle-only"} completion:completion];
+}
+
+-(void) isaCloudDeleteCircle:(NSString*) circle alsoContacts:(BOOL) alsoContacts completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"delete" fields:@{@"circle": circle, @"scope": alsoContacts ? @"all-contacts" : @"circle-only"} completion:completion];
 }
 
 #pragma mark isaCloud: scheduled messages (urn:isacloud:schedule:0, docs/analise-mensagem-agendada.md)
@@ -4902,6 +5221,7 @@ static NSLock* isaCloudTimeoutsLock(void)
             
             [values setValue:[self.connectionProperties.serverFeatures copy] forKey:@"serverFeatures"];
             [values setValue:[self.connectionProperties.serverDiscoFeatures copy] forKey:@"serverDiscoFeatures"];
+            [values setValue:[self.connectionProperties.isaCloudCircleInfo copy] forKey:@"isaCloudCircleInfo"];       //isaCloud: circles (see the circles section)
             [values setValue:[self.connectionProperties.accountDiscoFeatures copy] forKey:@"accountDiscoFeatures"];
             
             if(self.connectionProperties.serverContactAddresses)
@@ -5077,6 +5397,7 @@ static NSLock* isaCloudTimeoutsLock(void)
             
             self.connectionProperties.serverFeatures = [dic objectForKey:@"serverFeatures"];
             self.connectionProperties.serverDiscoFeatures = [dic objectForKey:@"serverDiscoFeatures"];
+            self.connectionProperties.isaCloudCircleInfo = [dic objectForKey:@"isaCloudCircleInfo"] ?: [NSDictionary new];       //isaCloud: circles (see the circles section)
             self.connectionProperties.accountDiscoFeatures = [dic objectForKey:@"accountDiscoFeatures"];
             
             self.connectionProperties.serverContactAddresses = [dic objectForKey:@"serverContactAddresses"];
@@ -5339,6 +5660,7 @@ static NSLock* isaCloudTimeoutsLock(void)
     //    and other state values are stale now
     //(smacks state will be reset/cleared later on if appropriate, no need to handle smacks here)
     self.connectionProperties.serverDiscoFeatures = [NSSet new];
+    self.connectionProperties.isaCloudCircleInfo = [NSDictionary new];
     self.connectionProperties.accountDiscoFeatures = [NSSet new];
     self.connectionProperties.serverContactAddresses = [NSDictionary new];
     self.connectionProperties.discoveredServices = [NSMutableArray new];
@@ -5898,8 +6220,9 @@ static NSLock* isaCloudTimeoutsLock(void)
     XMPPIQ* query = [[XMPPIQ alloc] initWithType:kiqSetType];
     if(contact.isMuc)
     {
-        if(!before)
-            before = [[DataLayer sharedInstance] lastStanzaIdForMuc:contact.contactJid andAccount:self.accountID];
+        //isaCloud: without a local message to start from, the history is asked from the end of the archive (an empty <before/>), not from
+        //the last stanza id of the group: on the first join that id was primed with the newest message of the archive (MLignore query, see
+        //handleMamResponseWithLatestId), so "before" it left that message out forever. Messages we already have are deduplicated by stanza id.
         [query setiqTo:contact.contactJid];
         [query setMAMQueryLatestMessagesForJid:nil before:before];
     }
@@ -6870,7 +7193,10 @@ static NSLock* isaCloudTimeoutsLock(void)
             $call(handler, $ID(account, self));
     }
     [self persistState];
-    
+
+    //isaCloud circles: the list of our circles, after login and the roster (docs/contrato-circulos.md, section 4)
+    [self isaCloudRefreshCircles];
+
     _accountState = kStateCatchupDone;
     //don't queue this notification because it should be handled INLINE inside the receive queue
     [[NSNotificationCenter defaultCenter] postNotificationName:kMonalFinishedCatchup object:self userInfo:nil];

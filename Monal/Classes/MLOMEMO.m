@@ -485,21 +485,11 @@ $$instance_handler(handleDevicelistFetch, account.omemo, $$ID(xmpp*, account), $
     [self sendFetchUpdateNotificationForJid:jid];
 $$
 
+//isaCloud: the OMEMO notices (new device, changed identity, inactive device...) are only written to the log.
+//The user almost never sees OMEMO text in the chat, so these lines are not added to the chat, not saved and not notified.
 -(void) postOMEMOMessageForUser:(NSString*) jid withMessage:(NSString*) omemoMessage
 {
-    if(![[DataLayer sharedInstance] isContactInList:jid forAccount:self.account.accountID]) {
-        [[DataLayer sharedInstance] addContact:jid forAccount:self.account.accountID nickname:nil];
-    }
-    NSString* newMessageID = [[NSUUID UUID] UUIDString];
-    NSNumber* historyId = [[DataLayer sharedInstance] addMessageHistoryTo:jid forAccount:self.account.accountID withMessage:omemoMessage actuallyFrom:jid withOccupantId:nil andId:newMessageID encrypted:NO messageType:kMessageTypeStatus mimeType:nil size:nil];
-
-    MLMessage* message = [MLMessage createMessageFromHistoryID:historyId];
-    MLContact* contact = [MLContact createContactFromJid:jid andAccountID:self.account.accountID];
-    [[MLNotificationQueue currentQueue] postNotificationName:kMonalNewMessageNotice object:self.account userInfo:@{
-        @"message": message,
-        @"showAlert": @(NO),
-        @"contact": contact,
-    }];
+    DDLogInfo(@"isaCloud: OMEMO notice for %@ kept in the log only: %@", jid, omemoMessage);
 }
 
 -(void) processOMEMODevices:(NSSet<NSNumber*>*) receivedDevices from:(NSString*) source
@@ -805,17 +795,8 @@ $$instance_handler(handleBundleFetchResult, account.omemo, $$ID(xmpp*, account),
                 if(newStoredIdentity != nil && ((oldIdentity == nil || ![oldIdentity isEqual:newStoredIdentity]) && [rid unsignedIntValue] != self.monalSignalStore.deviceid))
                 {
                     NSString* trustLevel = trustLevels2Text[[self.monalSignalStore getTrustLevel:address identityKey:newStoredIdentity]];
+                    //isaCloud: no notification for a new device of our own account (the user almost never sees OMEMO text), only the log
                     DDLogWarn(@"Got new %@ deviceid %@ for own account %@", trustLevel, rid, jid);
-                    UNMutableNotificationContent* content = [UNMutableNotificationContent new];
-                    content.title = NSLocalizedString(@"New omemo device", @"");;
-                    content.subtitle = jid;
-                    content.body = [NSString stringWithFormat:NSLocalizedString(@"Detected a new %@ omemo device on your account: %@", @"OMEMO warning shown as notification"), trustLevel, rid];
-                    content.sound = [UNNotificationSound defaultSound];
-                    content.categoryIdentifier = @"simple";
-                    UNNotificationRequest* request = [UNNotificationRequest requestWithIdentifier:[NSString stringWithFormat:@"newOwnOmemoDevice::%@::%@", jid, rid] content:content trigger:nil];
-                    NSError* error = [HelperTools postUserNotificationRequest:request];
-                    if(error)
-                        DDLogError(@"Error posting new deviceid notification: %@", error);
                 }
             }
         }
@@ -1409,6 +1390,16 @@ $$
 
 -(NSString* _Nullable) decryptOmemoEnvelope:(MLXMLNode*) envelope forSenderJid:(NSString*) senderJid inMuc:(NSString* _Nullable) mucJid andReturnErrorString:(BOOL) returnErrorString
 {
+    return [self decryptOmemoEnvelope:envelope forSenderJid:senderJid inMuc:mucJid andReturnErrorString:returnErrorString isaCloudHistory:NO];
+}
+
+//isaCloud: isaCloudHistory YES is the quiet mode for old messages loaded from the archive when a chat is scrolled back (MLhistory): it never
+//returns an error text, never repairs the session, never sends a key transport element and never posts a warning in the chat. An old message
+//must not touch the session of the conversation going on now; when it can't be decrypted it is simply hidden (see MLMessageProcessor).
+-(NSString* _Nullable) decryptOmemoEnvelope:(MLXMLNode*) envelope forSenderJid:(NSString*) senderJid inMuc:(NSString* _Nullable) mucJid andReturnErrorString:(BOOL) returnErrorString isaCloudHistory:(BOOL) isaCloudHistory
+{
+    if(isaCloudHistory)
+        returnErrorString = NO;
     DDLogVerbose(@"OMEMO envelope: %@", envelope);
     
     if(![envelope check:@"header"])
@@ -1515,7 +1506,8 @@ $$
     else if(!messageKey)
     {
         DDLogError(@"Message was not encrypted for this device: %u", self.monalSignalStore.deviceid);
-        [self rebuildSessionWithJid:senderJid forRid:sid];
+        if(!isaCloudHistory)
+            [self rebuildSessionWithJid:senderJid forRid:sid];
         return !returnErrorString ? nil : [NSString stringWithFormat:NSLocalizedString(@"Message was not encrypted for this device. Please make sure the sender trusts deviceid %u.", @""), self.monalSignalStore.deviceid];
     }
     else
@@ -1550,7 +1542,13 @@ $$
             if([@"org.whispersystems.SignalProtocol" isEqualToString:error.domain] && error.code == 12)
             {
                 DDLogWarn(@"Detected identity key change for already known deviceid, possible attack!");
-                [self postOMEMOMessageForUser:(mucJid ?: senderJid) withMessage:[NSString stringWithFormat:NSLocalizedString(@"OMEMO: Detected new identity key for already known device of %@ having id %@. New identity ignored because this likely is an attack!", @"OMEMO warning shown inside chat view"), senderJid, sid]];
+                if(!isaCloudHistory)
+                    [self postOMEMOMessageForUser:(mucJid ?: senderJid) withMessage:[NSString stringWithFormat:NSLocalizedString(@"OMEMO: Detected new identity key for already known device of %@ having id %@. New identity ignored because this likely is an attack!", @"OMEMO warning shown inside chat view"), senderJid, sid]];
+                return nil;
+            }
+            if(isaCloudHistory)
+            {
+                DDLogInfo(@"isaCloud: could not decrypt old message from %@ device %@ (history, hidden): %@", senderJid, sid, error);
                 return nil;
             }
             [self rebuildSessionWithJid:senderJid forRid:sid];
@@ -1568,6 +1566,8 @@ $$
         if(decryptedKey == nil)
         {
             DDLogError(@"Could not decrypt to obtain key (returned nil)");
+            if(isaCloudHistory)
+                return nil;
             [self rebuildSessionWithJid:senderJid forRid:sid];
 #ifdef IS_ALPHA
             if(isKeyTransportElement)
@@ -1579,7 +1579,7 @@ $$
         }
         else
         {
-            if(messagetype == SignalCiphertextTypePreKeyMessage)
+            if(messagetype == SignalCiphertextTypePreKeyMessage && !isaCloudHistory)
             {
                 //(re)build session
                 [self sendKeyTransportElement:senderJid forRids:[NSSet setWithArray:@[sid]]];
@@ -1610,7 +1610,7 @@ $$
             //--> force a key transport message with 1% probability
             //that means after 100 messages there is a 87% probability we sent at least one key transport message
             //and after 200 messages the probability for at least one key transport message is 98% (its 99,9% after 341 messages)
-            if(arc4random_uniform(50)==42)
+            if(!isaCloudHistory && arc4random_uniform(50)==42)
                 [self sendKeyTransportElement:senderJid forRids:[NSSet setWithArray:@[sid]]];
 
             //some clients have the auth parameter in the ciphertext?
@@ -1655,6 +1655,21 @@ $$
     }
 }
 
+//isaCloud: an old message of the archive (MLhistory), in the quiet mode of decryptOmemoEnvelope: the text, or nil when it can't be decrypted
+-(NSString* _Nullable) isaCloudDecryptHistoryMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid
+{
+    NSString* senderJid = messageNode.fromUser;
+    NSString* mucJid = nil;
+    if([messageNode check:@"/<type=groupchat>"])
+    {
+        if(mucParticipantJid == nil)
+            return nil;
+        senderJid = mucParticipantJid;
+        mucJid = messageNode.fromUser;
+    }
+    return [self decryptOmemoEnvelope:[messageNode findFirst:@"{eu.siacs.conversations.axolotl}encrypted"] forSenderJid:senderJid inMuc:mucJid andReturnErrorString:NO isaCloudHistory:YES];
+}
+
 -(NSString* _Nullable) decryptMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid
 {
     NSString* senderJid = nil;
@@ -1677,6 +1692,28 @@ $$
         senderJid = messageNode.fromUser;
     
     return [self decryptOmemoEnvelope:[messageNode findFirst:@"{eu.siacs.conversations.axolotl}encrypted"] forSenderJid:senderJid inMuc:mucJid andReturnErrorString:YES];
+}
+
+//isaCloud: a live message (not from the archive): same as decryptMessage:, including the session repair, but it never returns an error text.
+//Returns nil when the message can't be decrypted, the caller decides what to show (MLMessageProcessor)
+-(NSString* _Nullable) isaCloudDecryptLiveMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid
+{
+    NSString* senderJid = nil;
+    NSString* mucJid = nil;
+    if([messageNode check:@"/<type=groupchat>"])
+    {
+        if(mucParticipantJid == nil)
+        {
+            DDLogError(@"Could not get muc participant jid and corresponding signal address of muc participant '%@'", messageNode.from);
+            return nil;
+        }
+        senderJid = mucParticipantJid;
+        mucJid = messageNode.fromUser;
+    }
+    else
+        senderJid = messageNode.fromUser;
+
+    return [self decryptOmemoEnvelope:[messageNode findFirst:@"{eu.siacs.conversations.axolotl}encrypted"] forSenderJid:senderJid inMuc:mucJid andReturnErrorString:NO];
 }
 
 $$instance_handler(handleDevicelistUnsubscribe, account.omemo, $$ID(xmpp*, account), $$ID(NSString*, jid), $$BOOL(success), $_ID(XMPPIQ*, errorIq), $_ID(NSString*, errorReason))

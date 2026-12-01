@@ -34,7 +34,8 @@ struct ContactDetails: View {
     @State private var waitingForDevices = false                //isaCloud: waiting for the devicelist answer before enabling encryption
     @State private var encryptionWaitId = 0                     //isaCloud: identifies the current wait (its timeout must not end a newer one)
     @State private var isEditingNickname = false
-    @State private var isEditingFullName = false        //only for mucs
+    @State private var showingRenameAlert = false       //isaCloud: only for mucs, renames from the pencil in the title
+    @State private var renameText = ""                  //isaCloud: text of the rename alert
     @State private var inputImage: UIImage?
     @State private var showingImagePicker = false
     @State private var showingSheetEditSubject = false
@@ -48,6 +49,10 @@ struct ContactDetails: View {
     @State private var mucPersonCount = 0                   //isaCloud: members of a group / participants of a channel, shown next to the list button
     @State private var mamCatchupDays = 2                   //isaCloud: history window of public channels on connect (0 = all)
     @State private var mucLight = false                     //isaCloud muc-light: this room is a light channel (effective value, see DataLayer isMucLight)
+    @State private var isaCloudCircleOfRoom: IsaCloudCircle? = nil     //isaCloud circles: the circle whose group this room is (nil for other rooms)
+    @State private var isaCloudContactCircleName: String? = nil        //isaCloud circles: a circle this contact is in (removing the contact keeps it there)
+    @State private var isaCloudContactCircleTags: [IsaCloudCircleTag] = []  //isaCloud circles: the tags of the circles this contact is in, under "Last seen"
+    @State private var isaCloudOpenCircleTag: IsaCloudCircleTag? = nil      //isaCloud circles: the circle tag tapped under "Last seen", pushed as a destination
     var delegate: SheetDismisserProtocol?
     private var account: xmpp
 
@@ -55,6 +60,57 @@ struct ContactDetails: View {
         self.delegate = delegate
         _contact = StateObject(wrappedValue: contact)
         self.account = contact.obj.account!
+    }
+
+    //isaCloud circles: the circle of this room (its group), or the first circle of this contact; read again when the circles change
+    private func loadIsaCloudCircles() {
+        if contact.isMuc {
+            let room: String = contact.obj.contactJid
+            isaCloudCircleOfRoom = IsaCloudCircle.circle(forRoom: room, account: account)
+            isaCloudContactCircleName = nil
+            isaCloudContactCircleTags = []
+        } else if !contact.isSelf {
+            let jid: String = contact.obj.contactJid
+            let accountID: NSNumber = contact.obj.accountID
+            let circles = DataLayer.sharedInstance().isaCloudCircles(forContact: jid, andAccount: accountID)
+            isaCloudContactCircleName = circles.first?["name"] as? String
+            isaCloudCircleOfRoom = nil
+            var tags: [IsaCloudCircleTag] = []
+            for circle in circles {
+                guard let circleId = circle["circle_id"] as? String, let name = circle["name"] as? String else {
+                    continue
+                }
+                tags.append(IsaCloudCircleTag(accountID: accountID.intValue, circleId: circleId, name: name, icon: circle["icon"] as? String ?? ""))
+            }
+            //the same order as the tags of the list: by name (case-insensitive), then by circle_id
+            isaCloudContactCircleTags = tags.sorted { a, b in
+                let nameA = a.name.lowercased()
+                let nameB = b.name.lowercased()
+                if nameA != nameB {
+                    return nameA < nameB
+                }
+                return a.circleId < b.circleId
+            }
+        } else {
+            isaCloudContactCircleTags = []
+        }
+    }
+
+    //isaCloud circles: the sentence added to the leaving of a group that is the group of a circle (contract, section 6.5)
+    private var isaCloudLeaveRoomNote: String {
+        if isaCloudCircleOfRoom == nil {
+            return ""
+        }
+        return "\n\n" + NSLocalizedString("You stay in the circle and in everyone's contacts. To leave the circle, use the circle screen.", comment: "isaCloud circles: leaving the group of a circle does not leave the circle")
+    }
+
+    //isaCloud circles: the sentence added to the removal of a contact that is in a circle: it stays in the circle
+    private var isaCloudContactStaysNote: String {
+        guard let circleName = isaCloudContactCircleName else {
+            return ""
+        }
+        let name: String = isaCloudCircleContactName(contact.obj)
+        return "\n\n" + String(format: NSLocalizedString("%1$@ stays in the circle %2$@. To leave the circle, use the circle screen.", comment: "isaCloud circles: a contact removed from the list stays in its circle"), name, circleName)
     }
 
     private func loadMucPersonCount() {
@@ -81,6 +137,13 @@ struct ContactDetails: View {
     private var isArchivedContact: Bool {
         let archived: Bool = contact.isArchived
         return archived
+    }
+
+    //isaCloud: a private group (not a channel, not a contact), read with explicit types (see ObservableKVOWrapper)
+    private var isaCloudIsGroup: Bool {
+        let isMuc: Bool = contact.isMuc
+        let mucType: String? = contact.obj.mucType
+        return isMuc && mucType == kMucTypeGroup
     }
 
     //isaCloud: removes the contact (or group/channel) from the list and leaves it, then dismisses this view
@@ -263,6 +326,9 @@ struct ContactDetails: View {
                             }
                     }
                     
+                    //isaCloud: a group's address is a random string that means nothing to people (and nobody enters a group by its address): only
+                    //contacts and channels show it (with ObservableKVOWrapper, read with an explicit type)
+                    if !isaCloudIsGroup {
                     Button {
                         UIPasteboard.general.setValue(contact.contactJid as String, forPasteboardType:UTType.utf8PlainText.identifier as String)
                         UIAccessibility.post(notification: .announcement, argument: "JID Copied")
@@ -277,6 +343,7 @@ struct ContactDetails: View {
                         .accessibilityHint("Copies JID")
                     }
                     .buttonStyle(.borderless)
+                    }
                     
 //                     //TODO: wait for account edit to become swiftui
 //                     if contact.isSelf {
@@ -313,6 +380,28 @@ struct ContactDetails: View {
                                 Text(String(format: NSLocalizedString("Local time: %@", comment: ""), formatLocalTime(timeline.date, in: contactTimeZone)))
                             }
                         }
+
+                        //isaCloud circles: the tags of the circles this contact is in, under "Last seen" (same look as the list); a tap opens the circle
+                        if !isaCloudContactCircleTags.isEmpty {
+                            AnyLayout(IsaCloudFlowLayout(spacing: 6)) {
+                                ForEach(isaCloudContactCircleTags) { tag in
+                                    //isaCloud circles: a Button instead of a NavigationLink, so a tap in a Form row opens only this circle (no chevron)
+                                    Button {
+                                        isaCloudOpenCircleTag = tag
+                                    } label: {
+                                        HStack(alignment: .center, spacing: 4) {
+                                            Image(systemName: IsaCloudCircles.symbol(tag.icon))
+                                                .imageScale(.small)
+                                            Text(tag.name)
+                                                .lineLimit(1)
+                                        }
+                                        .circleTagStyle()
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(Text("Circle: \(tag.name)"))
+                                }
+                            }
+                        }
                     }
                     
                     if !contact.isMuc, let statusMessage = contact.statusMessage as String?, statusMessage.count > 0 {
@@ -328,68 +417,29 @@ struct ContactDetails: View {
                     
                     if contact.isMuc && ((contact.groupSubject as String).count > 0 || ownRole == kMucRoleModerator) {
                         VStack {
-                            if [kMucAffiliationOwner, kMucAffiliationAdmin].contains(ownAffiliation) {
-                                HStack {
-                                    if contact.obj.mucType == kMucTypeGroup {
-                                        Text("Group subject:")
-                                            .underline()
-                                        Spacer().frame(width:8)
-                                    } else {
-                                        Text("Channel subject:")
-                                            .underline()
-                                        Spacer().frame(width:8)
-                                    }
-                                    let label = contact.obj.mucType == kMucTypeGroup ? NSLocalizedString("Rename Group", comment:"") : NSLocalizedString("Rename Channel", comment:"")
-                                    TextField(label, text: $contact.fullNameView, onEditingChanged: {
-                                        isEditingFullName = $0
-                                    })
-                                    .accessibilityLabel(contact.obj.mucType == kMucTypeGroup ? Text("Group name") : Text("Channel name"))
-                                    .addClearButton(isEditing: isEditingFullName, text: $contact.fullNameView)
+                            //isaCloud: the subject without a label, the room name is in the title (renamed by the pencil there)
+                            //isaCloud: without a subject the text says so, and the pencil stays next to it
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                if (contact.groupSubject as String).count > 0 {
+                                    LinkedText(contact.groupSubject)
+                                        .canContainExternalLinks()
+                                        .fixedSize(horizontal: false, vertical: true)
+                                } else {
+                                    Text("No subject")
+                                        .foregroundColor(.secondary)
                                 }
-                            }
-                            if ownRole == kMucRoleModerator {
-                                Button {
-                                    showingSheetEditSubject.toggle()
-                                } label: {
-                                    if contact.obj.mucType == kMucTypeGroup {
-                                        HStack {
-                                            Text("Group subject:")
-                                                .underline()
-                                            Spacer().frame(width:8)
-                                            Image(systemName: "pencil")
-                                                .foregroundColor(.primary)
-                                                .accessibilityHidden(true)
-                                        }
-                                        .accessibilityHint("Edit Group Subject")
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    } else {
-                                        HStack {
-                                            Text("Channel subject:")
-                                                .underline()
-                                            Spacer().frame(width:8)
-                                            Image(systemName: "pencil")
-                                                .foregroundColor(.primary)
-                                                .accessibilityHidden(true)
-                                        }
-                                        .accessibilityHint("Edit Channel Subject")
-                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                if ownRole == kMucRoleModerator {
+                                    Button {
+                                        showingSheetEditSubject.toggle()
+                                    } label: {
+                                        Image(systemName: "pencil")
+                                            .foregroundColor(.primary)
                                     }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(contact.obj.mucType == kMucTypeGroup ? Text("Edit Group Subject") : Text("Edit Channel Subject"))
                                 }
-                                .buttonStyle(.borderless)
-                            } else if contact.obj.mucType == kMucTypeGroup {
-                                Text("Group subject:")
-                                    .underline()
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            } else {
-                                Text("Channel subject:")
-                                    .underline()
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Spacer(minLength: 0)
                             }
-                            
-                            
-                            LinkedText(contact.groupSubject)
-                                .canContainExternalLinks()
-                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -660,6 +710,20 @@ struct ContactDetails: View {
                     }
                 }
 
+                //isaCloud circles: the group of a circle opens the circle (its details), the room itself stays in the chat
+                if let circle = isaCloudCircleOfRoom {
+                    NavigationLink(destination: LazyClosureView(CircleDetailView(account: account, circleId: circle.circleId, dismissWithContact: { _ in
+                        self.presentationMode.wrappedValue.dismiss()
+                    }))) {
+                        Label {
+                            Text("Circle group \(circle.name)")
+                        } icon: {
+                            Image(systemName: IsaCloudCircles.symbol(circle.icon))
+                                .foregroundStyle(Color("isaCloudPink"))
+                        }
+                    }
+                }
+
                 //isaCloud: how much of the channel's history to catch up on connect
                 if contact.obj.isMuc && contact.obj.mucType == kMucTypeChannel {
                     Picker(selection: $mamCatchupDays) {
@@ -680,7 +744,8 @@ struct ContactDetails: View {
                 }
 
                 //isaCloud muc-light: a light channel only gets its mentions in the background, the rest is fetched when the app opens
-                if contact.obj.isMuc {
+                //isaCloud: only channels show it, private groups (circles included) do not
+                if contact.obj.isMuc && contact.obj.mucType == kMucTypeChannel {
                     Toggle(isOn: Binding(
                         get: { mucLight },
                         set: { newValue in
@@ -759,7 +824,7 @@ struct ContactDetails: View {
                                     //isaCloud: a group or channel can be kept in the list (left, can be joined again) or removed from the list
                                     return ActionSheet(
                                         title: Text(contact.mucType == kMucTypeGroup ? NSLocalizedString("Leave Group", comment: "") : NSLocalizedString("Leave Channel", comment: "")),
-                                        message: Text(contact.mucType == kMucTypeGroup ? NSLocalizedString("You will stop participating. Do you want to remove this group from your list?", comment: "") : NSLocalizedString("You will stop participating. Do you want to remove this channel from your list?", comment: "")),
+                                        message: Text((contact.mucType == kMucTypeGroup ? NSLocalizedString("You will stop participating. Do you want to remove this group from your list?", comment: "") : NSLocalizedString("You will stop participating. Do you want to remove this channel from your list?", comment: "")) + isaCloudLeaveRoomNote),
                                         buttons: [
                                             .destructive(
                                                 Text("Remove from list"),
@@ -780,7 +845,7 @@ struct ContactDetails: View {
                                 }
                                 return ActionSheet(
                                     title: Text(contact.isMuc ? NSLocalizedString("Leave this conversation", comment: "") : String(format: NSLocalizedString("Remove %@ from contacts?", comment: ""), contact.contactJid)),
-                                        message: Text(contact.isMuc ? NSLocalizedString("You will no longer receive messages from this conversation", comment: "") : NSLocalizedString("They will no longer see when you are online. They may not be able to send you encrypted messages.", comment: "")),
+                                        message: Text((contact.isMuc ? NSLocalizedString("You will no longer receive messages from this conversation", comment: "") : NSLocalizedString("They will no longer see when you are online. They may not be able to send you encrypted messages.", comment: "")) + isaCloudContactStaysNote),
                                     buttons: [
                                         .cancel(),
                                         .destructive(
@@ -956,6 +1021,45 @@ struct ContactDetails: View {
         .tint(Color.primary)
         .addLoadingOverlay(overlay)
         .navigationBarTitle(contact.contactDisplayName as String, displayMode:.inline)
+        .toolbar {
+            //isaCloud: owners and admins rename the room with the pencil next to its title
+            if contact.isMuc && [kMucAffiliationOwner, kMucAffiliationAdmin].contains(ownAffiliation) {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 6) {
+                        Text(contact.contactDisplayName as String)
+                            .font(.headline)
+                            .lineLimit(1)
+                        Button {
+                            let currentName: String = contact.fullNameView
+                            renameText = currentName
+                            showingRenameAlert = true
+                        } label: {
+                            Image(systemName: "pencil")
+                                .foregroundColor(.primary)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(contact.obj.mucType == kMucTypeGroup ? Text("Rename Group") : Text("Rename Channel"))
+                    }
+                }
+            }
+        }
+        //isaCloud circles: one destination for the tapped circle tag, so the back button returns to these details
+        .navigationDestination(item: $isaCloudOpenCircleTag) { tag in
+            CircleDetailView(account: account, circleId: tag.circleId, dismissWithContact: { _ in
+                self.presentationMode.wrappedValue.dismiss()
+            })
+        }
+        .alert(contact.obj.mucType == kMucTypeGroup ? LocalizedStringKey("Rename Group") : LocalizedStringKey("Rename Channel"), isPresented: $showingRenameAlert) {
+            TextField("", text: $renameText)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                //isaCloud: an empty name is not saved
+                let newName: String = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !newName.isEmpty {
+                    contact.fullNameView = newName
+                }
+            }
+        }
         .alert(isPresented: $showAlert) {
             Alert(title: alertPrompt.title, message: alertPrompt.message, dismissButton:.default(Text("Close"), action: {
                 showAlert = false
@@ -1000,6 +1104,11 @@ struct ContactDetails: View {
             self.loadContactLocalTime()     //isaCloud
             self.loadMamCatchupDays()       //isaCloud
             self.loadMucPersonCount()       //isaCloud
+            self.loadIsaCloudCircles()      //isaCloud circles
+        }
+        //isaCloud circles: the cache of the circles changed (see xmpp.m)
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudCirclesUpdated)).receive(on: RunLoop.main)) { _ in
+            self.loadIsaCloudCircles()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalMucParticipantsAndMembersUpdated)).receive(on: RunLoop.main)) { notification in
             if let xmppAccount = notification.object as? xmpp, let notificationContact = notification.userInfo?["contact"] as? MLContact {

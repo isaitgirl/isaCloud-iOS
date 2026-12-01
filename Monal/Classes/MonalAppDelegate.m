@@ -1339,6 +1339,35 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
         DDLogWarn(@"Not showing error banner: quiet error");
         return;
     }
+    //isaCloud: soft notices (see +[HelperTools isaCloudPostNotice:forAccount:]) get a neutral info banner instead of the red one, and only then
+    if([notification.userInfo[@"isaCloudNotice"] boolValue])
+    {
+        if(![HelperTools isNotInFocus])
+        {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                xmpp* xmppAccount = notification.object;
+                //ignore notices of unknown accounts
+                if(xmppAccount == nil)
+                    return;
+                FloatingNotificationBanner* banner = [[MonalFloatingNotificationBanner alloc]
+                    initWithTitle:xmppAccount.connectionProperties.identity.jid
+                    subtitle:notification.userInfo[@"message"]
+                    style:BannerStyleInfo
+                    colors:nil
+                ];
+                banner.duration = 6.0;
+                BannerPosition position = BannerPositionTop;
+#if TARGET_OS_MACCATALYST
+                //move to bottom, because otherwise the window chrome will cover our text
+                position = BannerPositionBottom;
+#endif
+                [banner showWithQueuePosition:QueuePositionBack bannerPosition:position queue:self->_bannerQueue on:nil];
+            });
+        }
+        else
+            DDLogWarn(@"Not showing notice banner: app not in focus!");
+        return;
+    }
     //isaCloud: minor (non-severe) errors never show a banner, only the log: they are technical messages the person can do nothing about
     //(the screens that wait for them, like login or registration, listen for kXMPPError by themselves)
     //(this replaces the old rule "the same minor error of the same account at most once every 10 minutes", see docs/decisoes.md)

@@ -198,6 +198,25 @@ func mucRoleToInt(_ role: String?) -> Int {
     return 0
 }
 
+//isaCloud: the level of a member of a group, used to sort the member lists: owner, admin, moderator, member, visitor
+func mucMemberLevel(_ affiliation: String?, _ role: String?) -> Int {
+    if affiliation == kMucAffiliationOwner {
+        return 0
+    } else if affiliation == kMucAffiliationAdmin {
+        return 1
+    } else if role == kMucRoleModerator && (affiliation == kMucAffiliationMember || affiliation == kMucAffiliationNone) {
+        return 2
+    } else if affiliation == kMucAffiliationMember && role != kMucRoleVisitor {
+        return 3
+    }
+    return 4
+}
+
+//isaCloud: names are sorted ignoring case and accents, as a person in pt-BR reads them
+func isaCloudNameIsBefore(_ first: String, _ second: String) -> Bool {
+    return first.compare(second, options: [.caseInsensitive, .diacriticInsensitive], range: nil, locale: Locale(identifier: "pt_BR")) == .orderedAscending
+}
+
 struct CollapsedPickerStyle: ViewModifier {
     let accessibilityLabel: Text
     func body(content: Content) -> some View {

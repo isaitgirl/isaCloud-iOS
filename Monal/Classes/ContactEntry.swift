@@ -17,6 +17,8 @@ struct ContactEntry<AdditionalContent: View>: View {
     private var accountJid: String? = nil
     //isaCloud: a label on the right of the row (participation state of groups and channels, "Archived"), only shown in the contacts lists (see showingArchivedLabel)
     private var showsArchivedLabel = false
+    //isaCloud circles: a line under the texts of the contact (the circle tags in the contacts list), aligned with the name and not with the avatar (nil: not shown)
+    private var footer: AnyView? = nil
     
     init(contact:MLContact, selfnotesPrefix: Bool = true, fallback: String? = nil) where AdditionalContent == EmptyView {
         self.init(contact:contact, selfnotesPrefix:selfnotesPrefix, fallback:fallback, additionalContent:{ EmptyView() })
@@ -48,7 +50,8 @@ struct ContactEntry<AdditionalContent: View>: View {
     
     var body:some View {
         ZStack(alignment: .topLeading) {
-            HStack(alignment: .center) {
+            //isaCloud: an explicit gap between the avatar and the texts (the default one was close to zero in the members list)
+            HStack(alignment: .center, spacing: 12) {
                 Image(uiImage: contact.avatar)
                     .resizable()
                     .frame(width: size40px, height: size40px, alignment: .center)
@@ -66,6 +69,15 @@ struct ContactEntry<AdditionalContent: View>: View {
                             Text(contact.obj.contactDisplayName(withFallback:fallback, andSelfnotesPrefix:false))
                         }
                     }
+                    //isaCloud: the account sits between the name and the address, as in the list of conversations
+                    if let accountJid = accountJid {
+                        HStack(spacing: 3) {
+                            Image(systemName: "person.crop.circle")
+                            Text(accountJid)
+                        }
+                        .foregroundColor(Color(UIColor.secondaryLabel))
+                        .font(.caption)
+                    }
                     additionalContent()
                     //isaCloud: the address of a private group is a random string, meaningless to people: it is only shown in the group's details
                     if !(contact.isMuc && contact.mucType == kMucTypeGroup) {
@@ -76,13 +88,8 @@ struct ContactEntry<AdditionalContent: View>: View {
                             .lineLimit(showsArchivedLabel ? 1 : nil)
                             .truncationMode(.middle)
                     }
-                    if let accountJid = accountJid {
-                        HStack(spacing: 3) {
-                            Image(systemName: "person.crop.circle")
-                            Text(accountJid)
-                        }
-                        .foregroundColor(Color(UIColor.secondaryLabel))
-                        .font(.caption)
+                    if let footer = footer {
+                        footer.padding(.top, 2)
                     }
                 }
                 //isaCloud: the state labels sit on the right of the row, in the contacts lists only
@@ -155,6 +162,13 @@ struct ContactEntry<AdditionalContent: View>: View {
     func showingArchivedLabel() -> Self {
         var copy = self
         copy.showsArchivedLabel = true
+        return copy
+    }
+    
+    //isaCloud circles: a line under the texts of the contact, in the same column as the name (see footer)
+    func showingFooter(_ footer: AnyView?) -> Self {
+        var copy = self
+        copy.footer = footer
         return copy
     }
     

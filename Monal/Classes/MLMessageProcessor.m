@@ -50,6 +50,79 @@ static NSMutableDictionary* _typingNotifications;
     return [self processMessage:messageNode andOuterMessage:outerMessageNode forAccount:account withHistoryId:nil];
 }
 
+//isaCloud: the line "your group history starts here" in place of an old group message that could not be decrypted (see the MLhistory
+//branch of processMessage). Only one per chat; the line keeps the stanza id and the date of that message, so it sits where the readable history begins.
++(MLMessage* _Nullable) isaCloudHistoryStartLineForChat:(NSString*) buddyName stanzaId:(NSString* _Nullable) stanzaid date:(NSDate* _Nullable) date historyId:(NSNumber* _Nullable) historyIdToUse account:(xmpp*) account
+{
+    if([[DataLayer sharedInstance] isaCloudHasHistoryStartLineInChat:buddyName onAccount:account.accountID])
+    {
+        DDLogInfo(@"isaCloud: hiding an old OMEMO group message that could not be decrypted (the history start line is already there)");
+        return nil;
+    }
+    NSNumber* historyId = [[DataLayer sharedInstance] addMessageToChatBuddy:buddyName
+                                                             withInboundDir:YES
+                                                                 forAccount:account.accountID
+                                                                   withBody:NSLocalizedString(@"Your group history starts from now on", @"isaCloud: line in a group where the older messages could not be decrypted (someone new in the group or a new device)")
+                                                               actuallyfrom:@""
+                                                                 occupantId:nil
+                                                             participantJid:buddyName
+                                                                       sent:YES
+                                                                     unread:NO
+                                                                  messageId:kIsaCloudHistoryStartMessageId
+                                                            serverMessageId:stanzaid
+                                                                messageType:kMessageTypeStatus
+                                                            andOverrideDate:date
+                                                                  encrypted:NO
+                                                        displayMarkerWanted:NO
+                                                             usingHistoryId:historyIdToUse
+                                                         checkForDuplicates:stanzaid != nil];
+    DDLogInfo(@"isaCloud: old OMEMO group message could not be decrypted, history start line added in %@: %@", buddyName, historyId);
+    if(historyId == nil)
+        return nil;
+    return [MLMessage createMessageFromHistoryID:historyId];
+}
+
+//isaCloud: a 1:1 message that can't be decrypted on this device becomes one discreet status line (the user almost never sees OMEMO text).
+//Only one in a row: if the last message of the chat is already this line, nothing is written (only the log). The screen is told without any notification.
++(void) isaCloudUndecryptableLineForChat:(NSString*) buddyName stanzaId:(NSString* _Nullable) stanzaid date:(NSDate* _Nullable) date historyId:(NSNumber* _Nullable) historyIdToUse account:(xmpp*) account
+{
+    if([[DataLayer sharedInstance] isaCloudLastMessageInChat:buddyName onAccount:account.accountID hasMessageId:kIsaCloudUndecryptableMessageId])
+    {
+        DDLogInfo(@"isaCloud: an OMEMO message of %@ could not be decrypted (the line is already the last one of the chat, only logged)", buddyName);
+        return;
+    }
+    NSNumber* historyId = [[DataLayer sharedInstance] addMessageToChatBuddy:buddyName
+                                                             withInboundDir:YES
+                                                                 forAccount:account.accountID
+                                                                   withBody:NSLocalizedString(@"A message could not be opened on this device", @"isaCloud: discreet line in a 1:1 chat when a message could not be decrypted")
+                                                               actuallyfrom:@""
+                                                                 occupantId:nil
+                                                             participantJid:nil
+                                                                       sent:YES
+                                                                     unread:NO
+                                                                  messageId:kIsaCloudUndecryptableMessageId
+                                                            serverMessageId:stanzaid
+                                                                messageType:kMessageTypeStatus
+                                                            andOverrideDate:date
+                                                                  encrypted:NO
+                                                        displayMarkerWanted:NO
+                                                             usingHistoryId:historyIdToUse
+                                                         checkForDuplicates:stanzaid != nil];
+    if(historyId == nil)
+    {
+        DDLogInfo(@"isaCloud: OMEMO message of %@ could not be decrypted, not added to the chat (duplicate)", buddyName);
+        return;
+    }
+    DDLogInfo(@"isaCloud: OMEMO message of %@ could not be decrypted, discreet line added: %@", buddyName, historyId);
+    MLMessage* message = [MLMessage createMessageFromHistoryID:historyId];
+    MLContact* contact = [MLContact createContactFromJid:buddyName andAccountID:account.accountID];
+    [[MLNotificationQueue currentQueue] postNotificationName:kMonalNewMessageNotice object:account userInfo:@{
+        @"message": message,
+        @"showAlert": @(NO),
+        @"contact": contact,
+    }];
+}
+
 +(MLMessage* _Nullable) processMessage:(XMPPMessage*) messageNode andOuterMessage:(XMPPMessage*) outerMessageNode forAccount:(xmpp*) account withHistoryId:(NSNumber* _Nullable) historyIdToUse
 {
     MLAssert(messageNode != nil, @"messageNode should not be nil!");
@@ -125,6 +198,15 @@ static NSMutableDictionary* _typingNotifications;
         return nil;
     }
     
+    //isaCloud circles: a change in one of our circles (docs/contrato-circulos.md, section 5). Only from the domain of our own account: then we read the circles again.
+    //No notification and no message, and no database transaction here (the notification extension passes through this code too).
+    //Before the filter of unknown contacts below: our own domain is never in the roster, and with allowNonRosterContacts off the notice would be dropped
+    if([messageNode check:@"/<type=headline>/{urn:xmpp:isacloud:circle:0}circles-changed"] && [messageNode.from isEqualToString:account.connectionProperties.identity.domain])
+    {
+        [account isaCloudRefreshCircles];
+        return nil;
+    }
+
     NSString* buddyName = [messageNode.fromUser isEqualToString:account.connectionProperties.identity.jid] ? messageNode.toUser : messageNode.fromUser;
     MLContact* possiblyUnknownContact = [MLContact createContactFromJid:buddyName andAccountID:account.accountID];
     
@@ -468,28 +550,55 @@ static NSMutableDictionary* _typingNotifications;
     }
     
     NSString* decrypted;
+    //isaCloud: a message sent by this very device (a group reflection, a carbon or the archive) is not encrypted for this device: it never
+    //decrypts, and it is not a message we lost. It never becomes one of the lines below and goes on without a body, like before:
+    //further down it still confirms our own message (stanza id) or stores a scheduled one, and sentByOwnOmemoDevice drops the body
+    BOOL isaCloudFromThisDevice = NO;
+#ifndef DISABLE_OMEMO
+    if([messageNode check:@"{eu.siacs.conversations.axolotl}encrypted/header@sid|uint"])
+        isaCloudFromThisDevice = ((NSNumber*)[messageNode findFirst:@"{eu.siacs.conversations.axolotl}encrypted/header@sid|uint"]).unsignedIntValue == [account.omemo getDeviceId].unsignedIntValue;
+#endif
     if([messageNode check:@"{eu.siacs.conversations.axolotl}encrypted/header"])
     {
         if(isMLhistory)
         {
-            //only show error for real messages having a fallback body, not for silent key exchange messages
-            if([messageNode check:@"body#"])
+            //isaCloud: old messages loaded when the chat is scrolled back are decrypted too, in a quiet mode that does not touch the session
+            //(MLOMEMO isaCloudDecryptHistoryMessage). Someone who was already in the group reads them; a message that can't be decrypted
+            //(someone new in the group, a new device) is hidden: no OMEMO text is ever shown to people. In a group the first hidden
+            //message becomes the line "your group history starts here", once per chat.
+            decrypted = [account.omemo isaCloudDecryptHistoryMessage:messageNode withMucParticipantJid:participantJid];
+            if(decrypted == nil)
             {
-//use the fallback body on alpha builds (changes are good this fallback body really is the cleartext of the message because of "opportunistic" encryption)
-#ifndef IS_ALPHA
-                decrypted = NSLocalizedString(@"Message was encrypted with OMEMO and can't be decrypted anymore", @"");
-#endif
+                if(!isaCloudFromThisDevice && possiblyUnknownContact.isMuc && [messageNode check:@"body#"])
+                    return [self isaCloudHistoryStartLineForChat:buddyName stanzaId:stanzaid date:[messageNode findFirst:@"{urn:xmpp:delay}delay@stamp|datetime"] historyId:historyIdToUse account:account];
+                DDLogInfo(@"isaCloud: hiding an old OMEMO message that could not be decrypted (or a key transport element)");
+                return nil;
             }
-            else
-                DDLogInfo(@"Ignoring encrypted mam history message without fallback body");
         }
         else
         {
-            decrypted = [account.omemo decryptMessage:messageNode withMucParticipantJid:participantJid];
+            //isaCloud: a live message is decrypted with the session repair, but never with an error text (MLOMEMO isaCloudDecryptLiveMessage)
+            decrypted = [account.omemo isaCloudDecryptLiveMessage:messageNode withMucParticipantJid:participantJid];
             if(decrypted == nil)
             {
-                DDLogInfo(@"Ignoring OMEMO message indicated as 'throwaway' by MLOMEMO...");
-                return nil;
+                //a key transport element (no payload) is not a message for the chat
+                if(![messageNode check:@"{eu.siacs.conversations.axolotl}encrypted/payload"])
+                {
+                    DDLogInfo(@"Ignoring OMEMO message indicated as 'throwaway' by MLOMEMO...");
+                    return nil;
+                }
+                if(isaCloudFromThisDevice)
+                    DDLogInfo(@"isaCloud: OMEMO message sent by this device, not encrypted for it: going on without a body");
+                else if(possiblyUnknownContact.isMuc)
+                {
+                    DDLogInfo(@"isaCloud: hiding a live OMEMO group message that could not be decrypted");
+                    return nil;
+                }
+                else
+                {
+                    [self isaCloudUndecryptableLineForChat:buddyName stanzaId:stanzaid date:[messageNode findFirst:@"{urn:xmpp:delay}delay@stamp|datetime"] historyId:historyIdToUse account:account];
+                    return nil;
+                }
             }
         }
         
@@ -507,7 +616,15 @@ static NSMutableDictionary* _typingNotifications;
     if([messageNode check:@"body#"] && !decrypted && [messageNode check:@"{urn:xmpp:eme:0}encryption@namespace"])
     {
         if([[messageNode findFirst:@"{urn:xmpp:eme:0}encryption@namespace"] isEqualToString:@"eu.siacs.conversations.axolotl"])
-            decrypted = NSLocalizedString(@"Message was encrypted with OMEMO but could not be decrypted", @"");
+        {
+            //isaCloud: no OMEMO text in the chat (the user almost never sees it), only the log, and the message is hidden
+            //(our own device's message goes on without a body, see isaCloudFromThisDevice)
+            if(!isaCloudFromThisDevice)
+            {
+                DDLogInfo(@"isaCloud: hiding an OMEMO message (EME) that could not be decrypted");
+                return nil;
+            }
+        }
         else
         {
             NSString* encryptionName = [messageNode check:@"{urn:xmpp:eme:0}encryption@name"] ? [messageNode findFirst:@"{urn:xmpp:eme:0}encryption@name"] : [messageNode findFirst:@"{urn:xmpp:eme:0}encryption@namespace"];
