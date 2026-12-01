@@ -51,7 +51,7 @@ static NSDictionary* isaCloudCircleInfoFromDiscoInfo(MLXMLNode* iqNode)
             NSString* value = [field findFirst:@"value#"];
             if([fieldName isEqualToString:@"rooms-host"] && value.length > 0)
                 info[@"rooms-host"] = value.lowercaseString;
-            else if(([fieldName isEqualToString:@"max-owned"] || [fieldName isEqualToString:@"max-members"] || [fieldName isEqualToString:@"max-invites-per-day"]) && value.length > 0)
+            else if(([fieldName isEqualToString:@"max-owned"] || [fieldName isEqualToString:@"max-members"] || [fieldName isEqualToString:@"max-pending-invites"]) && value.length > 0)
                 info[fieldName] = [NSNumber numberWithInteger:[value integerValue]];
         }
         break;

@@ -498,7 +498,6 @@
 "The circle is already full, counting the invites." = "O círculo já está cheio, contando os convites.";
 "You have already created %ld circles." = "Você já criou %ld círculos.";
 "You have already created all the circles you can." = "Você já criou todos os círculos que pode.";
-"You have sent all of today's invites. Try again tomorrow." = "Você já mandou todos os convites de hoje. Tente amanhã.";
 "Only who manages the circle can do this." = "Só quem administra o círculo pode fazer isso.";
 "Something went wrong. Try again in a moment." = "Algo deu errado. Tente de novo daqui a pouco.";
 
@@ -541,7 +540,9 @@
 "Invite someone new" = "Convidar pessoa nova";
 "Add an existing contact" = "Adicionar contato existente";
 "Open group" = "Abrir grupo";
-"Invites left today: %lld" = "Convites restantes hoje: %lld";
+"Invites left: %lld" = "Convites disponíveis: %lld";
+"You already have %ld invites waiting for an answer. Cancel one or wait for the person to accept." = "Você já tem %ld convites esperando resposta. Cancele algum ou espere a pessoa aceitar.";
+"You already have all the invites you can waiting for an answer. Cancel one or wait for the person to accept." = "Você já tem todos os convites possíveis esperando resposta. Cancele algum ou espere a pessoa aceitar.";
 "Waiting for an answer" = "Esperando resposta";
 "Invite link" = "Link de convite";
 "Invited by %@ · expires on %@" = "Convidado por %@ · vence em %@";

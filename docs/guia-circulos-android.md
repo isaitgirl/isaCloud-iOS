@@ -23,7 +23,7 @@ Uma pessoa cria um círculo (por exemplo, "Família"), chama a família por link
 5. A **sala existe sempre**, criada e apagada junto com o círculo. Sair da sala **não** é sair do círculo.
 6. **Etiquetas de círculo aparecem sempre** nos contatos, sem depender da opção de etiquetas dinâmicas. Os outros grupos do roster seguem a regra atual.
 7. Ao remover alguém, ao sair ou ao apagar o círculo, a pessoa **escolhe o escopo**: só do círculo, ou também dos contatos de todos os integrantes.
-8. Os limites (círculos por dona, pessoas por círculo, convites por dia) **vêm do servidor**. O app nunca fixa números no código.
+8. Os limites (círculos por dona, pessoas por círculo, convites pendentes por conta) **vêm do servidor**. O app nunca fixa números no código.
 9. Push da sala do círculo: **alerta toda mensagem** (o servidor já faz isso; o app não precisa mexer).
 10. Toda mudança no `CHANGELOG.md` vem com a linha no `docs/CHANGELOG-users.md` (tom simpático, um emoji no começo, sem jargão).
 
@@ -42,7 +42,7 @@ O disco#info **do domínio da conta** traz a feature e um formulário XEP-0128:
   <field var='rooms-host'><value>groups.isacloud.cc</value></field>
   <field var='max-owned'><value>5</value></field>
   <field var='max-members'><value>20</value></field>
-  <field var='max-invites-per-day'><value>10</value></field>
+  <field var='max-pending-invites'><value>30</value></field>
 </x>
 ```
 
@@ -57,7 +57,7 @@ O disco#info **do domínio da conta** traz a feature e um formulário XEP-0128:
 </iq>
 
 <iq type='result' id='c1'>
-  <circles xmlns='urn:xmpp:isacloud:circle:0' invites-left-today='8'>
+  <circles xmlns='urn:xmpp:isacloud:circle:0' invites-left='22'>
     <circle id='f3k9x2' name='Família' icon='home' role='owner' room='f3k9x2@groups.isacloud.cc'>
       <member jid='isadora@isacloud.im' role='owner'/>
       <member jid='mae@isacloud.im' role='admin'/>
@@ -122,7 +122,7 @@ O servidor **não** repete o `<command>` na resposta de erro: identifique o coma
 | `conflict` | `owner-must-transfer` | Antes de sair, passe o círculo para outra pessoa. |
 | `resource-constraint` | `members-limit` | O círculo já tem {max-members} pessoas, contando os convites. |
 | `resource-constraint` | `owned-limit` | Você já criou {max-owned} círculos. |
-| `resource-constraint` | `daily-limit` | Você já mandou todos os convites de hoje. Tente amanhã. |
+| `resource-constraint` | `invites-limit` | Você já tem 30 convites esperando resposta. Cancele algum ou espere a pessoa aceitar. (sem o número: "Você já tem todos os convites possíveis esperando resposta…") |
 
 Sem elemento reconhecido, mostre o `<text>` do servidor (já vem em pt-BR). O `IqErrorException` do app dá acesso ao `Error`; o elemento específico é uma extensão dele.
 
@@ -269,7 +269,7 @@ Acesso: item **"Círculos"** no menu ⋮ da `StartConversationActivity`, só com
 2. **Novo círculo:** nome (até 40), grade com os 10 ícones, aviso de privacidade ("Quem está no círculo vê quando os outros estão online.") e os limites vindos do servidor. Sem interruptor de sala.
 3. **Detalhe do círculo:**
    - cabeçalho com ícone, nome, "Renomear" (owner/admin) e "Abrir grupo" (a sala);
-   - "Convidar pessoa nova" → comando `invite` → `EasyOnboardingInviteActivity` com título "Convidar para {Família}" e a validade ("vale para uma pessoa · expira em 7 dias"); mostrar quantos convites restam hoje (`invites-left-today`);
+   - "Convidar pessoa nova" → comando `invite` → `EasyOnboardingInviteActivity` com título "Convidar para {Família}" e a validade ("vale para uma pessoa · expira em 7 dias"); mostrar quantos convites restam (`invites-left`);
    - "Adicionar contato existente" → seletor de contatos **do mesmo domínio do círculo** (os outros aparecem desabilitados, com "só contas de {domínio}") → `invite-existing`;
    - membros com papel; ações conforme a tabela de permissões do contrato (seção 3): promover/rebaixar (owner), transferir (owner), remover (owner; admin só `member`);
    - convites pendentes: quem convidou, para quem (ou "link"), validade, "Cancelar" (owner/admin em todos; membro nos próprios);
@@ -285,7 +285,7 @@ Todo texto novo em inglês no `values/strings.xml` **e** a tradução em `values
 
 ## 8. Testes
 
-Não existe servidor de testes para os círculos: o recurso está em produção. **Não use o `guest.isacloud.cc`** (decisão de 30/11/2026). Use contas de teste em `isacloud.im` e lembre que os limites valem para elas (5 círculos por dona, 10 convites por dia por conta). Para experimentar o protocolo sem tocar em produção, há um Prosody em Docker com o módulo em `isacloud-custom-plugins/circles/teste/` (`./run.sh`, cenário em `cenario.cjs`).
+Não existe servidor de testes para os círculos: o recurso está em produção. **Não use o `guest.isacloud.cc`** (decisão de 30/11/2026). Use contas de teste em `isacloud.im` e lembre que os limites valem para elas (5 círculos por dona, 30 convites pendentes por conta). Para experimentar o protocolo sem tocar em produção, há um Prosody em Docker com o módulo em `isacloud-custom-plugins/circles/teste/` (`./run.sh`, cenário em `cenario.cjs`).
 
 Os **16 casos da seção 10 do contrato** são o roteiro, iguais no iOS e no Android. Os que mais quebram no app:
 

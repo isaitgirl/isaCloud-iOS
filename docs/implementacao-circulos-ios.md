@@ -21,7 +21,7 @@ Namespace: **`urn:xmpp:isacloud:circle:0`**.
 
 | Onde | O que faz hoje | O que muda |
 |---|---|---|
-| `Monal/Classes/MLIQProcessor.m` (~linha 686) | grava `connectionProperties.serverDiscoFeatures` a partir do disco#info do domínio | guardar também os campos do formulário do círculo (`rooms-host`, `max-owned`, `max-members`, `max-invites-per-day`); o `isaCloudMaxFilesizeFromUploadDiscoInfo` no topo do arquivo é o molde para ler campo de formulário |
+| `Monal/Classes/MLIQProcessor.m` (~linha 686) | grava `connectionProperties.serverDiscoFeatures` a partir do disco#info do domínio | guardar também os campos do formulário do círculo (`rooms-host`, `max-owned`, `max-members`, `max-pending-invites`); o `isaCloudMaxFilesizeFromUploadDiscoInfo` no topo do arquivo é o molde para ler campo de formulário |
 | `Monal/Classes/MLXMPPConnection.h` | `serverDiscoFeatures`, `accountDiscoFeatures`, `discoveredAdhocCommands` | propriedade nova para os valores do formulário do círculo |
 | `Monal/Classes/xmpp.m` (~linha 4413) | `supportsScheduledMessages` e os IQs do agendamento | molde para `supportsCircles` e os IQs/comandos dos círculos |
 | `Monal/Classes/xmpp.m` (~linha 6073) | `createInvitationWithCompletion:` (`urn:xmpp:invite#invite`, `uri`/`landing-url`) | molde para o comando `invite` do círculo, que devolve os **mesmos campos** |
@@ -105,7 +105,7 @@ Acesso: "Círculos" no menu "+" da `ContactsView`, ao lado do `InvitationMenu`, 
 2. **Novo círculo:** nome (até 40), grade com os 10 ícones, aviso de privacidade ("Quem está no círculo vê quando os outros estão online.") e os limites do servidor.
 3. **Detalhe do círculo:**
    - cabeçalho com ícone, nome, "Renomear" (owner/admin) e "Abrir grupo" (a sala);
-   - "Convidar pessoa nova" → `invite` → a mesma tela de QR/link/compartilhar do `InvitationMenu`, com título "Convidar para {Família}", validade ("vale para uma pessoa · expira em 7 dias") e convites restantes hoje (`invites-left-today`);
+   - "Convidar pessoa nova" → `invite` → a mesma tela de QR/link/compartilhar do `InvitationMenu`, com título "Convidar para {Família}", validade ("vale para uma pessoa · expira em 7 dias") e convites restantes (`invites-left`);
    - "Adicionar contato existente" → seletor de contatos do **mesmo domínio do círculo** (os outros desabilitados, com "só contas de {domínio}") → `invite-existing`;
    - membros com papel e ações conforme a tabela de permissões do contrato (seção 3);
    - convites pendentes: quem convidou, para quem (ou "link"), validade, "Cancelar";
@@ -133,7 +133,7 @@ Os textos pt-BR do guia do Android são os oficiais: os dois apps usam os mesmos
 
 ## 5. Testes
 
-Validação no `.dev` e no iPhone (créditos baixos: o simulador só compila; o log exportado vai para o iCloud Drive). Contas de teste em `isacloud.im`, com os limites reais (5 círculos por dona, 10 convites por dia). **Não usar o `guest.isacloud.cc`.** Para experimentar o protocolo sem tocar em produção: `isacloud-custom-plugins/circles/teste/` (Prosody em Docker).
+Validação no `.dev` e no iPhone (créditos baixos: o simulador só compila; o log exportado vai para o iCloud Drive). Contas de teste em `isacloud.im`, com os limites reais (5 círculos por dona, 30 convites pendentes por conta). **Não usar o `guest.isacloud.cc`.** Para experimentar o protocolo sem tocar em produção: `isacloud-custom-plugins/circles/teste/` (Prosody em Docker).
 
 Roteiro: os **16 casos da seção 10 do contrato**, os mesmos do Android. Além deles: retomada de sessão (feature e cache continuam), app aberto offline (etiquetas vêm do cache), conta removida do app (cache some), e convite de círculo recebido com o app fechado (aparece nas pendentes ao abrir).
 

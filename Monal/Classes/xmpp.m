@@ -4510,10 +4510,10 @@ static NSLock* isaCloudTimeoutsLock(void)
                     }];
                 }
                 NSNumber* invitesLeft = nil;
-                NSString* invitesLeftText = [result findFirst:@"{urn:xmpp:isacloud:circle:0}circles@invites-left-today"];
+                NSString* invitesLeftText = [result findFirst:@"{urn:xmpp:isacloud:circle:0}circles@invites-left"];
                 if(invitesLeftText != nil)
                     invitesLeft = [NSNumber numberWithInteger:[invitesLeftText integerValue]];
-                [[DataLayer sharedInstance] isaCloudReplaceCircles:circles invitesLeftToday:invitesLeft forAccount:self.accountID];
+                [[DataLayer sharedInstance] isaCloudReplaceCircles:circles invitesLeft:invitesLeft forAccount:self.accountID];
                 DDLogInfo(@"isaCloud circles: %lu circles cached", (unsigned long)circles.count);
                 [[MLNotificationQueue currentQueue] postNotificationName:kMonalIsaCloudCirclesUpdated object:self userInfo:nil];
                 [self isaCloudCirclesReadFinished];
@@ -4551,6 +4551,7 @@ static NSLock* isaCloudTimeoutsLock(void)
     }
     NSNumber* maxMembers = self.connectionProperties.isaCloudCircleInfo[@"max-members"];
     NSNumber* maxOwned = self.connectionProperties.isaCloudCircleInfo[@"max-owned"];
+    NSNumber* maxPendingInvites = self.connectionProperties.isaCloudCircleInfo[@"max-pending-invites"];
 
     if([specific isEqualToString:@"unknown-circle"])
         return NSLocalizedString(@"This circle does not exist anymore.", @"isaCloud circles");
@@ -4578,8 +4579,13 @@ static NSLock* isaCloudTimeoutsLock(void)
             return [NSString stringWithFormat:NSLocalizedString(@"You have already created %ld circles.", @"isaCloud circles"), (long)maxOwned.longValue];
         return NSLocalizedString(@"You have already created all the circles you can.", @"isaCloud circles");
     }
-    if([specific isEqualToString:@"daily-limit"])
-        return NSLocalizedString(@"You have sent all of today's invites. Try again tomorrow.", @"isaCloud circles");
+    //isaCloud circles: the limit is on the invites waiting for an answer (max-pending-invites of disco#info), not per day
+    if([specific isEqualToString:@"invites-limit"])
+    {
+        if(maxPendingInvites != nil)
+            return [NSString stringWithFormat:NSLocalizedString(@"You already have %ld invites waiting for an answer. Cancel one or wait for the person to accept.", @"isaCloud circles"), (long)maxPendingInvites.longValue];
+        return NSLocalizedString(@"You already have all the invites you can waiting for an answer. Cancel one or wait for the person to accept.", @"isaCloud circles");
+    }
     if([condition isEqualToString:@"forbidden"])
         return NSLocalizedString(@"Only who manages the circle can do this.", @"isaCloud circles");
     if(serverText.length > 0)

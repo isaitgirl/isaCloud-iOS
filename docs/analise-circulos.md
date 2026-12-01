@@ -22,7 +22,7 @@ Uma pessoa cria um círculo (por exemplo, "Família"), convida os familiares a s
 | Sala do círculo | **Existe sempre** (decidido em 30/11/2026). Ela é a "porta" do convite de conta existente. Quem não quiser a conversa em grupo sai da sala ou a silencia. |
 | Etiquetas | Os dois apps mostram **sempre** as etiquetas dos círculos, independentemente de opção. Grupos do roster que não são círculo seguem a regra atual de cada app. |
 | Remoção | Quem remove escolhe: **só do círculo** ou **também dos contatos de todos os integrantes**. O servidor guarda a origem de cada par de contatos, como sugerido na seção "Remoção". |
-| Limites | Convites pendentes contam nas 20 vagas, há limite de convites por membro por dia, e convite de círculo passa pelo `registration_guard`. |
+| Limites | Convites pendentes contam nas 20 vagas, há limite de 30 convites pendentes por conta convidante, e convite de círculo passa pelo `registration_guard`. |
 | Filtro de desconhecidos | Convite com a marca `circle-invite` vindo da sala do círculo **no host da própria conta** passa pelo filtro "Mostrar convites de desconhecidos", nos dois apps. |
 | Afiliação na sala | Só no aceite (entrada na sala). O módulo substitui, nas salas de círculo, a afiliação automática que o Prosody dá no convite. |
 | Versões antigas dos apps | Aceitas como estão: veem um convite de grupo comum, e o `<reason>` explica que é um círculo. |
@@ -125,7 +125,7 @@ Quando é o admin que remove alguém, a escolha vale para a pessoa removida. Qua
 Como qualquer membro convida e convite de pessoa nova cria conta:
 
 - Contar convites pendentes no limite de membros (20 = membros + pendentes).
-- Limite de convites por membro por dia.
+- Limite de 30 convites pendentes por conta convidante, somando os círculos; a vaga volta ao aceitar, cancelar ou vencer.
 - Os convites de círculo **não** furam o `registration_guard` (hoje `registration_guard_web_exempt_invites = false`; manter). Conferir também o `registration_breaker_exempt_invites = true`.
 - Admin pode ver e cancelar qualquer convite pendente.
 
@@ -244,7 +244,7 @@ Os nomes saem com o prefixo do Prosody (`prosody_mod_isacloud_measure_circle__�
 | `invites_created{kind}` | Convites criados |
 | `invites_accepted{kind}` | Aceitos (`new` = registro concluído; `existing` = entrou na sala) |
 | `invites_declined`, `invites_expired`, `invites_cancelled` | Os outros destinos do convite |
-| `invite_rejected{reason}` | Convites barrados, com o motivo do contrato: `members-limit`, `daily-limit`, `owned-limit`, `other-host`, `already-member`, `already-invited`, `unknown-account`, `forbidden` |
+| `invite_rejected{reason}` | Convites barrados, com o motivo do contrato: `members-limit`, `invites-limit`, `owned-limit`, `other-host`, `already-member`, `already-invited`, `unknown-account`, `forbidden` |
 | `invite_accept_seconds` | Histograma do tempo entre convite e aceite (faixas: 1 h, 1 dia, 3 dias, 7 dias) |
 | `registrations_via_circle` | Contas novas criadas por convite de círculo (comparar com `measure_registration` para saber a fatia) |
 | `members_removed{scope}`, `members_left{scope}` | Remoções e saídas, por `circle-only` / `all-contacts` |
@@ -287,7 +287,7 @@ Os limiares são sugestões iniciais, para ajustar depois de algumas semanas de 
 | Muitos convites que não viram conta | `invites_created{kind=new}` alto e `invites_accepted{kind=new}` baixo | Convite sendo espalhado onde não devia |
 | Explosão de contas por círculo | `registrations_via_circle` muito acima da média | Possível fábrica de contas usando convite de círculo |
 | Convites recusados em excesso | taxa de `invites_declined` / `invites_created{kind=existing}` alta | Convite indesejado (incômodo ou assédio) |
-| Bater no limite diário | `invite_rejected{reason=daily-limit}` frequente | Abuso ou limite baixo demais |
+| Bater no limite de convites pendentes | `invite_rejected{reason=invites-limit}` frequente | Abuso ou limite baixo demais |
 | Círculos cheios | `circles_by_size{size=full}` crescendo | Sinal de produto: talvez 20 seja pouco |
 | Círculos sozinhos | `circles_alone_7d` alto | Sinal de produto: o convite não está funcionando |
 | Criar e apagar rápido | `circles_deleted` acompanhando `circles_created` | Uso estranho ou dificuldade de entender o recurso |
@@ -298,7 +298,7 @@ Onde o sinal aparece:
 - **No shell**, a seção "Atenção" do `isacloud:circles()` lista os mesmos sinais com números do momento.
 - **Aviso por XMPP** (opcional): para os casos graves (inconsistência, erro interno), mandar mensagem aos admins como o `watchregistrations` já faz, sem dados pessoais.
 
-Para os sinais "por pessoa" (quem bateu no limite diário, quem teve muitas recusas), o módulo guarda só contagens por hash da conta, por 7 dias, e o shell mostra "2 contas bateram no limite diário em 3 dos últimos 7 dias", sem dizer quais. Se for preciso agir, o `circle_reveal` do círculo envolvido é o caminho, com registro no log.
+Para os sinais "por pessoa" (quem bateu no limite de convites pendentes, quem teve muitas recusas), o módulo guarda só contagens por hash da conta, por 7 dias, e o shell mostra "2 contas bateram no limite de convites pendentes em 3 dos últimos 7 dias", sem dizer quais. Se for preciso agir, o `circle_reveal` do círculo envolvido é o caminho, com registro no log.
 
 ### Exemplo do shell
 
@@ -316,7 +316,7 @@ Tamanhos: só o dono 6 · 2-5: 31 · 6-10: 9 · 11-19: 2 · cheio 1
 
 Atenção:
   - nenhuma inconsistência
-  - 2 contas bateram no limite diário de convites em 3 dos últimos 7 dias
+  - 2 contas bateram no limite de convites pendentes em 3 dos últimos 7 dias
   - 6 círculos só com o dono há mais de 7 dias
 ```
 

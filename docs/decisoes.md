@@ -15,6 +15,7 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - **Etiquetas pela leitura dos círculos, não pelo grupo do roster:** nomes podem se repetir (duas "Família").
 - **Remoção com escolha** (só do círculo ou também dos contatos de todos), com a origem de cada par guardada para não apagar quem já era contato antes ou divide outro círculo.
 - **Métricas anônimas** desde o início (`mod_isacloud_measure_circle`): nada de JID ou nome; círculos identificados só por um comando explícito que fica no log.
+- **Limite de convites (01/12/2026):** o limite diário (10 por dia) virou limite de **30 convites pendentes por conta convidante**, somando os círculos. A vaga volta quando o convite é aceito, cancelado ou vence. Nomes novos: `max-pending-invites` (disco#info), `invites-left` (leitura dos círculos) e `<invites-limit/>` (erro `resource-constraint`), sem compatibilidade com os antigos.
 - Detalhes: `docs/analise-circulos.md`; contrato aprovado: `docs/contrato-circulos.md`.
 
 ## Mensagem agendada (27/11/2026)

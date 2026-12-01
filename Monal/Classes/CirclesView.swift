@@ -490,7 +490,7 @@ struct CircleDetailView: View {
 
     private func reload() {
         circle = IsaCloudCircle.load(for: account).first { $0.circleId == circleId }
-        if let left = DataLayer.sharedInstance().isaCloudCirclesInvitesLeftToday(forAccount: account.accountID) {
+        if let left = DataLayer.sharedInstance().isaCloudCirclesInvitesLeft(forAccount: account.accountID) {
             invitesLeft = left.intValue
         } else {
             invitesLeft = nil
@@ -604,7 +604,7 @@ struct CircleDetailView: View {
                 }
             } footer: {
                 if let invitesLeft = invitesLeft {
-                    Text("Invites left today: \(invitesLeft)")
+                    Text("Invites left: \(invitesLeft)")
                 }
             }
             //the people of the circle, owner first; the actions on them come in a later step

@@ -33,7 +33,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) MLXMLNode* serverFeatures;
 @property (nonatomic, strong) NSSet* accountDiscoFeatures;
 @property (nonatomic, strong) NSSet* serverDiscoFeatures;
-//isaCloud: the form of the server's disco#info with FORM_TYPE urn:xmpp:isacloud:circle:0 (keys rooms-host, max-owned, max-members, max-invites-per-day); empty without it
+//isaCloud: the form of the server's disco#info with FORM_TYPE urn:xmpp:isacloud:circle:0 (keys rooms-host, max-owned, max-members, max-pending-invites); empty without it
 @property (nonatomic, strong) NSDictionary* isaCloudCircleInfo;
 @property (nonatomic, strong) NSDictionary<NSString*, NSArray*>* serverContactAddresses;
 

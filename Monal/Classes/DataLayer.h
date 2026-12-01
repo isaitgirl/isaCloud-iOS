@@ -403,17 +403,17 @@ extern NSString* const kMessageTypeFiletransfer;
 -(void) isaCloudSetPendingInviteCircle:(NSString* _Nullable) circleId name:(NSString* _Nullable) name icon:(NSString* _Nullable) icon expires:(NSNumber* _Nullable) expires forRoom:(NSString*) room andAccount:(NSNumber*) accountID;
 
 #pragma mark isaCloud: circles (tables isacloud_circles and isacloud_circles_meta, migration 12 of +migrateISACloudDB:)
-//isaCloud: replaces the cache of the circles of the account with what the server gave (a circle that is not in the list is removed), and the invites left today
+//isaCloud: replaces the cache of the circles of the account with what the server gave (a circle that is not in the list is removed), and the invites left
 //each dictionary has the keys circle_id, name, icon, role, room, members (array of {jid, role}) and pending (array of {id, kind, jid, invited_by, expires})
--(void) isaCloudReplaceCircles:(NSArray<NSDictionary*>*) circles invitesLeftToday:(NSNumber* _Nullable) left forAccount:(NSNumber*) accountID;
+-(void) isaCloudReplaceCircles:(NSArray<NSDictionary*>*) circles invitesLeft:(NSNumber* _Nullable) left forAccount:(NSNumber*) accountID;
 //isaCloud: the circles of the account, with members and pending already decoded (same keys as isaCloudReplaceCircles:, plus account_id)
 -(NSArray<NSDictionary*>*) isaCloudCirclesForAccount:(NSNumber*) accountID;
 //isaCloud: the circles of the account where this jid is a member (filter by the id of the circle, never by its name)
 -(NSArray<NSDictionary*>*) isaCloudCirclesForContact:(NSString*) jid andAccount:(NSNumber*) accountID;
 //isaCloud: the circle whose room is this one (nil when the room is not a circle of the account)
 -(NSDictionary* _Nullable) isaCloudCircleForRoom:(NSString*) room andAccount:(NSNumber*) accountID;
-//isaCloud: how many invites the server said the account can still send today (nil when it did not say)
--(NSNumber* _Nullable) isaCloudCirclesInvitesLeftTodayForAccount:(NSNumber*) accountID;
+//isaCloud: how many invites the server said the account can still send, the ones not waiting for an answer yet (nil when it did not say)
+-(NSNumber* _Nullable) isaCloudCirclesInvitesLeftForAccount:(NSNumber*) accountID;
 
 
 

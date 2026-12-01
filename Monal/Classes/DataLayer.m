@@ -543,7 +543,7 @@ static NSDateFormatter* dbFormatter;
         [MLMessageSearch removeFromIndexMessagesWhere:@"account_id=?" arguments:@[accountID] inDatabase:self.db];      //isaCloud: search index
         [self.db executeNonQuery:@"DELETE FROM isacloud_pending_invites WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: pending invites of the account (no foreign key, so not by the cascade)
         [self.db executeNonQuery:@"DELETE FROM isacloud_circles WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: cache of the circles of the account (no foreign key, so not by the cascade)
-        [self.db executeNonQuery:@"DELETE FROM isacloud_circles_meta WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: invites left today of the account
+        [self.db executeNonQuery:@"DELETE FROM isacloud_circles_meta WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: invites left of the account
         BOOL accountDeleted = [self.db executeNonQuery:@"DELETE FROM account WHERE account_id=?;" andArguments:@[accountID]];
 
         // disable secure delete again
@@ -3631,7 +3631,7 @@ static NSDictionary* isaCloudCircleFromRow(NSDictionary* row)
     return circle;
 }
 
--(void) isaCloudReplaceCircles:(NSArray<NSDictionary*>*) circles invitesLeftToday:(NSNumber* _Nullable) left forAccount:(NSNumber*) accountID
+-(void) isaCloudReplaceCircles:(NSArray<NSDictionary*>*) circles invitesLeft:(NSNumber* _Nullable) left forAccount:(NSNumber*) accountID
 {
     if(accountID == nil || circles == nil)
         return;
@@ -3701,7 +3701,7 @@ static NSDictionary* isaCloudCircleFromRow(NSDictionary* row)
     return nil;
 }
 
--(NSNumber* _Nullable) isaCloudCirclesInvitesLeftTodayForAccount:(NSNumber*) accountID
+-(NSNumber* _Nullable) isaCloudCirclesInvitesLeftForAccount:(NSNumber*) accountID
 {
     if(accountID == nil)
         return nil;
