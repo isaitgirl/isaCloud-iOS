@@ -41,7 +41,7 @@ struct ChatTextInput: UIViewRepresentable {
             uiView.selectedRange = NSRange(location: (text as NSString).length, length: 0)
             context.coordinator.isApplyingExternalText = false
             uiView.updatePlaceholder()
-            context.coordinator.scrollToCursor(uiView)
+            uiView.requestCaretScroll()
         }
     }
 
@@ -52,7 +52,7 @@ struct ChatTextInput: UIViewRepresentable {
             return CGSize(width: 0, height: lineHeight)
         }
         // one line at least, and maxLines lines at most; above that the text scrolls inside the view
-        let contentHeight = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        let contentHeight = uiView.contentHeight(forWidth: width)
         let height = min(max(contentHeight, lineHeight), lineHeight * CGFloat(maxLines))
         return CGSize(width: width, height: height)
     }
@@ -72,17 +72,14 @@ struct ChatTextInput: UIViewRepresentable {
             }
             parent.text = textView.text
             view.updatePlaceholder()
-            scrollToCursor(view)
+            view.requestCaretScroll()
         }
 
-        /// the height is worked out after the layout pass, so the cursor is brought into view on the next turn of the main queue
-        func scrollToCursor(_ textView: UITextView) {
-            DispatchQueue.main.async { [weak textView] in
-                guard let textView = textView else {
-                    return
-                }
-                textView.scrollRangeToVisible(textView.selectedRange)
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            guard !isApplyingExternalText, let view = textView as? ChatPlaceholderTextView else {
+                return
             }
+            view.requestCaretScroll()
         }
     }
 }
@@ -91,6 +88,11 @@ struct ChatTextInput: UIViewRepresentable {
 /// is the placeholder while the input is empty, and the text otherwise.
 final class ChatPlaceholderTextView: UITextView {
     private let placeholderLabel = UILabel()
+    /// strong reference to the storage of the TextKit 1 stack (the layout manager keeps its storage weakly)
+    private let textStorageRef: NSTextStorage
+    /// set when the caret must be brought into view on the next layout pass
+    private var needsCaretScroll = false
+    private var lastBoundsHeight: CGFloat = 0
 
     var placeholder: String = "" {
         didSet {
@@ -100,7 +102,18 @@ final class ChatPlaceholderTextView: UITextView {
     }
 
     init() {
-        super.init(frame: .zero, textContainer: nil)
+        // isaCloud: TextKit 1 on purpose. With TextKit 2 the height of the paragraphs outside the visible area is only
+        // estimated, so the contentSize changes with each edit and the offset of the scroll jumps. TextKit 1 lays out the
+        // whole text, and the height and the caret can be measured exactly.
+        let storage = NSTextStorage()
+        let layoutManager = NSLayoutManager()
+        layoutManager.allowsNonContiguousLayout = false
+        let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        storage.addLayoutManager(layoutManager)
+        layoutManager.addTextContainer(container)
+        textStorageRef = storage
+        super.init(frame: .zero, textContainer: container)
         font = UIFont.preferredFont(forTextStyle: .body)
         adjustsFontForContentSizeCategory = true
         textColor = .label
@@ -130,6 +143,64 @@ final class ChatPlaceholderTextView: UITextView {
         let width = max(0, bounds.width - x - textContainerInset.right - textContainer.lineFragmentPadding)
         let height = placeholderLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         placeholderLabel.frame = CGRect(x: x, y: textContainerInset.top, width: width, height: height)
+
+        // the caret is brought into view here, after the size of the view is known, and again when the height changes
+        let heightChanged = bounds.height != lastBoundsHeight
+        lastBoundsHeight = bounds.height
+        guard needsCaretScroll || heightChanged else {
+            return
+        }
+        needsCaretScroll = false
+        scrollCaretIntoView()
+    }
+
+    /// isaCloud: asks for the caret to be brought into view on the next layout pass (not right away, the height is not final yet)
+    func requestCaretScroll() {
+        needsCaretScroll = true
+        setNeedsLayout()
+    }
+
+    private func scrollCaretIntoView() {
+        // the whole text is laid out first, so the contentSize below is the final one
+        layoutManager.ensureLayout(for: textContainer)
+        // a text that fits the view has nothing to scroll
+        guard contentSize.height > bounds.height else {
+            contentOffset = .zero
+            return
+        }
+        guard let range = selectedTextRange else {
+            return
+        }
+        var caret = caretRect(for: range.end)
+        // a little space below the caret, so the line is not cut at the bottom edge
+        caret.size.height += textContainerInset.bottom + 2
+        scrollRectToVisible(caret, animated: false)
+    }
+
+    /// isaCloud: the height the text needs at this width, insets included. It is measured on a copy of the text with its own
+    /// TextKit 1 stack, so the view on the screen is not laid out again while SwiftUI works out the size.
+    func contentHeight(forWidth width: CGFloat) -> CGFloat {
+        let measureStorage = NSTextStorage(attributedString: textStorage)
+        let measureLayout = NSLayoutManager()
+        measureLayout.allowsNonContiguousLayout = false
+        let measureContainer = NSTextContainer(size: CGSize(
+            width: max(0, width - textContainerInset.left - textContainerInset.right),
+            height: .greatestFiniteMagnitude
+        ))
+        measureContainer.lineFragmentPadding = textContainer.lineFragmentPadding
+        measureStorage.addLayoutManager(measureLayout)
+        measureLayout.addTextContainer(measureContainer)
+        return withExtendedLifetime(measureStorage) { () -> CGFloat in
+            measureLayout.ensureLayout(for: measureContainer)
+            // the empty line after a line break at the end of the text counts too (the bottom of the extra line fragment);
+            // the larger bottom is taken, so that line is never counted twice
+            var height = measureLayout.usedRect(for: measureContainer).maxY
+            let extraLine = measureLayout.extraLineFragmentRect
+            if !extraLine.isEmpty {
+                height = max(height, extraLine.maxY)
+            }
+            return ceil(height) + textContainerInset.top + textContainerInset.bottom
+        }
     }
 
     /// shows the placeholder only while the text is empty, and keeps the accessibility value in step with it

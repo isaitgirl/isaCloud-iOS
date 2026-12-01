@@ -30,6 +30,9 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - 🤫 Saiu de um círculo? O grupo dele sai da sua lista sem alarde.
 - 🔐 Conversas protegidas sem sustos: nada de avisos estranhos de criptografia; quando o histórico antigo não dá para abrir, aparece só uma linha discreta mostrando onde o seu histórico começa.
 
+### Correções
+- ✍️ Escrever mensagens longas ficou tranquilo: o texto não pula mais e o cursor fica sempre à vista.
+
 ## Build 141 · 30/11/2026
 
 ### Correções
