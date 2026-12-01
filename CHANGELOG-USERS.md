@@ -24,6 +24,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - 🏷️ As etiquetas dos círculos também aparecem nos detalhes do contato e em "Notas para si mesmo": é só tocar para abrir o círculo.
 - ⭕ O atalho Círculos ficou na barra de contatos, ao lado do +, para chegar mais rápido.
 - 🤫 Saiu de um círculo? O grupo dele sai da sua lista sem alarde.
+- 🔐 Conversas protegidas sem sustos: nada de avisos estranhos de criptografia; quando o histórico antigo não dá para abrir, aparece só uma linha discreta mostrando onde o seu histórico começa.
 
 ## Build 141 · 30/11/2026
 

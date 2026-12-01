@@ -586,6 +586,19 @@ No iOS 27, "Adicionar contato ou canal" (`AddContactMenu`) e "Convidar para o is
 - **Sem dois-pontos** ("Visto agora", "Online"): fica o texto inteiro, sem ícone, porque ele já diz o que é. VoiceOver continua lendo a frase completa.
 - **Descartado:** chaves novas só com o tempo ("%d horas atrás"): exigiriam tradução em todos os idiomas, e o `chatViewController.m` (UIKit antigo) ainda usa a frase completa.
 
+## OMEMO sem avisos (30/11/2026 e 01/12/2026)
+
+- **Lema da dona do produto:** não tem que exibir mensagem de OMEMO para o usuário praticamente nunca. Tudo o que é aviso de criptografia vai para o log, salvo o caso em que a pessoa precisa decidir.
+- **Histórico (MAM) que não decifra:** some. No grupo, uma linha só: "Seu histórico do grupo começa a partir de agora" (uma por conversa). Decifragem silenciosa, sem tocar na sessão nem mandar chave de transporte.
+- **MUC sem mensagem local:** o pedido de histórico sai com `<before/>` vazio, não com o último stanza id (que deixava de fora a mensagem mais nova do arquivo).
+- **Ao vivo, 1:1:** mensagem que não abre vira uma linha discreta, uma por sequência; o reparo da sessão continua.
+- **Ao vivo, grupo:** mensagem que não abre fica só no log.
+- **Eco do próprio aparelho:** segue sem corpo, como antes (preserva stanzaid e agendadas).
+- **Sem notificação "New omemo device", sem "Loading OMEMO keys" e sem "No OMEMO keys found".**
+- **Envio sem chaves para contato:** só um alerta, "Criptografia ainda indisponível", para a pessoa decidir se manda sem criptografia desta vez (ou cancela e tenta de novo). Contato pendente mantém o alerta antigo, com a explicação de que ele ainda não aceitou.
+- **Correção junto:** crash ao ingressar por linha de histórico sem `participantJid` (`MLMessage.m`).
+- **Código:** `MLMessageProcessor.m`, `MLOMEMO.m`/`.h`, `ChatView.swift`, `DataLayer.m`/`.h`, `MLConstants.h`, `xmpp.m`, `OmemoKeysView.swift`. Detalhes no `CHANGELOG.md`.
+
 ## OMEMO com quem não é contato (31/10/2026, build 80)
 - **Sintoma:** mensagens de pessoas fora dos contatos, em grupos, vinham como "não foi possível descriptografar porque você não confiou no dispositivo X"; na tela do contato o interruptor de criptografia 1:1 dava erro no 1º toque.
 - **Análise (log de produção):** o ToFU já confia sozinho em quem não é contato (aparelhos de não-contatos aparecem com nível 100). A falha era de ordem: `decryptOmemoEnvelope` só aceita o aparelho se ele já estiver no mapa de aparelhos conhecidos (identidade gravada), e o app só busca lista e bundle depois da 1ª mensagem; a mensagem recusada nunca é reprocessada. Mesmo código do Monal original.
