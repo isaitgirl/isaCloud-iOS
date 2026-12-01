@@ -51,6 +51,8 @@ struct ContactDetails: View {
     @State private var mucLight = false                     //isaCloud muc-light: this room is a light channel (effective value, see DataLayer isMucLight)
     @State private var isaCloudCircleOfRoom: IsaCloudCircle? = nil     //isaCloud circles: the circle whose group this room is (nil for other rooms)
     @State private var isaCloudContactCircleName: String? = nil        //isaCloud circles: a circle this contact is in (removing the contact keeps it there)
+    @State private var isaCloudContactCircleTags: [IsaCloudCircleTag] = []  //isaCloud circles: the tags of the circles this contact is in, under "Last seen"
+    @State private var isaCloudOpenCircleTag: IsaCloudCircleTag? = nil      //isaCloud circles: the circle tag tapped under "Last seen", pushed as a destination
     var delegate: SheetDismisserProtocol?
     private var account: xmpp
 
@@ -66,12 +68,31 @@ struct ContactDetails: View {
             let room: String = contact.obj.contactJid
             isaCloudCircleOfRoom = IsaCloudCircle.circle(forRoom: room, account: account)
             isaCloudContactCircleName = nil
+            isaCloudContactCircleTags = []
         } else if !contact.isSelf {
             let jid: String = contact.obj.contactJid
             let accountID: NSNumber = contact.obj.accountID
             let circles = DataLayer.sharedInstance().isaCloudCircles(forContact: jid, andAccount: accountID)
             isaCloudContactCircleName = circles.first?["name"] as? String
             isaCloudCircleOfRoom = nil
+            var tags: [IsaCloudCircleTag] = []
+            for circle in circles {
+                guard let circleId = circle["circle_id"] as? String, let name = circle["name"] as? String else {
+                    continue
+                }
+                tags.append(IsaCloudCircleTag(accountID: accountID.intValue, circleId: circleId, name: name, icon: circle["icon"] as? String ?? ""))
+            }
+            //the same order as the tags of the list: by name (case-insensitive), then by circle_id
+            isaCloudContactCircleTags = tags.sorted { a, b in
+                let nameA = a.name.lowercased()
+                let nameB = b.name.lowercased()
+                if nameA != nameB {
+                    return nameA < nameB
+                }
+                return a.circleId < b.circleId
+            }
+        } else {
+            isaCloudContactCircleTags = []
         }
     }
 
@@ -357,6 +378,28 @@ struct ContactDetails: View {
                         if let contactTimeZone = contactTimeZone {
                             TimelineView(.everyMinute) { timeline in
                                 Text(String(format: NSLocalizedString("Local time: %@", comment: ""), formatLocalTime(timeline.date, in: contactTimeZone)))
+                            }
+                        }
+
+                        //isaCloud circles: the tags of the circles this contact is in, under "Last seen" (same look as the list); a tap opens the circle
+                        if !isaCloudContactCircleTags.isEmpty {
+                            AnyLayout(IsaCloudFlowLayout(spacing: 6)) {
+                                ForEach(isaCloudContactCircleTags) { tag in
+                                    //isaCloud circles: a Button instead of a NavigationLink, so a tap in a Form row opens only this circle (no chevron)
+                                    Button {
+                                        isaCloudOpenCircleTag = tag
+                                    } label: {
+                                        HStack(alignment: .center, spacing: 4) {
+                                            Image(systemName: IsaCloudCircles.symbol(tag.icon))
+                                                .imageScale(.small)
+                                            Text(tag.name)
+                                                .lineLimit(1)
+                                        }
+                                        .circleTagStyle()
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(Text("Circle: \(tag.name)"))
+                                }
                             }
                         }
                     }
@@ -999,6 +1042,12 @@ struct ContactDetails: View {
                     }
                 }
             }
+        }
+        //isaCloud circles: one destination for the tapped circle tag, so the back button returns to these details
+        .navigationDestination(item: $isaCloudOpenCircleTag) { tag in
+            CircleDetailView(account: account, circleId: tag.circleId, dismissWithContact: { _ in
+                self.presentationMode.wrappedValue.dismiss()
+            })
         }
         .alert(contact.obj.mucType == kMucTypeGroup ? LocalizedStringKey("Rename Group") : LocalizedStringKey("Rename Channel"), isPresented: $showingRenameAlert) {
             TextField("", text: $renameText)

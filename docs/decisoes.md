@@ -22,6 +22,11 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - **Seletor de contatos:** confirma pelo botão da barra, com contador; voltar cancela, sem adicionar nada.
 - **Detalhes da sala sem rótulos:** sem "Nome do grupo:" nem "Assunto do grupo:"; renomear pelo lápis no título, só dona e admin.
 - **Ordem da lista de membros:** a própria conta primeiro ("Você"), depois dono, admin, moderador, membro, visitante; nomes sem acento e sem diferença de caixa.
+- **Sair ou ser removido de um círculo:** o grupo do círculo some da lista, sem aviso (como "Remover da lista"); o histórico local da sala é apagado.
+- **Remoção de sala sem banner vermelho:** em círculo, silêncio (a lista de círculos conta o resto); em grupo ou canal comum, um aviso neutro com o nome da sala, por 6 s.
+- **Etiquetas do círculo** também em "Notas para si mesmo" e nos detalhes do contato; o toque abre a tela do círculo.
+- **Botão Círculos na barra** da lista de contatos, à esquerda do +, fora do menu do +.
+- **"Ingressar no grupo" pela tela do círculo:** entra como sala (nunca como pedido de contato ao JID da sala).
 - Detalhes: `docs/analise-circulos.md`; contrato aprovado: `docs/contrato-circulos.md`.
 
 ## Mensagem agendada (27/11/2026)

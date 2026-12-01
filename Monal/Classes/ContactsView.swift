@@ -6,6 +6,50 @@
 //  Copyright © 2024 monal-im.org. All rights reserved.
 //
 
+//isaCloud circles: places the circle tags left to right and wraps to a new line when a tag does not fit in the row;
+//a tag wider than the row takes the whole row (its Text truncates)
+struct IsaCloudFlowLayout: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.replacingUnspecifiedDimensions().width
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > maxWidth {
+                y += lineHeight + spacing
+                x = 0
+                lineHeight = 0
+            }
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+            usedWidth = max(usedWidth, x - spacing)
+        }
+        return CGSize(width: min(usedWidth, maxWidth), height: y + lineHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var lineHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                y += lineHeight + spacing
+                x = bounds.minX
+                lineHeight = 0
+            }
+            let width = min(size.width, bounds.width)
+            subview.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: size.height))
+            x += width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+    }
+}
+
 struct ContactViewEntry: View {
     private let contact: MLContact
     @Binding private var selectedContactForContactDetails: MLContact?
@@ -53,8 +97,8 @@ struct ContactViewEntry: View {
     }
 
     //isaCloud circles: a tag for each circle in common, under the name of the contact; a tap filters the list by that circle (its id, not its name)
-    private func circleTagsLine(_ tags: [IsaCloudCircleTag], more: Int) -> some View {
-        HStack(spacing: 6) {
+    private func circleTagsLine(_ tags: [IsaCloudCircleTag]) -> some View {
+        AnyLayout(IsaCloudFlowLayout(spacing: 6)) {
             ForEach(tags) { tag in
                 Button {
                     onCircleTap?(tag)
@@ -72,19 +116,12 @@ struct ContactViewEntry: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text("Show only the circle \(tag.name)"))
             }
-            if more > 0 {
-                Text("+\(more)")
-                    .circleTagStyle()
-            }
         }
     }
 
-    //isaCloud circles: all the tags when they fit in the row; otherwise the first two and a "+n" for the rest
+    //isaCloud circles: all the tags, left to right, wrapping to a new line when they do not fit in the row
     private var circleTagsView: some View {
-        ViewThatFits(in: .horizontal) {
-            circleTagsLine(circleTags, more: 0)
-            circleTagsLine(Array(circleTags.prefix(2)), more: max(circleTags.count - 2, 0))
-        }
+        circleTagsLine(circleTags)
     }
 
     var body: some View {
@@ -246,28 +283,13 @@ struct PendingInviteRow: View {
             DispatchQueue.main.async {
                 if success {
                     //the chat opens only once the room is in the buddylist as a muc: before that the contact would be taken for a 1:1 chat
-                    PendingInviteRow.waitForJoin(room: room, account: account, attempt: 0, onJoined: onJoined)
+                    isaCloudWaitForMucJoin(room: room, account: account, attempt: 0, onJoined: onJoined)
                 } else {
                     onJoinFailed(data["errorMessage"] as? String ?? NSLocalizedString("Unknown error!", comment: ""))
                 }
             }
         }, forMuc: room)
         account.mucProcessor.isaCloudAcceptInvite(toRoom: room)
-    }
-
-    //isaCloud: same wait as PublicChannelsView: up to 20 s, then it gives up quietly (the room still joins and shows up in the lists)
-    private static func waitForJoin(room: String, account: xmpp, attempt: Int, onJoined: @escaping (MLContact) -> ()) {
-        if DataLayer.sharedInstance().isBuddyMuc(room, forAccount: account.accountID) {
-            DataLayer.sharedInstance().addActiveBuddies(room, forAccount: account.accountID)
-            onJoined(MLContact.createContact(fromJid: room, andAccountID: account.accountID))
-            return
-        }
-        guard attempt < 80 else {
-            return
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            waitForJoin(room: room, account: account, attempt: attempt + 1, onJoined: onJoined)
-        }
     }
 
     //isaCloud circles: who invited, as a name (the contact's display name), or the nick when the room hid who it was
@@ -426,7 +448,7 @@ struct ContactsView: View {
     @State private var showingAddContact = false
     @State private var showingCreateGroup = false
     @State private var showingPublicChannels = false
-    @State private var showingCircles = false          //isaCloud circles: the list of our circles (CirclesView), an item of the "+" menu
+    @State private var showingCircles = false          //isaCloud circles: the list of our circles (CirclesView), opened by the Circles button left of the "+" button
     @State private var showingAddMenu = false          //isaCloud (TEST): the popover of the "+" button
     @State private var showingInvitation = false       //isaCloud: invite someone (moved here from the add contact screen)
     @State private var showingQRCodeScanner = false    //isaCloud: add via QR code (moved here from the add contact screen)
@@ -652,6 +674,18 @@ struct ContactsView: View {
             }
         }
         .toolbar {
+            //isaCloud circles: only when a connected account's server has the feature; placed before the "+" button, so it sits to its left
+            if (MLXMPPManager.sharedInstance().connectedXMPP as! [xmpp]).contains(where: { $0.supportsCircles() }) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingCircles = true
+                    } label: {
+                        Image(systemName: "circle.hexagongrid.fill")
+                    }
+                    .tint(Color("isaCloudPink"))
+                    .accessibilityLabel("Circles")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 //isaCloud (TEST): a popover with a width of its own instead of the system Menu, whose width the system decides (labels broke in two lines)
                 Button {
@@ -673,11 +707,6 @@ struct ContactsView: View {
                         Divider()
                         addMenuRow("Create contact group", icon: "person.3.fill") { showingCreateGroup = true }
                         Divider()
-                        //isaCloud circles: only when a connected account's server has the feature
-                        if (MLXMPPManager.sharedInstance().connectedXMPP as! [xmpp]).contains(where: { $0.supportsCircles() }) {
-                            addMenuRow("Circles", icon: "circle.hexagongrid.fill") { showingCircles = true }
-                            Divider()
-                        }
                         addMenuRow("List channels", icon: "number") { showingPublicChannels = true }
                     }
                     .frame(width: 310)
@@ -929,11 +958,8 @@ class Contacts: ObservableObject {
         }
     }
 
-    //isaCloud circles: the circles this contact or room is in, for the account of the contact (none for our own chat)
+    //isaCloud circles: the circles this contact or room is in, for the account of the contact; our own chat gets the circles of our account (its JID is a member of them)
     func tags(for contact: MLContact) -> [IsaCloudCircleTag] {
-        if contact.isSelf {
-            return []
-        }
         return circleTags["\(contact.accountID.intValue)|\(contact.contactJid.lowercased())"] ?? []
     }
 }
@@ -976,4 +1002,21 @@ struct IsaCloudCircleTag: Hashable, Identifiable {
     let name: String
     let icon: String
     var id: String { "\(accountID)|\(circleId)" }
+}
+
+//isaCloud: the wait after a join is asked for (the invites and the circles): same wait as PublicChannelsView, up to 20 s.
+//When the room does not show up in time, onGaveUp is called (if any); without it the wait just ends (the room still joins and shows up in the lists).
+func isaCloudWaitForMucJoin(room: String, account: xmpp, attempt: Int, onJoined: @escaping (MLContact) -> (), onGaveUp: (() -> ())? = nil) {
+    if DataLayer.sharedInstance().isBuddyMuc(room, forAccount: account.accountID) {
+        DataLayer.sharedInstance().addActiveBuddies(room, forAccount: account.accountID)
+        onJoined(MLContact.createContact(fromJid: room, andAccountID: account.accountID))
+        return
+    }
+    guard attempt < 80 else {
+        onGaveUp?()
+        return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        isaCloudWaitForMucJoin(room: room, account: account, attempt: attempt + 1, onJoined: onJoined, onGaveUp: onGaveUp)
+    }
 }

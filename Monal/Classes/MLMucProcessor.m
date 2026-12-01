@@ -1055,15 +1055,24 @@ $$
                     if([nick isEqualToString:node.fromResource])
                     {
                         DDLogDebug(@"got banned from room %@", node.fromUser);
+                        //isaCloud: soft notice instead of the red banner (see isaCloudRemovalNoticeForRoom:), read before the room gets deleted
+                        //isaCloud circles: read before the room gets deleted; a circle room leaves the list like "Remove from list" does
+                        BOOL isCircle = [self isaCloudIsCircleRoom:node.fromUser];
+                        NSString* removalNotice = [self isaCloudRemovalNoticeForRoom:node.fromUser];
                         [self removeRoomFromJoining:node.fromUser];
                         [self deleteMuc:node.fromUser withBookmarksUpdate:YES keepBuddylistEntry:NO];
                         selfPrecenceHandled = YES;
-                        [self handleError:[NSString stringWithFormat:NSLocalizedString(@"You got banned from group/channel: %@", @""), node.fromUser] forMuc:node.fromUser withNode:node andIsSevere:YES];
+                        if(removalNotice != nil)
+                            [HelperTools isaCloudPostNotice:removalNotice forAccount:_account];
                         
-                        DDLogDebug(@"Updating muc contact...");
-                        [[MLNotificationQueue currentQueue] postNotificationName:kMonalContactRefresh object:_account userInfo:@{
-                            @"contact": [MLContact createContactFromJid:node.fromUser andAccountID:_account.accountID]
-                        }];
+                        //isaCloud circles: deleteMuc already posted kMonalContactRemoved for a circle room
+                        if(!isCircle)
+                        {
+                            DDLogDebug(@"Updating muc contact...");
+                            [[MLNotificationQueue currentQueue] postNotificationName:kMonalContactRefresh object:_account userInfo:@{
+                                @"contact": [MLContact createContactFromJid:node.fromUser andAccountID:_account.accountID]
+                            }];
+                        }
                     }
                     break;
                 }
@@ -1080,15 +1089,24 @@ $$
                         if([nick isEqualToString:node.fromResource])
                         {
                             DDLogDebug(@"got kicked from room %@", node.fromUser);
+                            //isaCloud: soft notice instead of the red banner (see isaCloudRemovalNoticeForRoom:), read before the room gets deleted
+                            //isaCloud circles: read before the room gets deleted; a circle room leaves the list like "Remove from list" does
+                            BOOL isCircle = [self isaCloudIsCircleRoom:node.fromUser];
+                            NSString* removalNotice = [self isaCloudRemovalNoticeForRoom:node.fromUser];
                             [self removeRoomFromJoining:node.fromUser];
                             [self deleteMuc:node.fromUser withBookmarksUpdate:YES keepBuddylistEntry:NO];
                             selfPrecenceHandled = YES;
-                            [self handleError:[NSString stringWithFormat:NSLocalizedString(@"You got kicked from group/channel: %@", @""), node.fromUser] forMuc:node.fromUser withNode:node andIsSevere:YES];
+                            if(removalNotice != nil)
+                                [HelperTools isaCloudPostNotice:removalNotice forAccount:_account];
                             
-                            DDLogDebug(@"Updating muc contact...");
-                            [[MLNotificationQueue currentQueue] postNotificationName:kMonalContactRefresh object:_account userInfo:@{
-                                @"contact": [MLContact createContactFromJid:node.fromUser andAccountID:_account.accountID]
-                            }];
+                            //isaCloud circles: deleteMuc already posted kMonalContactRemoved for a circle room
+                            if(!isCircle)
+                            {
+                                DDLogDebug(@"Updating muc contact...");
+                                [[MLNotificationQueue currentQueue] postNotificationName:kMonalContactRefresh object:_account userInfo:@{
+                                    @"contact": [MLContact createContactFromJid:node.fromUser andAccountID:_account.accountID]
+                                }];
+                            }
                         }
                     }
                     else
@@ -1109,15 +1127,24 @@ $$
                             if([[DataLayer sharedInstance] getParticipantForNick:node.fromResource inRoom:node.fromUser forAccountID:_account.accountID] == nil)
                             {
                                 DDLogInfo(@"Got removed from room...");
+                                //isaCloud: soft notice instead of the red banner (see isaCloudRemovalNoticeForRoom:), read before the room gets deleted
+                                //isaCloud circles: read before the room gets deleted; a circle room leaves the list like "Remove from list" does
+                                BOOL isCircle = [self isaCloudIsCircleRoom:node.fromUser];
+                                NSString* removalNotice = [self isaCloudRemovalNoticeForRoom:node.fromUser];
                                 [self removeRoomFromJoining:node.fromUser];
-                                [self deleteMuc:node.fromUser withBookmarksUpdate:YES keepBuddylistEntry:YES];
+                                [self deleteMuc:node.fromUser withBookmarksUpdate:YES keepBuddylistEntry:!isCircle];
                                 selfPrecenceHandled = YES;
-                                [self handleError:[NSString stringWithFormat:NSLocalizedString(@"You got removed from group/channel: %@", @""), node.fromUser] forMuc:node.fromUser withNode:node andIsSevere:YES];
+                                if(removalNotice != nil)
+                                    [HelperTools isaCloudPostNotice:removalNotice forAccount:_account];
                                 
-                                DDLogDebug(@"Updating muc contact...");
-                                [[MLNotificationQueue currentQueue] postNotificationName:kMonalContactRefresh object:_account userInfo:@{
-                                    @"contact": [MLContact createContactFromJid:node.fromUser andAccountID:_account.accountID]
-                                }];
+                                //isaCloud circles: deleteMuc already posted kMonalContactRemoved for a circle room
+                                if(!isCircle)
+                                {
+                                    DDLogDebug(@"Updating muc contact...");
+                                    [[MLNotificationQueue currentQueue] postNotificationName:kMonalContactRefresh object:_account userInfo:@{
+                                        @"contact": [MLContact createContactFromJid:node.fromUser andAccountID:_account.accountID]
+                                    }];
+                                }
                             }
                         }
                     }
@@ -2923,6 +2950,35 @@ $$
             name = displayName;
     }
     return name.length > 0 ? name : nil;
+}
+
+//isaCloud circles: true when the room is one of our circles (read from the circles cache, so call it BEFORE deleteMuc removes the room)
+-(BOOL) isaCloudIsCircleRoom:(NSString*) room
+{
+    return [[DataLayer sharedInstance] isaCloudCircleForRoom:room andAccount:_account.accountID] != nil;
+}
+
+//isaCloud: we got removed from a room by force (kick 307, removal 321, ban 301). Circle rooms stay silent (the circle list tells the rest),
+//the other rooms get a soft, non-severe line of text instead of the red banner. Call it BEFORE deleteMuc: it still needs the room and its name.
+//returns nil when nothing should be shown
+-(NSString* _Nullable) isaCloudRemovalNoticeForRoom:(NSString*) room
+{
+    if([self isaCloudIsCircleRoom:room])
+    {
+        DDLogInfo(@"isaCloud circles: removed from the circle room %@, no banner", room);
+        return nil;
+    }
+    BOOL isGroup = [[MLContact createContactFromJid:room andAccountID:_account.accountID].mucType isEqualToString:kMucTypeGroup];
+    NSString* name = [self isaCloudReadableNameOfRoom:room];
+    if(name != nil)
+    {
+        if(isGroup)
+            return [NSString stringWithFormat:NSLocalizedString(@"You were removed from the group %@.", @"isaCloud: removed from a group (name of the group)"), name];
+        return [NSString stringWithFormat:NSLocalizedString(@"You were removed from the channel %@.", @"isaCloud: removed from a channel (name of the channel)"), name];
+    }
+    if(isGroup)
+        return NSLocalizedString(@"You were removed from this group.", @"isaCloud: removed from a group");
+    return NSLocalizedString(@"You were removed from this channel.", @"isaCloud: removed from a channel");
 }
 
 //isaCloud: why we could not enter a room, for people who know nothing about XMPP: the name of the room (never its address) and the reason in plain

@@ -505,6 +505,32 @@ struct CircleDetailView: View {
     @State private var memberToTransfer: IsaCloudCircleMember? = nil   //the owner is asked before handing the circle over
     @State private var scopeAction: IsaCloudScopeAction? = nil         //remove, leave or delete: asks the scope first
     @State private var commandError: String? = nil
+    @State private var joiningGroup = false                            //the group is being joined again: the button waits
+
+    //isaCloud circles: the group left the list. It is joined like a pending invite (no roster request for the room), then opened.
+    private func joinGroup(room: String) {
+        joiningGroup = true
+        account.mucProcessor.addUIHandler({ _data in
+            let data = _data as! NSDictionary
+            let success: Bool = (data["success"] as? Bool) ?? false
+            DispatchQueue.main.async {
+                if success {
+                    //the chat opens only once the room is in the buddylist as a muc: before that the contact would be taken for a 1:1 chat
+                    isaCloudWaitForMucJoin(room: room, account: account, attempt: 0, onJoined: { contact in
+                        joiningGroup = false
+                        dismissWithContact(contact)
+                    }, onGaveUp: {
+                        joiningGroup = false
+                        commandError = NSLocalizedString("Unknown error!", comment: "")
+                    })
+                } else {
+                    joiningGroup = false
+                    commandError = data["errorMessage"] as? String ?? NSLocalizedString("Unknown error!", comment: "")
+                }
+            }
+        }, forMuc: room)
+        account.joinMuc(room)
+    }
 
     private func reload() {
         circle = IsaCloudCircle.load(for: account).first { $0.circleId == circleId }
@@ -701,14 +727,32 @@ struct CircleDetailView: View {
                         Label("Rename", systemImage: "pencil")
                     }
                 }
-                Button {
-                    if let roomContact = roomContact {
-                        dismissWithContact(roomContact)
+                if roomContact != nil, !canOpenGroup {
+                    //isaCloud circles: the group was removed from the list, so it is joined again (as "Join Group" in the contact details) and then opened
+                    Button {
+                        joinGroup(room: room)
+                    } label: {
+                        Label {
+                            Text("Join group")
+                        } icon: {
+                            if joiningGroup {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "person.3.fill")
+                            }
+                        }
                     }
-                } label: {
-                    Label("Open group", systemImage: "bubble.left.and.bubble.right")
+                    .disabled(joiningGroup)
+                } else {
+                    Button {
+                        if let roomContact = roomContact {
+                            dismissWithContact(roomContact)
+                        }
+                    } label: {
+                        Label("Open group", systemImage: "bubble.left.and.bubble.right")
+                    }
+                    .disabled(!canOpenGroup)
                 }
-                .disabled(!canOpenGroup)
             }
             //the invites: a new person by a link, or an account that already exists
             Section {

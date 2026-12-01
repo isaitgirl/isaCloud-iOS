@@ -583,6 +583,10 @@
 "name@server" = "nome@servidor";
 "No subject" = "Sem assunto";
 "Add (%lld)" = "Adicionar (%lld)";
-
-/* Círculos de contatos (etapa 3): contagem das etiquetas que não cabem na linha */
-"+%lld" = "+%lld";
+"Join group" = "Ingressar no grupo";
+"Join Group" = "Ingressar no grupo";
+"Join Channel" = "Ingressar no canal";
+"You were removed from the group %@." = "Você foi removido(a) do grupo %@.";
+"You were removed from the channel %@." = "Você foi removido(a) do canal %@.";
+"You were removed from this group." = "Você foi removido(a) deste grupo.";
+"You were removed from this channel." = "Você foi removido(a) deste canal.";

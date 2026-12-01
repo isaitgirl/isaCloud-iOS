@@ -19,6 +19,13 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 - **Lista de membros:** a própria conta primeiro, com o selo "Você"; depois por papel (dono, admin, moderador, membro, visitante) e por nome sem acento e sem caixa (`MemberList.swift`, `ChannelMemberList.swift`).
 - **Seletor de contatos (`ContactPicker.swift`):** busca no topo; cartão "Adicionar pelo endereço" em grupos privados e canais, fora de salas de círculo; o botão de confirmar na barra mostra o contador; voltar cancela.
 - **Adicionar ao círculo:** busca no topo e alerta com o endereço da conta.
+- **Etiquetas dos círculos:** também na linha "Notas para si mesmo" de cada conta e nos detalhes do contato, abaixo de "Visto por último". O toque abre a tela do círculo (um botão por etiqueta com `navigationDestination(item:)`, sem `NavigationLink` na linha do Form, que disparava todos). Todas as etiquetas quebram linha (`IsaCloudFlowLayout`), sem o "+N" (`ContactsView.swift`, `ContactDetails.swift`).
+- **Botão Círculos:** ícone das bolinhas na barra da lista de contatos, à esquerda do +; saiu do menu do + (`ContactsView.swift`).
+
+### Corrigido
+- **Entrar na sala do círculo:** na tela do círculo, com a sala fora da lista, o botão vira "Ingressar no grupo" e entra como sala (`joinMuc` e espera da sala no banco, `isaCloudWaitForMucJoin`, compartilhada com o Ingressar dos convites). Antes, `addToRoster` de um contato sem `isMuc` mandava pedido de contato ao JID da sala (`CirclesView.swift`, `ContactsView.swift`).
+- **Remoção de sala (status 301/307/321, `MLMucProcessor.m`):** sala de círculo some da lista sem aviso (`keepBuddylistEntry:NO`, histórico local apagado, como em "Remover da lista"). Grupo ou canal comum deixa de mostrar o banner vermelho com o JID e passa a mostrar um aviso neutro com o nome da sala (`BannerStyleInfo`, 6 s), via `+[HelperTools isaCloudPostNotice:forAccount:]` e o ramo `isaCloudNotice` em `-[MonalAppDelegate showConnectionStatus:]`.
+- **Traduções:** "Join Group", "Join Channel" e "Join group" (Ingressar no grupo e no canal) e os textos de remoção de grupo e canal (`isaCloud/localization/pt-BR.lproj/Localizable.strings`).
 
 ## 0.0.1 (build 141) — 30/11/2026
 

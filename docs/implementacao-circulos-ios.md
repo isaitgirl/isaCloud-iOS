@@ -137,6 +137,8 @@ Validação no `.dev` e no iPhone (créditos baixos: o simulador só compila; o 
 
 Roteiro: os **16 casos da seção 10 do contrato**, os mesmos do Android. Além deles: retomada de sessão (feature e cache continuam), app aberto offline (etiquetas vêm do cache), conta removida do app (cache some), e convite de círculo recebido com o app fechado (aparece nas pendentes ao abrir).
 
+Resultado (01/12/2026, no `.dev`): os 16 casos passaram; o caso 8 e o limite de 20 pessoas ficam cobertos pelos testes do servidor em Docker.
+
 ## 6. Fora do escopo (agora)
 
 - Universal Link do convite (junto com o da conferência Galene, depois).
@@ -153,4 +155,5 @@ Roteiro: os **16 casos da seção 10 do contrato**, os mesmos do Android. Além 
 - [x] Erros com os textos oficiais, inclusive o do convite pela sala.
 - [x] Avisos de sair da sala e de apagar contato de círculo.
 - [x] Traduções, `CHANGELOG.md`, `CHANGELOG-USERS.md`, `docs/decisoes.md` e `ROADMAP.md`.
-- [ ] Os 16 casos do contrato passando no `.dev`, combinados com o Android para sair no mesmo dia.
+- [x] Os 16 casos do contrato passando no `.dev` (01/12/2026; caso 8 e o limite de 20 pessoas cobertos pelos testes do servidor em Docker; caso 16 com o Android atual).
+- [ ] Android com círculos, para sair no mesmo dia do iOS (continua pendente).

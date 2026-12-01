@@ -127,6 +127,8 @@ NSDictionary* _Nullable dictionaryComprehension(NSDictionary* _Nullable dict, id
 //isaCloud: the jid of the account, to tell the chats and contacts of each account apart; nil while only one account is enabled
 +(NSString* _Nullable) accountJidToShowForAccountID:(NSNumber*) accountID;
 +(void) postQuietError:(NSString*) description withNode:(XMPPStanza* _Nullable) node andAccount:(xmpp*) account;
+//isaCloud: a soft, non-severe notice (neutral banner instead of the red one), the text is already the final message
++(void) isaCloudPostNotice:(NSString*) message forAccount:(xmpp*) account;
 +(NSString*) extractXMPPError:(XMPPStanza* _Nullable) stanza withDescription:(NSString* _Nullable) description;
 +(NSError*) getNSErrorFrom:(XMPPStanza* _Nullable) stanza withDescription:(NSString*) description;
 +(void) showErrorOnAlpha:(NSString*) description withNode:(XMPPStanza* _Nullable) node andAccount:(xmpp* _Nullable) account andFile:(char*) file andLine:(int) line andFunc:(char*) func;

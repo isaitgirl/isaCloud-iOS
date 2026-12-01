@@ -21,6 +21,9 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - ✏️ Renomear um grupo ou canal ficou fácil: é só tocar no lápis ao lado do nome, lá em cima.
 - 🔢 O botão Adicionar mostra quantas pessoas você já escolheu, e voltar cancela sem bagunçar nada.
 - 📇 Em grupos e canais, dá para adicionar alguém direto pelo endereço.
+- 🏷️ As etiquetas dos círculos também aparecem nos detalhes do contato e em "Notas para si mesmo": é só tocar para abrir o círculo.
+- ⭕ O atalho Círculos ficou na barra de contatos, ao lado do +, para chegar mais rápido.
+- 🤫 Saiu de um círculo? O grupo dele sai da sua lista sem alarde.
 
 ## Build 141 · 30/11/2026
 
