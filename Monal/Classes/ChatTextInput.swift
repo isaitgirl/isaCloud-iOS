@@ -161,6 +161,8 @@ final class ChatPlaceholderTextView: UITextView {
     }
 
     private func scrollCaretIntoView() {
+        // the whole text is laid out first, so the contentSize below is the final one
+        layoutManager.ensureLayout(for: textContainer)
         // a text that fits the view has nothing to scroll
         guard contentSize.height > bounds.height else {
             contentOffset = .zero
@@ -169,7 +171,6 @@ final class ChatPlaceholderTextView: UITextView {
         guard let range = selectedTextRange else {
             return
         }
-        layoutManager.ensureLayout(for: textContainer)
         var caret = caretRect(for: range.end)
         // a little space below the caret, so the line is not cut at the bottom edge
         caret.size.height += textContainerInset.bottom + 2
@@ -191,13 +192,14 @@ final class ChatPlaceholderTextView: UITextView {
         measureLayout.addTextContainer(measureContainer)
         return withExtendedLifetime(measureStorage) { () -> CGFloat in
             measureLayout.ensureLayout(for: measureContainer)
-            var height = measureLayout.usedRect(for: measureContainer).height
-            // the empty line after a line break at the end of the text is not in usedRect
+            // the empty line after a line break at the end of the text counts too (the bottom of the extra line fragment);
+            // the larger bottom is taken, so that line is never counted twice
+            var height = measureLayout.usedRect(for: measureContainer).maxY
             let extraLine = measureLayout.extraLineFragmentRect
             if !extraLine.isEmpty {
-                height += extraLine.height
+                height = max(height, extraLine.maxY)
             }
-            return height + textContainerInset.top + textContainerInset.bottom
+            return ceil(height) + textContainerInset.top + textContainerInset.bottom
         }
     }
 
