@@ -5,6 +5,15 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 ## Próximo build
 
 ### Adicionado
+- **Card de resposta (iOS, branch `feature/card-de-resposta`; PR do fork `isaitgirl/ExyteChat#26`).** Plano em `docs/plano-card-de-resposta-ios.md`, decisão em `docs/decisoes.md`.
+  - **Resposta vinculada (XEP-0461):** a primeira citação vira um card dentro do balão (`ReplyCardView`, no fork): barra, autor em negrito, até 3 linhas do texto citado, miniatura de 42 pt quando a foto já está no aparelho, largura de 200 a 280 pt. Toque no card salta para a original e a faz brilhar.
+  - **Cores:** no meu balão, fundo preto a 18%; nos balões dos outros, fundo da cor do texto a 8% e barra e autor na cor do meu balão (`messageMyBG`).
+  - **Mera citação** (sem id, mensagem de antes do build 128, citação digitada à mão, ou sem vínculo): continua como antes, em linha, com a barra, o ⓘ e o balãozinho.
+  - **Prévias de link:** só as URLs da resposta; um link dentro da citação não gera prévia.
+  - **Acessibilidade:** o card é um elemento só, com rótulo "Resposta a %@: %@" (`replyCardLabelFormat`, `isaCloud/localization/pt-BR.lproj/Localizable.strings`).
+  - **Autor da citação sempre presente:** `QuoteAuthor.name(for:)` (`ChatView.swift`) usado no menu "Responder" e no deslizar. Em conversa individual, mensagem recebida leva o nome do contato e mensagem minha leva o meu nome (antes só havia `Nome:` em grupo e canal). Em grupo e canal, nada muda.
+  - **Autor de quem não mandou `Nome:`:** `QuotedOriginal.message(for:)` acha a original uma vez só (salto, miniatura e autor); `ChatViewMessage` guarda `quoteAuthor` pelo `loadQuoteOriginal(of:)`, em `init` e `adopt`. Original apagada ou fora do banco: sem autor.
+  - **Testes:** `Tests/ExyteChatTests/ReplyCardTests.swift` (fork). Os casos da tabela do plano seguem para o `.dev` e o iPhone.
 - **Círculos de contatos (iOS, etapas 1 a 5b; 01/12/2026, branch `feature/circulos-ios`).** Contrato em `docs/contrato-circulos.md`, implementação em `docs/implementacao-circulos-ios.md`.
   - **Descoberta:** `max-pending-invites`, `max-owned`, `max-members` e `rooms-host` vêm do `disco#info` com `urn:xmpp:isacloud:circle:0` (`MLIQProcessor.m`), guardados no estado da sessão. Sessão retomada sem essa informação abre sessão nova uma vez (`isaCloudDropResumeIfDiscoIncomplete`, `xmpp.m`).
   - **Leitura e cache:** `<circles/>` lido depois do catchup e no aviso `<circles-changed>` (headline sem corpo, não gera push; `MLMessageProcessor.m`). Cache na tabela `isacloud_circles` e `isacloud_circles_meta` (migração 12), gravado por `isaCloudReplaceCircles` (`DataLayer.m`).
@@ -15,6 +24,7 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
   - **Avatar do círculo:** `MLImageManager.m`, com o ícone escolhido e o degradê próprio.
 
 ### Mudado
+- **Citação com autor (iOS):** toda citação enviada leva o nome de quem escreveu, também em conversa individual (`> Nome: texto`, o mesmo formato do Android). O fallback XEP-0428 continua cobrindo a linha inteira (`ChatInputModel.quote`, `QuoteFormatting.quoteLine`).
 - **Detalhes do grupo e do canal:** sem "Nome do grupo:" e "Assunto do grupo:" (renomear pelo lápis no título, só dona e admin); o assunto aparece sem rótulo, com o lápis no fim ou "Sem assunto" (`ContactDetails.swift`).
 - **Lista de membros:** a própria conta primeiro, com o selo "Você"; depois por papel (dono, admin, moderador, membro, visitante) e por nome sem acento e sem caixa (`MemberList.swift`, `ChannelMemberList.swift`).
 - **Seletor de contatos (`ContactPicker.swift`):** busca no topo; cartão "Adicionar pelo endereço" em grupos privados e canais, fora de salas de círculo; o botão de confirmar na barra mostra o contador; voltar cancela.
