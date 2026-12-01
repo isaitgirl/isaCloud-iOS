@@ -13,11 +13,13 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 ## Próximo build
 
 ### Novidades
+- 💬 Respostas agora aparecem num cartãozinho dentro do balão, com quem escreveu e um toque para ir até a mensagem original.
 - 👨‍👩‍👧 Chegaram os Círculos: junte a família ou a turma e todo mundo já aparece nos contatos de todo mundo, com um grupo só de vocês.
 - 🔗 Convide para o círculo por link ou por conta de quem já usa o isaCloud, e a pessoa entra no grupo com um toque.
 - 🏷️ Cada círculo ganha uma etiqueta na lista de contatos: é só tocar nela para ver só o pessoal daquele círculo.
 
 ### Melhorias
+- 🙋 Em conversa particular, a resposta agora também mostra quem escreveu.
 - ✏️ Renomear um grupo ou canal ficou fácil: é só tocar no lápis ao lado do nome, lá em cima.
 - 🔢 O botão Adicionar mostra quantas pessoas você já escolheu, e voltar cancela sem bagunçar nada.
 - 📇 Em grupos e canais, dá para adicionar alguém direto pelo endereço.

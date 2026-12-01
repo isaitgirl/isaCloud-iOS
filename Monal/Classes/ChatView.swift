@@ -970,15 +970,15 @@ struct ChatView: View {
     /// from an app without XEP-0461, or a quote typed by hand) does nothing here: it has the info icon, and its tap shows a balloon over it (see onQuoteTap's unlinkedHint).
     /// If the message cannot be found, or it is too far back, a short notice says so.
     private func jumpToQuotedMessage(_ mlMessage: MLMessage) {
-        guard let quotedId = mlMessage.quotedMessageId else {
+        guard mlMessage.quotedMessageId != nil else {
             return
         }
-        //a retracted original counts as unavailable too (docs/contrato-reply-xep0461.md, section 4)
-        guard let historyId = DataLayer.sharedInstance().historyId(ofQuotedMessageId: quotedId, inChat: mlMessage.buddyName, forAccount: mlMessage.accountID),
-              let quoted = MLMessage.createMessage(fromHistoryID: historyId) as MLMessage?, !quoted.retracted else {
+        //isaCloud: a retracted original counts as unavailable too (docs/contrato-reply-xep0461.md, section 4), see QuotedOriginal
+        guard let quoted = QuotedOriginal.message(for: mlMessage) else {
             showQuoteNotice(.unavailable)
             return
         }
+        let historyId = quoted.messageDBId
         jumpToHistoryId = historyId
         flashAfterJump = historyId      //isaCloud: the original glows once the list is there, even when it was already on screen
         jumpKeepsListVisible = true
@@ -1885,8 +1885,8 @@ struct ChatView: View {
                 case .copy:
                     defaultActionClosure(message, .copy)
                 case .quote:
-                    // the author is only needed where several people write: groups and channels
-                    inputModel.quote(author: mlMessage.isMuc ? mlMessage.contactDisplayName : nil, text: (message as! ChatViewMessage).replyQuoteText ?? mlMessage.messageText, quotedMessageId: (message as! ChatViewMessage).quotableMessageId)
+                    // isaCloud: every quote names its author (see QuoteAuthor), in groups, in chats with a contact and in my own messages
+                    inputModel.quote(author: QuoteAuthor.name(for: mlMessage), text: (message as! ChatViewMessage).replyQuoteText ?? mlMessage.messageText, quotedMessageId: (message as! ChatViewMessage).quotableMessageId)
                 case .forward:
                     if mlMessage.messageType == kMessageTypeFiletransfer {
                         messageToForward = .file(messageDBId: messageDBId, message: mlMessage)
@@ -2023,7 +2023,7 @@ struct ChatView: View {
             guard let text = chatMessage.replyQuoteText else {
                 return
             }
-            inputModel.quote(author: chatMessage.innerMessage.obj.isMuc ? chatMessage.innerMessage.obj.contactDisplayName : nil, text: text, quotedMessageId: chatMessage.quotableMessageId)
+            inputModel.quote(author: QuoteAuthor.name(for: chatMessage.innerMessage.obj), text: text, quotedMessageId: chatMessage.quotableMessageId)
         })
         //isaCloud: a tap on the quote (the first block of a reply) goes to the message it quotes (see jumpToQuotedMessage())
         //isaCloud: a quote with no id of the original gets a small info icon; its tap shows, in a small balloon over the quote, why it does not jump
@@ -2886,20 +2886,46 @@ struct ChatView: View {
     }
 }
 
-/// isaCloud: the thumbnail of a photo, GIF or sticker that a reply quotes. The quoted message is looked up by the id the reply carries
-/// (see DataLayer historyIdOfQuotedMessageId), in the same chat. Only a file already on the device is shown; a downsampled copy is
-/// made (never the original size in a list) and kept in a cache. Nil in every other case: the quote stays a text label.
+/// isaCloud: the original of a reply: the message it quotes, found by the id the reply carries (XEP-0461, see DataLayer
+/// historyIdOfQuotedMessageId), in the same chat. Nil when the reply has no id, the original is not in the database, or it was retracted.
+/// One lookup, used by the jump to the original, the thumbnail and the author of the quote.
+enum QuotedOriginal {
+    static func message(for message: MLMessage) -> MLMessage? {
+        guard let quotedId = message.quotedMessageId,
+              let historyId = DataLayer.sharedInstance().historyId(ofQuotedMessageId: quotedId, inChat: message.buddyName, forAccount: message.accountID),
+              let quoted = MLMessage.createMessage(fromHistoryID: historyId) as MLMessage?,
+              !quoted.retracted
+        else {
+            return nil
+        }
+        return quoted
+    }
+}
+
+/// isaCloud: the name that a quote carries in front of its text ("Nome: texto"). In a group or channel it is the name of the sender, as
+/// before. In a chat with a contact it is the contact's name for a message that came in, and my own name for one that went out, so a
+/// quote always names its author (as the Android app does). Nil when the account is not enabled: there is no name to put.
+enum QuoteAuthor {
+    static func name(for message: MLMessage) -> String? {
+        if message.isMuc || message.inbound {
+            return message.contactDisplayName
+        }
+        guard let account = MLXMPPManager.sharedInstance().getEnabledAccount(forID: message.accountID) else {
+            return nil
+        }
+        return MLContact.ownDisplayName(forAccount: account)
+    }
+}
+
+/// isaCloud: the thumbnail of a photo, GIF or sticker that a reply quotes. The quoted message is the original (see QuotedOriginal),
+/// in the same chat. Only a file already on the device is shown; a downsampled copy is made (never the original size in a list) and kept
+/// in a cache. Nil in every other case: the quote stays a text label.
 enum QuotedMediaPreview {
     static let maxPixelSize: CGFloat = 240
     private static let cache = NSCache<NSString, UIImage>()
 
-    static func image(for message: MLMessage) -> UIImage? {
-        guard let quotedId = message.quotedMessageId else {
-            return nil
-        }
-        guard let historyId = DataLayer.sharedInstance().historyId(ofQuotedMessageId: quotedId, inChat: message.buddyName, forAccount: message.accountID),
-              let quoted = MLMessage.createMessage(fromHistoryID: historyId) as MLMessage?,
-              quoted.messageType == kMessageTypeFiletransfer, !quoted.retracted,
+    static func image(for quoted: MLMessage) -> UIImage? {
+        guard quoted.messageType == kMessageTypeFiletransfer,
               let info = MLFiletransferInfo.createFiletransferInfo(for: quoted) as MLFiletransferInfo?,
               info.downloadState == .complete,
               info.isImage || quoted.isSticker,
@@ -3224,8 +3250,8 @@ class ChatViewMessage: ExyteChat.Message {
         super.init(id: message.id, user: user, createdAt: Date(), text: "")
 
         observeInnerMessage()
-        //isaCloud: the thumbnail of a photo, GIF or sticker that this message quotes, when it is already on the device (see QuotedMediaPreview)
-        quotePreview = QuotedMediaPreview.image(for: message)
+        //isaCloud: the thumbnail and the author of the message this one quotes (see loadQuoteOriginal)
+        loadQuoteOriginal(of: message)
 
         // Forward fileInfo changes as ChatViewMessage changes
         fileInfo?.objectWillChange
@@ -3246,11 +3272,20 @@ class ChatViewMessage: ExyteChat.Message {
     func adopt(_ saved: MLMessage) {
         innerMessage = ObservableKVOWrapper(saved)
         isPending = false
-        //isaCloud: the pending message was built before the id of the quoted media was saved: its thumbnail is looked up again now
-        quotePreview = QuotedMediaPreview.image(for: saved)
+        //isaCloud: the pending message was built before the id of the quoted media was saved: its thumbnail and author are looked up again now
+        loadQuoteOriginal(of: saved)
         observeInnerMessage()
         objectWillChange.send()
     }
+
+    /// isaCloud: the thumbnail (see QuotedMediaPreview) and the author (see QuoteAuthor) of the message this one quotes, from one lookup
+    /// of the original (see QuotedOriginal). Both stay nil when there is no original.
+    private func loadQuoteOriginal(of message: MLMessage) {
+        let original = QuotedOriginal.message(for: message)
+        quotePreview = original.flatMap { QuotedMediaPreview.image(for: $0) }
+        quoteAuthor = original.flatMap { QuoteAuthor.name(for: $0) }
+    }
+
     /// isaCloud: the text message that was just sent, before it is saved (see ChatView.sendTextAtOnce): not in the database yet, no
     /// history id, not sent yet, so it shows the sending state
     static func pending(text: String, to contact: MLContact, ownJid: String) -> ChatViewMessage {

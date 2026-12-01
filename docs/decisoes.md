@@ -5,6 +5,17 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - O que está feito, em andamento ou pendente, com datas e resultados de teste, fica no `ROADMAP.md` (toda decisão daqui tem uma linha lá). O histórico de cada build fica no `CHANGELOG.md`.
 - Dados sensíveis ficam em `isaCloud/local/NOTAS-LOCAIS.md`, nunca aqui.
 
+## Card de resposta dentro do balão (01/12/2026)
+
+- **O quê:** a resposta vinculada (XEP-0461, com `quotedMessageId`) mostra a citação como card acima do texto da resposta, igual ao Android (`Android aa957879f` e `3e59d37b8`). A mera citação (sem id, ou sem toque) segue como antes, em linha, com ⓘ e o balãozinho.
+- **Por quê:** a citação em linha não deixava claro quem escreveu nem era fácil de tocar; o card mostra o autor e o texto citado, e o toque no card salta para a original.
+- **Cores:** pelo tipo de balão. No meu, fundo preto a 18%. Nos dos outros, fundo da cor do texto a 8%, e barra e autor na cor do meu balão (`messageMyBG`, rosa por padrão, o mesmo que o Android faz com `message_bubble_outgoing`). Assim o card acompanha a cor escolhida em Ajustes > Aparência, sem cor nova no `ChatTheme`.
+- **Autor sempre presente na citação enviada:** em conversa individual o iOS passa a mandar o nome (do contato, se a mensagem chegou; o meu, se saiu). Antes só grupo e canal mandavam. Motivo: o Android e o Gajim precisam do `Nome:` para mostrar quem escreveu quando recebem a resposta do iOS.
+- **Autor de respostas antigas:** sem `Nome:` no texto (respostas antigas, outros apps), o autor sai da original, achada pelo id. Original apagada ou fora do banco: sem autor, o card fica sem a linha do autor.
+- **Descartado:** cor nova no `ChatTheme` (ficaria fora de Ajustes > Aparência); card só para mídia (a citação de texto também ganha o card); miniatura fora do card.
+- **Largura:** mínimo de 200 pt e máximo de 280 pt, para o card não ficar estreito nem estourar a tela em iPhone SE.
+- **Limitação conhecida (igual no Android):** uma citação sem autor cujo texto começa com "Algo: ..." lê "Algo" como autor. Com o autor sempre presente no iOS, só acontece com mensagens de apps de fora.
+
 ## Círculos de contatos (30/11/2026, iOS implementado em 01/12/2026)
 
 - **O quê:** qualquer pessoa cria um círculo (ex.: "Família"), convida, e quem entra já nasce com os outros membros nos contatos, sem separar por VirtualHost e sem o `mod_roster_allinall`. Inspirado no Snikket, que só deixa o admin do servidor criar círculos; no isaCloud qualquer conta cria e qualquer membro convida.
