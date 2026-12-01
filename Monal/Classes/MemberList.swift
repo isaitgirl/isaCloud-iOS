@@ -75,22 +75,27 @@ struct MemberList: View {
             contactNames[contact] = contact.obj.contactDisplayName(withFallback:nicknames[contact], andSelfnotesPrefix:false)
         }
         //sort our member list
-        memberList.sort {
-            (
-                ($0.isSelf ? 0 : 1),        //isaCloud: ourselves first
-                (online[$0]! ? 0 : 1),
-                mucAffiliationToInt(affiliations[$0]),
-                mucRoleToInt(roles[$0]),
-                (contactNames[$0]!.lowercased()),
-                ($0.contactJid as String)
-            ) < (
-                ($1.isSelf ? 0 : 1),
-                (online[$1]! ? 0 : 1),
-                mucAffiliationToInt(affiliations[$1]),
-                mucRoleToInt(roles[$1]),
-                (contactNames[$1]!.lowercased()),
-                ($1.contactJid as String)
-            )
+        //isaCloud: ourselves first, then by level (owner, admin, moderator, member, visitor), then by name
+        memberList.sort { a, b in
+            let selfA: Bool = a.isSelf
+            let selfB: Bool = b.isSelf
+            if selfA != selfB {
+                return selfA
+            }
+            let levelA: Int = mucMemberLevel(affiliations[a], roles[a])
+            let levelB: Int = mucMemberLevel(affiliations[b], roles[b])
+            if levelA != levelB {
+                return levelA < levelB
+            }
+            let nameA: String = contactNames[a]!
+            let nameB: String = contactNames[b]!
+            if isaCloudNameIsBefore(nameA, nameB) {
+                return true
+            }
+            if isaCloudNameIsBefore(nameB, nameA) {
+                return false
+            }
+            return (a.contactJid as String) < (b.contactJid as String)
         }
     }
     
@@ -232,7 +237,8 @@ struct MemberList: View {
         List {
             Section(header: Text("\(self.muc.contactDisplayName as String) (affiliation: \(mucAffiliationToString(ownAffiliation, ownRole)))")) {
                 if ownAffiliation == kMucAffiliationOwner || ownAffiliation == kMucAffiliationAdmin {
-                    NavigationLink(destination: LazyClosureView(ContactPicker(account, initializeFrom: memberList, allowRemoval: false) { newMemberList in
+                    //isaCloud: a free JID for ordinary private groups and for channels; circle rooms get their members from the circle screen
+                    NavigationLink(destination: LazyClosureView(ContactPicker(account, initializeFrom: memberList, allowRemoval: false, allowsFreeJid: DataLayer.sharedInstance().isaCloudCircle(forRoom: self.muc.contactJid, andAccount: self.muc.accountID) == nil) { newMemberList in
                         for member in newMemberList {
                             if !memberList.contains(member) {
                                 if self.muc.mucType == kMucTypeGroup {
@@ -276,7 +282,16 @@ struct MemberList: View {
                             HStack {
                                 ContactEntry(contact:contact.obj, selfnotesPrefix:false, fallback:nicknames[contact]) {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("Affiliation: \(mucAffiliationToString(affiliations[contact], roles[contact]))\(!(online[contact] ?? false) && !contact.isSelf ? Text(" (offline)") : Text(""))")
+                                        //isaCloud: the row of ourselves is marked with a pill
+                                        if contact.isSelf {
+                                            Text("You")
+                                                .font(.caption2)
+                                                .foregroundStyle(Color.accentColor)
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 2)
+                                                .background(Color.accentColor.opacity(0.15), in: Capsule())
+                                        }
+                                        Text("Affiliation:\(mucAffiliationToString(affiliations[contact], roles[contact]))\(!(online[contact] ?? false) && !contact.isSelf ? Text(" (offline)") : Text(""))")
                                             //.foregroundColor(Color(UIColor.secondaryLabel))
                                             .font(.footnote)
                                         //isaCloud: the hats of the participant, below its name

@@ -34,7 +34,8 @@ struct ContactDetails: View {
     @State private var waitingForDevices = false                //isaCloud: waiting for the devicelist answer before enabling encryption
     @State private var encryptionWaitId = 0                     //isaCloud: identifies the current wait (its timeout must not end a newer one)
     @State private var isEditingNickname = false
-    @State private var isEditingFullName = false        //only for mucs
+    @State private var showingRenameAlert = false       //isaCloud: only for mucs, renames from the pencil in the title
+    @State private var renameText = ""                  //isaCloud: text of the rename alert
     @State private var inputImage: UIImage?
     @State private var showingImagePicker = false
     @State private var showingSheetEditSubject = false
@@ -373,68 +374,29 @@ struct ContactDetails: View {
                     
                     if contact.isMuc && ((contact.groupSubject as String).count > 0 || ownRole == kMucRoleModerator) {
                         VStack {
-                            if [kMucAffiliationOwner, kMucAffiliationAdmin].contains(ownAffiliation) {
-                                HStack {
-                                    if contact.obj.mucType == kMucTypeGroup {
-                                        Text("Group subject:")
-                                            .underline()
-                                        Spacer().frame(width:8)
-                                    } else {
-                                        Text("Channel subject:")
-                                            .underline()
-                                        Spacer().frame(width:8)
-                                    }
-                                    let label = contact.obj.mucType == kMucTypeGroup ? NSLocalizedString("Rename Group", comment:"") : NSLocalizedString("Rename Channel", comment:"")
-                                    TextField(label, text: $contact.fullNameView, onEditingChanged: {
-                                        isEditingFullName = $0
-                                    })
-                                    .accessibilityLabel(contact.obj.mucType == kMucTypeGroup ? Text("Group name") : Text("Channel name"))
-                                    .addClearButton(isEditing: isEditingFullName, text: $contact.fullNameView)
+                            //isaCloud: the subject without a label, the room name is in the title (renamed by the pencil there)
+                            //isaCloud: without a subject the text says so, and the pencil stays next to it
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                if (contact.groupSubject as String).count > 0 {
+                                    LinkedText(contact.groupSubject)
+                                        .canContainExternalLinks()
+                                        .fixedSize(horizontal: false, vertical: true)
+                                } else {
+                                    Text("No subject")
+                                        .foregroundColor(.secondary)
                                 }
-                            }
-                            if ownRole == kMucRoleModerator {
-                                Button {
-                                    showingSheetEditSubject.toggle()
-                                } label: {
-                                    if contact.obj.mucType == kMucTypeGroup {
-                                        HStack {
-                                            Text("Group subject:")
-                                                .underline()
-                                            Spacer().frame(width:8)
-                                            Image(systemName: "pencil")
-                                                .foregroundColor(.primary)
-                                                .accessibilityHidden(true)
-                                        }
-                                        .accessibilityHint("Edit Group Subject")
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    } else {
-                                        HStack {
-                                            Text("Channel subject:")
-                                                .underline()
-                                            Spacer().frame(width:8)
-                                            Image(systemName: "pencil")
-                                                .foregroundColor(.primary)
-                                                .accessibilityHidden(true)
-                                        }
-                                        .accessibilityHint("Edit Channel Subject")
-                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                if ownRole == kMucRoleModerator {
+                                    Button {
+                                        showingSheetEditSubject.toggle()
+                                    } label: {
+                                        Image(systemName: "pencil")
+                                            .foregroundColor(.primary)
                                     }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(contact.obj.mucType == kMucTypeGroup ? Text("Edit Group Subject") : Text("Edit Channel Subject"))
                                 }
-                                .buttonStyle(.borderless)
-                            } else if contact.obj.mucType == kMucTypeGroup {
-                                Text("Group subject:")
-                                    .underline()
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            } else {
-                                Text("Channel subject:")
-                                    .underline()
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Spacer(minLength: 0)
                             }
-                            
-                            
-                            LinkedText(contact.groupSubject)
-                                .canContainExternalLinks()
-                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -739,7 +701,8 @@ struct ContactDetails: View {
                 }
 
                 //isaCloud muc-light: a light channel only gets its mentions in the background, the rest is fetched when the app opens
-                if contact.obj.isMuc {
+                //isaCloud: only channels show it, private groups (circles included) do not
+                if contact.obj.isMuc && contact.obj.mucType == kMucTypeChannel {
                     Toggle(isOn: Binding(
                         get: { mucLight },
                         set: { newValue in
@@ -1015,6 +978,39 @@ struct ContactDetails: View {
         .tint(Color.primary)
         .addLoadingOverlay(overlay)
         .navigationBarTitle(contact.contactDisplayName as String, displayMode:.inline)
+        .toolbar {
+            //isaCloud: owners and admins rename the room with the pencil next to its title
+            if contact.isMuc && [kMucAffiliationOwner, kMucAffiliationAdmin].contains(ownAffiliation) {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 6) {
+                        Text(contact.contactDisplayName as String)
+                            .font(.headline)
+                            .lineLimit(1)
+                        Button {
+                            let currentName: String = contact.fullNameView
+                            renameText = currentName
+                            showingRenameAlert = true
+                        } label: {
+                            Image(systemName: "pencil")
+                                .foregroundColor(.primary)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(contact.obj.mucType == kMucTypeGroup ? Text("Rename Group") : Text("Rename Channel"))
+                    }
+                }
+            }
+        }
+        .alert(contact.obj.mucType == kMucTypeGroup ? LocalizedStringKey("Rename Group") : LocalizedStringKey("Rename Channel"), isPresented: $showingRenameAlert) {
+            TextField("", text: $renameText)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                //isaCloud: an empty name is not saved
+                let newName: String = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !newName.isEmpty {
+                    contact.fullNameView = newName
+                }
+            }
+        }
         .alert(isPresented: $showAlert) {
             Alert(title: alertPrompt.title, message: alertPrompt.message, dismissButton:.default(Text("Close"), action: {
                 showAlert = false

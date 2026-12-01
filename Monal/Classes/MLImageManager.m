@@ -19,6 +19,8 @@
 @property (nonatomic, strong) NSCache* iconCache;
 @property (nonatomic, strong) NSString* documentsDirectory;
 @property (nonatomic, strong) NSCache* backgroundCache;
+//isaCloud circles: "accountID|room" -> icon of the circle, or NSNull when the room is not a circle (see circleIconForRoom:)
+@property (nonatomic, strong) NSCache* circleIconCache;
 @end
 
 @implementation MLImageManager
@@ -53,6 +55,88 @@
         CGSize symbolSize = symbol.size;
         [symbol drawInRect:CGRectMake((size - symbolSize.width) / 2, (size - symbolSize.height) / 2, symbolSize.width, symbolSize.height)];
     }];
+}
+
+//isaCloud circles: default avatar of the group of a circle (no avatar of its own): diagonal gradient from isaCloud pink to isaCloud blue,
+//with the white symbol of the circle's icon (the same keys and symbols as IsaCloudCircles.symbol in ContactsView.swift)
++(UIImage*) defaultMucIconForCircleWithIcon:(NSString*) icon
+{
+    NSDictionary* symbols = @{
+        @"home": @"house.fill",
+        @"heart": @"heart.fill",
+        @"users": @"person.2.fill",
+        @"star": @"star.fill",
+        @"briefcase": @"briefcase.fill",
+        @"school": @"graduationcap.fill",
+        @"ball": @"soccerball",
+        @"paw": @"pawprint.fill",
+        @"plane": @"airplane",
+        @"music": @"music.note"
+    };
+    NSString* symbolName = icon != nil ? symbols[icon] : nil;
+    if(symbolName == nil)
+        symbolName = @"person.2.fill";
+    CGFloat size = 256;
+    UIImageSymbolConfiguration* config = [UIImageSymbolConfiguration configurationWithPointSize:size * 0.42 weight:UIImageSymbolWeightMedium];
+    UIImage* symbol = [[UIImage systemImageNamed:symbolName withConfiguration:config] imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+    UIGraphicsImageRenderer* renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(size, size)];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext* context) {
+        CGContextRef cgContext = context.CGContext;
+        CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+        CGFloat components[8] = {255.0/255.0, 0.0/255.0, 111.0/255.0, 1.0,     //isaCloud pink, top left
+                                 23.0/255.0, 128.0/255.0, 173.0/255.0, 1.0};   //isaCloud blue, bottom right
+        CGFloat locations[2] = {0.0, 1.0};
+        CGGradientRef gradient = CGGradientCreateWithColorComponents(colorSpace, components, locations, 2);
+        CGContextSaveGState(cgContext);
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, size, size)] addClip];
+        CGContextDrawLinearGradient(cgContext, gradient, CGPointMake(0, 0), CGPointMake(size, size), 0);
+        CGContextRestoreGState(cgContext);
+        CGGradientRelease(gradient);
+        CGColorSpaceRelease(colorSpace);
+        CGSize symbolSize = symbol.size;
+        [symbol drawInRect:CGRectMake((size - symbolSize.width) / 2, (size - symbolSize.height) / 2, symbolSize.width, symbolSize.height)];
+    }];
+}
+
+//isaCloud circles: icon of the circle whose group is this room, nil when the room is not a circle of the account.
+//The answer is cached in memory (the database is not asked for every cell); the cache is cleared when the circles change
+-(NSString*) circleIconForRoom:(MLContact*) contact
+{
+    NSString* key = [NSString stringWithFormat:@"%@|%@", contact.accountID.stringValue, [contact.contactJid lowercaseString]];
+    id cached = [self.circleIconCache objectForKey:key];
+    if(cached == nil)
+    {
+        NSDictionary* circle = [[DataLayer sharedInstance] isaCloudCircleForRoom:contact.contactJid andAccount:contact.accountID];
+        if(circle == nil)
+            cached = [NSNull null];
+        else
+        {
+            NSString* icon = circle[@"icon"];
+            cached = icon != nil ? icon : @"";        //an empty icon key gets the default symbol
+        }
+        [self.circleIconCache setObject:cached forKey:key];
+    }
+    if([cached isKindOfClass:[NSNull class]])
+        return nil;
+    return (NSString*) cached;
+}
+
+//isaCloud circles: default avatar of a group or channel; a group that is the room of a circle of the account gets the circle's avatar
+-(UIImage*) defaultIconForMucContact:(MLContact*) contact
+{
+    if([kMucTypeChannel isEqualToString:contact.mucType])
+        return [MLImageManager defaultMucIconForChannel:YES];
+    NSString* icon = [self circleIconForRoom:contact];
+    if(icon != nil)
+        return [MLImageManager defaultMucIconForCircleWithIcon:icon];
+    return [MLImageManager defaultMucIconForChannel:NO];
+}
+
+//isaCloud circles: a circle was created, changed or removed: the cached answers and the avatars in memory may be wrong now
+-(void) handleIsaCloudCirclesUpdated
+{
+    [self.circleIconCache removeAllObjects];
+    [self.iconCache removeAllObjects];
 }
 
 +(UIImage*) circularImage:(UIImage*) image
@@ -93,7 +177,8 @@
     self = [super init];
     self.iconCache = [NSCache new];
     self.backgroundCache = [NSCache new];
-    
+    self.circleIconCache = [NSCache new];
+
     NSFileManager* fileManager = [NSFileManager defaultManager];
     
     self.documentsDirectory = [[HelperTools getContainerURLForPathComponents:@[]] path];
@@ -103,7 +188,9 @@
     [HelperTools configureFileProtectionFor:writablePath];
     
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(handleMemoryPressureNotification) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
-    
+    //isaCloud circles: the circles of the account changed (see xmpp.m)
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(handleIsaCloudCirclesUpdated) name:kMonalIsaCloudCirclesUpdated object:nil];
+
     return self;
 }
 
@@ -446,12 +533,7 @@
     {
         DDLogVerbose(@"Using/generating dummy icon for contact: %@", contact);
         if(contact.isMuc)
-        {
-            if([kMucTypeChannel isEqualToString:contact.mucType])
-                toreturn = [MLImageManager defaultMucIconForChannel:YES];
-            else
-                toreturn = [MLImageManager defaultMucIconForChannel:NO];
-        }
+            toreturn = [self defaultIconForMucContact:contact];     //isaCloud circles: the circle's avatar for the group of a circle
         else
         {
             //isaCloud: a member of a group who is not our contact: the avatar fetched from the vcard (see MLMucProcessor)
@@ -462,11 +544,8 @@
     }
     else if(contact.isMuc)        //add group indicator overlay for non-default muc avatar
     {
-        UIImage* overlay = nil;
-        if([kMucTypeChannel isEqualToString:contact.mucType])
-            overlay = [MLImageManager defaultMucIconForChannel:YES];
-        else
-            overlay = [MLImageManager defaultMucIconForChannel:NO];
+        //isaCloud circles: the badge of a circle's group is the circle's avatar (see defaultIconForMucContact:)
+        UIImage* overlay = [self defaultIconForMucContact:contact];
         if(overlay)
             toreturn = [MLImageManager image:toreturn withMucOverlay:overlay];
     }
@@ -481,7 +560,7 @@
 -(UIImage*) placeholderIconForContact:(MLContact*) contact
 {
     if(contact.isMuc)
-        return [MLImageManager defaultMucIconForChannel:[kMucTypeChannel isEqualToString:contact.mucType]];
+        return [self defaultIconForMucContact:contact];     //isaCloud circles: the same default avatar as loadIconForContact
     UIImage* remoteAvatar = [self remoteAvatarForOwner:contact.contactJid accountID:contact.accountID];
     return remoteAvatar != nil ? remoteAvatar : [self generateDummyIconForContact:contact];
 }

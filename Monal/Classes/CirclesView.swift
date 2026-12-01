@@ -678,7 +678,7 @@ struct CircleDetailView: View {
             if rankA != rankB {
                 return rankA < rankB
             }
-            return isaCloudCirclePersonName(a.jid, account: account).lowercased() < isaCloudCirclePersonName(b.jid, account: account).lowercased()
+            return isaCloudNameIsBefore(isaCloudCirclePersonName(a.jid, account: account), isaCloudCirclePersonName(b.jid, account: account))
         }
 
         return List {
@@ -1020,34 +1020,39 @@ struct CircleAddContactView: View {
                     Button {
                         candidate = contact
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(isaCloudCircleContactName(contact))
-                                .font(.body)
-                            if !sameDomain {
+                        //isaCloud: name and address of the contact, and the account it belongs to when more than one is enabled (same look as the contacts list)
+                        ContactEntry(contact: contact)
+                            .showingAccount(of: contact)
+                            .showingFooter(sameDomain ? nil : AnyView(
                                 Text("Only accounts of \(ownHost)")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+                            ))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(!sameDomain || inviting)
                 }
             }
-        }
-        .searchable(text: $search)
-        .navigationTitle(Text("Add to \(circle.name)"))
-        .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(confirmTitle, isPresented: Binding(get: { candidate != nil }, set: { if !$0 { candidate = nil } }), titleVisibility: .visible) {
-            Button("Invite") {
-                if let contact = candidate {
-                    candidate = nil
-                    invite(contact)
+            //isaCloud: the invite question is an alert (readable, with the address of the contact), not a small dialog
+            .alert(confirmTitle, isPresented: Binding(get: { candidate != nil }, set: { if !$0 { candidate = nil } })) {
+                Button("Invite") {
+                    if let contact = candidate {
+                        candidate = nil
+                        invite(contact)
+                    }
                 }
+                Button("Cancel", role: .cancel) {
+                    candidate = nil
+                }
+            } message: {
+                Text("\(candidate?.contactJid ?? "")\n\nThey get the invite and join when they tap Join.")
             }
         }
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
+        .navigationTitle(Text("Add to \(circle.name)"))
+        .navigationBarTitleDisplayMode(.inline)
         .alert("Could not invite", isPresented: Binding(get: { inviteError != nil }, set: { if !$0 { inviteError = nil } })) {
             Button("OK", role: .cancel) { inviteError = nil }
         } message: {

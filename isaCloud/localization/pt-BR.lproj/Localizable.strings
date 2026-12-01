@@ -148,8 +148,6 @@
 "Messages are encrypted" = "Mensagens Criptografadas";
 "Messages are NOT encrypted" = "Mensagens Não Estão Criptografadas";
 "Messages are encrypted in transit" = "Mensagens criptografadas em trânsito";
-"Group subject:" = "Assunto do Grupo:";
-"Channel subject:" = "Assunto do Canal:";
 "Rename Group" = "Renomear Grupo";
 "Rename Channel" = "Renomear Canal";
 "Rename Contact" = "Renomear Contato";
@@ -575,3 +573,13 @@
 "You stay in the circle and in everyone's contacts. To leave the circle, use the circle screen." = "Você continua no círculo e nos contatos de todos. Para sair do círculo, use a tela do círculo.";
 "%1$@ stays in the circle %2$@. To leave the circle, use the circle screen." = "%1$@ continua no círculo %2$@. Para sair do círculo, use a tela do círculo.";
 "Circle group %@" = "Grupo do círculo %@";
+
+/* Círculos: ajustes de interface (01/12/2026) */
+"%@\n\nThey get the invite and join when they tap Join." = "%@\n\nA pessoa recebe o convite e entra no círculo ao tocar em Ingressar.";
+"Edit Group Subject" = "Editar assunto do grupo";
+"Edit Channel Subject" = "Editar assunto do canal";
+"Add by address" = "Adicionar pelo endereço";
+"Add" = "Adicionar";
+"name@server" = "nome@servidor";
+"No subject" = "Sem assunto";
+"Add (%lld)" = "Adicionar (%lld)";
