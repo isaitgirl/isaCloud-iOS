@@ -5,7 +5,7 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - O que está feito, em andamento ou pendente, com datas e resultados de teste, fica no `ROADMAP.md` (toda decisão daqui tem uma linha lá). O histórico de cada build fica no `CHANGELOG.md`.
 - Dados sensíveis ficam em `isaCloud/local/NOTAS-LOCAIS.md`, nunca aqui.
 
-## Círculos de contatos (30/11/2026, planejado)
+## Círculos de contatos (30/11/2026, iOS implementado em 01/12/2026)
 
 - **O quê:** qualquer pessoa cria um círculo (ex.: "Família"), convida, e quem entra já nasce com os outros membros nos contatos, sem separar por VirtualHost e sem o `mod_roster_allinall`. Inspirado no Snikket, que só deixa o admin do servidor criar círculos; no isaCloud qualquer conta cria e qualquer membro convida.
 - **Onde:** no servidor (`mod_isacloud_circles` sobre o `mod_groups_internal` da comunidade), porque as inscrições e a sala precisam valer para qualquer cliente. Os apps só oferecem a interface.
@@ -16,6 +16,12 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - **Remoção com escolha** (só do círculo ou também dos contatos de todos), com a origem de cada par guardada para não apagar quem já era contato antes ou divide outro círculo.
 - **Métricas anônimas** desde o início (`mod_isacloud_measure_circle`): nada de JID ou nome; círculos identificados só por um comando explícito que fica no log.
 - **Limite de convites (01/12/2026):** o limite diário (10 por dia) virou limite de **30 convites pendentes por conta convidante**, somando os círculos. A vaga volta quando o convite é aceito, cancelado ou vence. Nomes novos: `max-pending-invites` (disco#info), `invites-left` (leitura dos círculos) e `<invites-limit/>` (erro `resource-constraint`), sem compatibilidade com os antigos.
+- **Avatar próprio do círculo** (iOS): degradê rosa→azul com o ícone escolhido, para não parecer grupo comum.
+- **Sala de círculo não aceita endereço livre:** os membros entram só pela tela do círculo (convite, papéis, remover); o seletor de contatos não adiciona endereço nela.
+- **Grupos privados e canais aceitam endereço externo** pelo cartão "Adicionar pelo endereço" do seletor, fora de salas de círculo.
+- **Seletor de contatos:** confirma pelo botão da barra, com contador; voltar cancela, sem adicionar nada.
+- **Detalhes da sala sem rótulos:** sem "Nome do grupo:" nem "Assunto do grupo:"; renomear pelo lápis no título, só dona e admin.
+- **Ordem da lista de membros:** a própria conta primeiro ("Você"), depois dono, admin, moderador, membro, visitante; nomes sem acento e sem diferença de caixa.
 - Detalhes: `docs/analise-circulos.md`; contrato aprovado: `docs/contrato-circulos.md`.
 
 ## Mensagem agendada (27/11/2026)

@@ -2,6 +2,24 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+### Adicionado
+- **Círculos de contatos (iOS, etapas 1 a 5b; 01/12/2026, branch `feature/circulos-ios`).** Contrato em `docs/contrato-circulos.md`, implementação em `docs/implementacao-circulos-ios.md`.
+  - **Descoberta:** `max-pending-invites`, `max-owned`, `max-members` e `rooms-host` vêm do `disco#info` com `urn:xmpp:isacloud:circle:0` (`MLIQProcessor.m`), guardados no estado da sessão. Sessão retomada sem essa informação abre sessão nova uma vez (`isaCloudDropResumeIfDiscoIncomplete`, `xmpp.m`).
+  - **Leitura e cache:** `<circles/>` lido depois do catchup e no aviso `<circles-changed>` (headline sem corpo, não gera push; `MLMessageProcessor.m`). Cache na tabela `isacloud_circles` e `isacloud_circles_meta` (migração 12), gravado por `isaCloudReplaceCircles` (`DataLayer.m`).
+  - **Convite de círculo nas pendentes:** `<circle-invite>` só vale com a sala no `rooms-host`; passa pelo filtro de desconhecidos, vence no `expires` e ganha card próprio com seção "Convites de círculo" (`MLMucProcessor.m`, `ContactsView.swift`). Convite falso de outra sala cai como convite de grupo comum.
+  - **Etiquetas e filtro:** etiqueta de cada círculo na lista de contatos e filtro por `id` do círculo (dois círculos com o mesmo nome são duas etiquetas), em `ContactEntry.swift` e `ContactsView.swift`.
+  - **Comandos:** os comandos do círculo em `urn:xmpp:isacloud:circle:0` (`xmpp.m`), com os erros traduzidos para a pessoa.
+  - **Telas:** `CirclesView.swift` (lista, criar e renomear, detalhe, convite por link ou conta existente, adicionar contato, cancelar convite, papéis, passar, remover, sair e apagar com escopo "Só do círculo" ou "Também dos contatos de todos do círculo"), "Grupo do círculo" nos detalhes da sala (`ContactDetails.swift`), e avisos ao sair da sala e ao apagar um contato de círculo.
+  - **Avatar do círculo:** `MLImageManager.m`, com o ícone escolhido e o degradê próprio.
+
+### Mudado
+- **Detalhes do grupo e do canal:** sem "Nome do grupo:" e "Assunto do grupo:" (renomear pelo lápis no título, só dona e admin); o assunto aparece sem rótulo, com o lápis no fim ou "Sem assunto" (`ContactDetails.swift`).
+- **Lista de membros:** a própria conta primeiro, com o selo "Você"; depois por papel (dono, admin, moderador, membro, visitante) e por nome sem acento e sem caixa (`MemberList.swift`, `ChannelMemberList.swift`).
+- **Seletor de contatos (`ContactPicker.swift`):** busca no topo; cartão "Adicionar pelo endereço" em grupos privados e canais, fora de salas de círculo; o botão de confirmar na barra mostra o contador; voltar cancela.
+- **Adicionar ao círculo:** busca no topo e alerta com o endereço da conta.
+
 ## 0.0.1 (build 141) — 30/11/2026
 
 Enviado ao TestFlight às 13:16 e instalado no `.dev` do iPhone (PR 104).

@@ -583,3 +583,6 @@
 "name@server" = "nome@servidor";
 "No subject" = "Sem assunto";
 "Add (%lld)" = "Adicionar (%lld)";
+
+/* Círculos de contatos (etapa 3): contagem das etiquetas que não cabem na linha */
+"+%lld" = "+%lld";

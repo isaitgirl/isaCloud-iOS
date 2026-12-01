@@ -10,6 +10,18 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - Nada de texto sério ou técnico: sem jargão (OMEMO, SASL, WAL, 0xdead10cc, background task, thread), sem número de crash (C20), sem "passamos a registrar…". Detalhe técnico fica no [CHANGELOG.md](CHANGELOG.md).
 - Se a correção for interna e a pessoa não percebe, escreva algo leve como "🛠️ Mais estabilidade por dentro, para o app ficar redondinho."
 
+## Próximo build
+
+### Novidades
+- 👨‍👩‍👧 Chegaram os Círculos: junte a família ou a turma e todo mundo já aparece nos contatos de todo mundo, com um grupo só de vocês.
+- 🔗 Convide para o círculo por link ou por conta de quem já usa o isaCloud, e a pessoa entra no grupo com um toque.
+- 🏷️ Cada círculo ganha uma etiqueta na lista de contatos: é só tocar nela para ver só o pessoal daquele círculo.
+
+### Melhorias
+- ✏️ Renomear um grupo ou canal ficou fácil: é só tocar no lápis ao lado do nome, lá em cima.
+- 🔢 O botão Adicionar mostra quantas pessoas você já escolheu, e voltar cancela sem bagunçar nada.
+- 📇 Em grupos e canais, dá para adicionar alguém direto pelo endereço.
+
 ## Build 141 · 30/11/2026
 
 ### Correções

@@ -145,12 +145,12 @@ Roteiro: os **16 casos da seção 10 do contrato**, os mesmos do Android. Além 
 
 ## 7. Pronto quando
 
-- [ ] Sem a feature, nada de círculos aparece.
-- [ ] Leitura, cache e aviso de mudança funcionando, inclusive após retomada.
-- [ ] Convite de círculo confiável passa pelo filtro de desconhecidos com texto e ícone próprios; o falso cai como convite comum.
-- [ ] Etiquetas sempre visíveis e filtro por `id`.
-- [ ] Telas de lista, criação, detalhe, convite (link e conta existente), papéis e remoção/saída/apagar com escopo.
-- [ ] Erros com os textos oficiais, inclusive o do convite pela sala.
-- [ ] Avisos de sair da sala e de apagar contato de círculo.
-- [ ] Traduções, `CHANGELOG.md`, `CHANGELOG-USERS.md`, `docs/decisoes.md` e `ROADMAP.md`.
+- [x] Sem a feature, nada de círculos aparece.
+- [x] Leitura, cache e aviso de mudança funcionando, inclusive após retomada.
+- [x] Convite de círculo confiável passa pelo filtro de desconhecidos com texto e ícone próprios; o falso cai como convite comum.
+- [x] Etiquetas sempre visíveis e filtro por `id`.
+- [x] Telas de lista, criação, detalhe, convite (link e conta existente), papéis e remoção/saída/apagar com escopo.
+- [x] Erros com os textos oficiais, inclusive o do convite pela sala.
+- [x] Avisos de sair da sala e de apagar contato de círculo.
+- [x] Traduções, `CHANGELOG.md`, `CHANGELOG-USERS.md`, `docs/decisoes.md` e `ROADMAP.md`.
 - [ ] Os 16 casos do contrato passando no `.dev`, combinados com o Android para sair no mesmo dia.
