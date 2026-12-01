@@ -48,6 +48,8 @@ struct ContactDetails: View {
     @State private var mucPersonCount = 0                   //isaCloud: members of a group / participants of a channel, shown next to the list button
     @State private var mamCatchupDays = 2                   //isaCloud: history window of public channels on connect (0 = all)
     @State private var mucLight = false                     //isaCloud muc-light: this room is a light channel (effective value, see DataLayer isMucLight)
+    @State private var isaCloudCircleOfRoom: IsaCloudCircle? = nil     //isaCloud circles: the circle whose group this room is (nil for other rooms)
+    @State private var isaCloudContactCircleName: String? = nil        //isaCloud circles: a circle this contact is in (removing the contact keeps it there)
     var delegate: SheetDismisserProtocol?
     private var account: xmpp
 
@@ -55,6 +57,38 @@ struct ContactDetails: View {
         self.delegate = delegate
         _contact = StateObject(wrappedValue: contact)
         self.account = contact.obj.account!
+    }
+
+    //isaCloud circles: the circle of this room (its group), or the first circle of this contact; read again when the circles change
+    private func loadIsaCloudCircles() {
+        if contact.isMuc {
+            let room: String = contact.obj.contactJid
+            isaCloudCircleOfRoom = IsaCloudCircle.circle(forRoom: room, account: account)
+            isaCloudContactCircleName = nil
+        } else if !contact.isSelf {
+            let jid: String = contact.obj.contactJid
+            let accountID: NSNumber = contact.obj.accountID
+            let circles = DataLayer.sharedInstance().isaCloudCircles(forContact: jid, andAccount: accountID)
+            isaCloudContactCircleName = circles.first?["name"] as? String
+            isaCloudCircleOfRoom = nil
+        }
+    }
+
+    //isaCloud circles: the sentence added to the leaving of a group that is the group of a circle (contract, section 6.5)
+    private var isaCloudLeaveRoomNote: String {
+        if isaCloudCircleOfRoom == nil {
+            return ""
+        }
+        return "\n\n" + NSLocalizedString("You stay in the circle and in everyone's contacts. To leave the circle, use the circle screen.", comment: "isaCloud circles: leaving the group of a circle does not leave the circle")
+    }
+
+    //isaCloud circles: the sentence added to the removal of a contact that is in a circle: it stays in the circle
+    private var isaCloudContactStaysNote: String {
+        guard let circleName = isaCloudContactCircleName else {
+            return ""
+        }
+        let name: String = isaCloudCircleContactName(contact.obj)
+        return "\n\n" + String(format: NSLocalizedString("%1$@ stays in the circle %2$@. To leave the circle, use the circle screen.", comment: "isaCloud circles: a contact removed from the list stays in its circle"), name, circleName)
     }
 
     private func loadMucPersonCount() {
@@ -671,6 +705,20 @@ struct ContactDetails: View {
                     }
                 }
 
+                //isaCloud circles: the group of a circle opens the circle (its details), the room itself stays in the chat
+                if let circle = isaCloudCircleOfRoom {
+                    NavigationLink(destination: LazyClosureView(CircleDetailView(account: account, circleId: circle.circleId, dismissWithContact: { _ in
+                        self.presentationMode.wrappedValue.dismiss()
+                    }))) {
+                        Label {
+                            Text("Circle group \(circle.name)")
+                        } icon: {
+                            Image(systemName: IsaCloudCircles.symbol(circle.icon))
+                                .foregroundStyle(Color("isaCloudPink"))
+                        }
+                    }
+                }
+
                 //isaCloud: how much of the channel's history to catch up on connect
                 if contact.obj.isMuc && contact.obj.mucType == kMucTypeChannel {
                     Picker(selection: $mamCatchupDays) {
@@ -770,7 +818,7 @@ struct ContactDetails: View {
                                     //isaCloud: a group or channel can be kept in the list (left, can be joined again) or removed from the list
                                     return ActionSheet(
                                         title: Text(contact.mucType == kMucTypeGroup ? NSLocalizedString("Leave Group", comment: "") : NSLocalizedString("Leave Channel", comment: "")),
-                                        message: Text(contact.mucType == kMucTypeGroup ? NSLocalizedString("You will stop participating. Do you want to remove this group from your list?", comment: "") : NSLocalizedString("You will stop participating. Do you want to remove this channel from your list?", comment: "")),
+                                        message: Text((contact.mucType == kMucTypeGroup ? NSLocalizedString("You will stop participating. Do you want to remove this group from your list?", comment: "") : NSLocalizedString("You will stop participating. Do you want to remove this channel from your list?", comment: "")) + isaCloudLeaveRoomNote),
                                         buttons: [
                                             .destructive(
                                                 Text("Remove from list"),
@@ -791,7 +839,7 @@ struct ContactDetails: View {
                                 }
                                 return ActionSheet(
                                     title: Text(contact.isMuc ? NSLocalizedString("Leave this conversation", comment: "") : String(format: NSLocalizedString("Remove %@ from contacts?", comment: ""), contact.contactJid)),
-                                        message: Text(contact.isMuc ? NSLocalizedString("You will no longer receive messages from this conversation", comment: "") : NSLocalizedString("They will no longer see when you are online. They may not be able to send you encrypted messages.", comment: "")),
+                                        message: Text((contact.isMuc ? NSLocalizedString("You will no longer receive messages from this conversation", comment: "") : NSLocalizedString("They will no longer see when you are online. They may not be able to send you encrypted messages.", comment: "")) + isaCloudContactStaysNote),
                                     buttons: [
                                         .cancel(),
                                         .destructive(
@@ -1011,6 +1059,11 @@ struct ContactDetails: View {
             self.loadContactLocalTime()     //isaCloud
             self.loadMamCatchupDays()       //isaCloud
             self.loadMucPersonCount()       //isaCloud
+            self.loadIsaCloudCircles()      //isaCloud circles
+        }
+        //isaCloud circles: the cache of the circles changed (see xmpp.m)
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudCirclesUpdated)).receive(on: RunLoop.main)) { _ in
+            self.loadIsaCloudCircles()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalMucParticipantsAndMembersUpdated)).receive(on: RunLoop.main)) { notification in
             if let xmppAccount = notification.object as? xmpp, let notificationContact = notification.userInfo?["contact"] as? MLContact {

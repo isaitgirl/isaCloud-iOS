@@ -36,6 +36,14 @@ struct ContactViewEntry: View {
         !contact.isSelf
     }
 
+    //isaCloud circles: a contact of a circle stays in it when removed from the list; the first circle of the contact is named (contract, section 6.5)
+    private var circleStayNote: String? {
+        guard !contact.isMuc && !contact.isSelf, let circle = circleTags.first else {
+            return nil
+        }
+        return String(format: NSLocalizedString("%1$@ stays in the circle %2$@. To leave the circle, use the circle screen.", comment: "isaCloud circles: a contact removed from the list stays in its circle"), isaCloudCircleContactName(contact), circle.name)
+    }
+
     init (contact: MLContact, selectedContactForContactDetails: Binding<MLContact?>, dismissWithContact: @escaping (MLContact) -> (), circleTags: [IsaCloudCircleTag] = [], onCircleTap: ((IsaCloudCircleTag) -> ())? = nil) {
         self.contact = contact
         self._selectedContactForContactDetails = selectedContactForContactDetails
@@ -122,6 +130,9 @@ struct ContactViewEntry: View {
             }
         } message: {
             Text(removeContactConfirmationDetail)
+            if let circleStayNote = circleStayNote {
+                Text(verbatim: circleStayNote)
+            }
         }
     }
 }

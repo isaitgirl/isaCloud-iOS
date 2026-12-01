@@ -87,6 +87,12 @@ struct IsaCloudCircle: Identifiable, Hashable {
         return circles
     }
 
+    //isaCloud circles: the circle whose group is this room (nil when the room is not the group of a circle of the account)
+    static func circle(forRoom room: String, account: xmpp) -> IsaCloudCircle? {
+        let lowerRoom = room.lowercased()
+        return load(for: account).first { $0.room.lowercased() == lowerRoom }
+    }
+
     //the role of a person in the circle, as the person reads it
     static func roleName(_ role: String) -> String {
         switch role {
@@ -475,18 +481,30 @@ struct NewCircleView: View {
     }
 }
 
+//isaCloud circles: the actions that ask first whether it is only from the circle or also from the contacts (contract, sections 6.8 to 6.10)
+enum IsaCloudScopeAction {
+    case remove(IsaCloudCircleMember)
+    case leave
+    case delete
+}
+
 //isaCloud circles: the details of one circle: the header, the invites, the people and the invites waiting for an answer.
 //It reads the cache again on every change of the circles.
 struct CircleDetailView: View {
     let account: xmpp
     let circleId: String
     let dismissWithContact: (MLContact) -> ()
+    @Environment(\.dismiss) private var dismiss
     @State private var circle: IsaCloudCircle? = nil
     @State private var loaded = false
     @State private var invitesLeft: Int? = nil
     @State private var showingRename = false
     @State private var inviteToCancel: IsaCloudCirclePending? = nil
     @State private var cancelError: String? = nil
+    @State private var busy = false                                     //a command is on its way: the screen is disabled
+    @State private var memberToTransfer: IsaCloudCircleMember? = nil   //the owner is asked before handing the circle over
+    @State private var scopeAction: IsaCloudScopeAction? = nil         //remove, leave or delete: asks the scope first
+    @State private var commandError: String? = nil
 
     private func reload() {
         circle = IsaCloudCircle.load(for: account).first { $0.circleId == circleId }
@@ -511,6 +529,108 @@ struct CircleDetailView: View {
         account.isaCloudCancelInvite(invite.id, ofCircle: circleId) { _, failure in
             if let failure = failure {
                 cancelError = failure
+            }
+        }
+    }
+
+    private var isDeleteScope: Bool {
+        if case .delete = scopeAction {
+            return true
+        }
+        return false
+    }
+
+    //the title of the scope dialog: what is removed, left or deleted, and from which circle
+    private func scopeTitle(in circle: IsaCloudCircle) -> LocalizedStringKey {
+        guard let action = scopeAction else {
+            return ""
+        }
+        switch action {
+        case .remove(let member):
+            let name = isaCloudCirclePersonName(member.jid, account: account)
+            return "Remove \(name) from \(circle.name)?"
+        case .leave:
+            return "Leave \(circle.name)?"
+        case .delete:
+            return "Delete \(circle.name)?"
+        }
+    }
+
+    private func transferTitle(_ circle: IsaCloudCircle) -> LocalizedStringKey {
+        guard let member = memberToTransfer else {
+            return ""
+        }
+        let name = isaCloudCirclePersonName(member.jid, account: account)
+        return "Transfer \(circle.name) to \(name)? You will become an admin."
+    }
+
+    //the actions on a person of the circle, as the table of permissions of the contract (section 3); never on me
+    @ViewBuilder
+    private func memberActions(_ member: IsaCloudCircleMember, in circle: IsaCloudCircle) -> some View {
+        if member.jid != myJid {
+            if circle.myRole == "owner" {
+                if member.role == "member" {
+                    Button("Make admin") {
+                        setRole("admin", of: member)
+                    }
+                }
+                if member.role == "admin" {
+                    Button("Remove admin") {
+                        setRole("member", of: member)
+                    }
+                }
+                Button("Transfer the circle") {
+                    memberToTransfer = member
+                }
+                Button("Remove from circle", role: .destructive) {
+                    scopeAction = .remove(member)
+                }
+            } else if circle.myRole == "admin" && member.role == "member" {
+                Button("Remove from circle", role: .destructive) {
+                    scopeAction = .remove(member)
+                }
+            }
+        }
+    }
+
+    //every command ends here: the screen is enabled again; a failure is shown, and a leave or a delete closes the screen
+    private func commandDone(_ failure: String?, dismissOnSuccess: Bool) {
+        busy = false
+        if let failure = failure {
+            commandError = failure
+        } else if dismissOnSuccess {
+            dismiss()
+        }
+    }
+
+    private func setRole(_ role: String, of member: IsaCloudCircleMember) {
+        busy = true
+        account.isaCloudSetRole(role, ofMember: member.jid, inCircle: circleId) { _, failure in
+            commandDone(failure, dismissOnSuccess: false)
+        }
+    }
+
+    private func transfer(_ member: IsaCloudCircleMember) {
+        busy = true
+        account.isaCloudTransferCircle(circleId, to: member.jid) { _, failure in
+            commandDone(failure, dismissOnSuccess: false)
+        }
+    }
+
+    private func run(_ action: IsaCloudScopeAction, alsoContacts: Bool) {
+        busy = true
+        switch action {
+        case .remove(let member):
+            account.isaCloudRemoveMember(member.jid, fromCircle: circleId, alsoContacts: alsoContacts) { _, failure in
+                commandDone(failure, dismissOnSuccess: false)
+            }
+        case .leave:
+            account.isaCloudLeaveCircle(circleId, alsoContacts: alsoContacts) { _, failure in
+                commandDone(failure, dismissOnSuccess: true)
+            }
+        case .delete:
+            account.isaCloudDeleteCircle(circleId, alsoContacts: alsoContacts) { _, failure in
+                commandDone(failure, dismissOnSuccess: true)
             }
         }
     }
@@ -607,7 +727,7 @@ struct CircleDetailView: View {
                     Text("Invites left: \(invitesLeft)")
                 }
             }
-            //the people of the circle, owner first; the actions on them come in a later step
+            //the people of the circle, owner first; the actions on them follow the table of permissions (contract, section 3)
             Section {
                 ForEach(members, id: \.self) { member in
                     HStack {
@@ -615,6 +735,12 @@ struct CircleDetailView: View {
                         Spacer()
                         Text(IsaCloudCircle.roleName(member.role))
                             .foregroundStyle(.secondary)
+                    }
+                    .swipeActions(edge: .trailing) {
+                        memberActions(member, in: circle)
+                    }
+                    .contextMenu {
+                        memberActions(member, in: circle)
                     }
                 }
             } header: {
@@ -650,7 +776,19 @@ struct CircleDetailView: View {
                     Text("Waiting for an answer")
                 }
             }
+            //leaving (anyone) and deleting (the owner only) ask the scope first
+            Section {
+                Button("Leave circle", role: .destructive) {
+                    scopeAction = .leave
+                }
+                if circle.myRole == "owner" {
+                    Button("Delete circle", role: .destructive) {
+                        scopeAction = .delete
+                    }
+                }
+            }
         }
+        .disabled(busy)
         .sheet(isPresented: $showingRename) {
             NavigationStack {
                 NewCircleView(account: account, editing: circle)
@@ -671,6 +809,44 @@ struct CircleDetailView: View {
             Button("OK", role: .cancel) { cancelError = nil }
         } message: {
             Text(cancelError ?? "")
+        }
+        .confirmationDialog(scopeTitle(in: circle), isPresented: Binding(get: { scopeAction != nil }, set: { if !$0 { scopeAction = nil } }), titleVisibility: .visible) {
+            Button("Only from the circle") {
+                if let action = scopeAction {
+                    scopeAction = nil
+                    run(action, alsoContacts: false)
+                }
+            }
+            Button("Also from everyone's contacts", role: .destructive) {
+                if let action = scopeAction {
+                    scopeAction = nil
+                    run(action, alsoContacts: true)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                scopeAction = nil
+            }
+        } message: {
+            if isDeleteScope {
+                Text("The group and the pending invites are deleted too.")
+            }
+            Text("Contacts you had before, or that another circle you share keeps, stay.")
+        }
+        .confirmationDialog(transferTitle(circle), isPresented: Binding(get: { memberToTransfer != nil }, set: { if !$0 { memberToTransfer = nil } }), titleVisibility: .visible) {
+            Button("Transfer the circle") {
+                if let member = memberToTransfer {
+                    memberToTransfer = nil
+                    transfer(member)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                memberToTransfer = nil
+            }
+        }
+        .alert("Could not complete", isPresented: Binding(get: { commandError != nil }, set: { if !$0 { commandError = nil } })) {
+            Button("OK", role: .cancel) { commandError = nil }
+        } message: {
+            Text(commandError ?? "")
         }
     }
 }

@@ -555,3 +555,23 @@
 "Invite" = "Convidar";
 "Could not invite" = "Não deu para convidar";
 "No contacts to add." = "Nenhum contato para adicionar.";
+
+/* Círculos de contatos (etapa 5b): papéis, remover, sair, apagar e avisos */
+"Make admin" = "Tornar admin";
+"Remove admin" = "Tirar de admin";
+"Transfer the circle" = "Passar o círculo";
+"Remove from circle" = "Remover do círculo";
+"Leave circle" = "Sair do círculo";
+"Delete circle" = "Apagar círculo";
+"Could not complete" = "Não foi possível concluir";
+"Only from the circle" = "Só do círculo";
+"Also from everyone's contacts" = "Também dos contatos de todos do círculo";
+"Contacts you had before, or that another circle you share keeps, stay." = "Contatos que já existiam antes, ou que outro círculo em comum mantém, continuam.";
+"The group and the pending invites are deleted too." = "O grupo e os convites pendentes também são apagados.";
+"Transfer %@ to %@? You will become an admin." = "Passar %@ para %@? Você vira admin.";
+"Remove %@ from %@?" = "Remover %@ de %@?";
+"Leave %@?" = "Sair de %@?";
+"Delete %@?" = "Apagar %@?";
+"You stay in the circle and in everyone's contacts. To leave the circle, use the circle screen." = "Você continua no círculo e nos contatos de todos. Para sair do círculo, use a tela do círculo.";
+"%1$@ stays in the circle %2$@. To leave the circle, use the circle screen." = "%1$@ continua no círculo %2$@. Para sair do círculo, use a tela do círculo.";
+"Circle group %@" = "Grupo do círculo %@";
