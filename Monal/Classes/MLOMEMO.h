@@ -34,6 +34,10 @@ NS_ASSUME_NONNULL_BEGIN
 -(void) encryptMessage:(XMPPMessage*) messageNode withMessage:(NSString* _Nullable) message toContact:(NSString*) toContact;
 -(NSString* _Nullable) decryptOmemoEnvelope:(MLXMLNode*) envelope forSenderJid:(NSString*) senderJid inMuc:(NSString* _Nullable) mucJid andReturnErrorString:(BOOL) returnErrorString;
 -(NSString* _Nullable) decryptMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid;
+//isaCloud: decrypts an old message loaded from the archive (scrolling back) without touching the session; nil when it can't be decrypted
+-(NSString* _Nullable) isaCloudDecryptHistoryMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid;
+//isaCloud: a live message: same repair as decryptMessage:, but never an error text; nil when it can't be decrypted
+-(NSString* _Nullable) isaCloudDecryptLiveMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid;
 
 -(NSSet<NSNumber*>*) knownDevicesForAddressName:(NSString*) addressName;
 -(NSSet<NSNumber*>*) knownDevicesForAddressName:(NSString*) addressName withRemovedDevices:(BOOL) removed;

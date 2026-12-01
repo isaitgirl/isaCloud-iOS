@@ -6220,8 +6220,9 @@ static NSLock* isaCloudTimeoutsLock(void)
     XMPPIQ* query = [[XMPPIQ alloc] initWithType:kiqSetType];
     if(contact.isMuc)
     {
-        if(!before)
-            before = [[DataLayer sharedInstance] lastStanzaIdForMuc:contact.contactJid andAccount:self.accountID];
+        //isaCloud: without a local message to start from, the history is asked from the end of the archive (an empty <before/>), not from
+        //the last stanza id of the group: on the first join that id was primed with the newest message of the archive (MLignore query, see
+        //handleMamResponseWithLatestId), so "before" it left that message out forever. Messages we already have are deduplicated by stanza id.
         [query setiqTo:contact.contactJid];
         [query setMAMQueryLatestMessagesForJid:nil before:before];
     }

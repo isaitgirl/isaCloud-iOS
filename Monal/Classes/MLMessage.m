@@ -413,6 +413,10 @@ static NSMutableDictionary* _singletonCache;
             return self->_contact = [MLChannelContact createChannelContactFromOccupantId:self.occupantId withNick:nilDefault(self.actualFrom, self.occupantId) inMuc:[MLContact createContactFromJid:self.buddyName andAccountID:self.accountID]];
         else
         {
+            //isaCloud: an inbound group message without participant (the history start line, see isaCloudHistoryStartLineForChat)
+            //belongs to the group itself, createContactFromJid: asserts on a nil jid
+            if(self.inbound && self.participantJid == nil)
+                return self->_contact = [MLContact createContactFromJid:self.buddyName andAccountID:self.accountID];
             if(self.inbound)
                 return self->_contact = [MLContact createContactFromJid:self.participantJid andAccountID:self.accountID];
             else

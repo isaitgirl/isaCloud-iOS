@@ -274,7 +274,7 @@ struct OmemoKeysForContactView: View {
         .alert(isPresented: $showDeleteKeyAlert) {
             Alert(
                 title: Text("Do you really want to delete this key?"),
-                message: Text("DeviceID: " + self.selectedDeviceForDeletion.stringValue),
+                message: Text("Device ID: \(self.selectedDeviceForDeletion.stringValue)"),
                 primaryButton: .destructive(Text("Delete Key")) {
                     if(deviceId == -1) {
                         return // should be unreachable

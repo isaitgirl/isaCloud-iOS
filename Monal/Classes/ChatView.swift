@@ -173,6 +173,7 @@ struct ChatView: View {
     @State private var confirmationPrompt: ConfirmationPrompt?
     @State private var plainSendPrompt = false      //isaCloud: the "send without encryption this time" alert (see askToSendWithoutEncryption)
     @State private var plainSendAction: (() -> Void)? = nil
+    @State private var plainSendDestinationPending = false      //isaCloud: the destination of that alert has not accepted yet (its title and text)
     @State private var plainSendCancelAction: (() -> Void)? = nil
     @State private var showDisableEncryptionDialog = false        //isaCloud: anchored to the lock button, see the toolbar
     @State private var waitingForAcceptance = false      //isaCloud: a 1:1 contact that has not accepted yet and has no keys: the line above the input says so
@@ -187,7 +188,7 @@ struct ChatView: View {
     @State var messages: [ChatViewMessage] = []
     /// isaCloud: a voice message, after the quote in the field (if any). Asks first when the contact has not accepted yet (see askToSendWithoutEncryption)
     private func sendRecording(_ url: URL, plain: Bool = false) {
-        if !plain && isWaitingForAcceptance() {
+        if !plain && needsPlainSendPrompt() {
             askToSendWithoutEncryption { sendRecording(url, plain: true) }
             return
         }
@@ -497,12 +498,30 @@ struct ChatView: View {
         return targetAccount.omemo.knownDevices(forAddressName: target.contactJid).count == 0
     }
 
-    /// isaCloud: asks before sending to a contact that has not accepted yet. The send goes out without encryption for this message only:
+    /// isaCloud: a 1:1 encrypted chat with no keys yet (pending or not): the send asks first, because it would go out without its text.
+    /// Unlike isWaitingForAcceptance, it does not depend on the contact having accepted: a contact that accepted and has no keys yet is asked too
+    private func needsPlainSendPrompt() -> Bool {
+        return needsPlainSendPrompt(contact.obj)
+    }
+
+    private func needsPlainSendPrompt(_ target: MLContact) -> Bool {
+        guard !target.isMuc, target.isEncrypted else {
+            return false
+        }
+        guard let targetAccount = MLXMPPManager.sharedInstance().getEnabledAccount(forID: target.accountID) else {
+            return false
+        }
+        return targetAccount.omemo.knownDevices(forAddressName: target.contactJid).count == 0
+    }
+
+    /// isaCloud: asks before sending to a contact that has no keys yet. The send goes out without encryption for this message only:
     /// the chat stays encrypted, and the setting is not changed. Cancel leaves the text and the attachments in the input.
     /// An alert (not an action sheet: the sheet showed at the top of the screen and cut the text off)
-    private func askToSendWithoutEncryption(_ send: @escaping () -> Void, cancel: (() -> Void)? = nil) {
+    /// destinationPending: the destination has not accepted our request yet (the alert says so); by default the chat itself
+    private func askToSendWithoutEncryption(_ send: @escaping () -> Void, cancel: (() -> Void)? = nil, destinationPending: Bool? = nil) {
         plainSendAction = send
         plainSendCancelAction = cancel
+        plainSendDestinationPending = destinationPending ?? isPendingContact()
         plainSendPrompt = true
     }
 
@@ -558,24 +577,13 @@ struct ChatView: View {
                         ]
                     )
                 } else if !contact.isMuc || (contact.isMuc && contact.mucType == kMucTypeGroup) {
+                    //isaCloud: no alert and no waiting overlay (the user almost never sees OMEMO text): the log only, or the keys are fetched in the background
                     if showWarning {
-                        DDLogWarn("Showing omemo not supported alert for: \(self.contact)")
-                        alertPrompt = AlertPrompt(
-                            title: Text("No OMEMO keys found"),
-                            message: Text("This contact may not support OMEMO encrypted messages. Please try to enable encryption again in a few seconds, if you think this is wrong."),
-                            dismissLabel: Text("Disable Encryption")
-                        ) {
-                            contact.obj.toggleEncryption(false)
-                        }
+                        DDLogWarn("OMEMO keys still missing for: \(self.contact) (no alert, only the log)")
                     } else {
                         DDLogInfo("Trying to fetch omemo keys for: \(self.contact)")
-
-                        // we won't do this twice, because the user won't be able to change isEncrypted to YES,
-                        // unless we have omemo devices for that contact
-                        showPromisingLoadingOverlay(overlay, headlineView:Text("Loading OMEMO keys"), descriptionView:Text("")).done {
-                            // request omemo devicelist
-                            account.omemo.subscribeAndFetchDevicelistIfNoSessionExists(forJid:contact.contactJid)
-                        }
+                        // request omemo devicelist
+                        account.omemo.subscribeAndFetchDevicelistIfNoSessionExists(forJid:contact.contactJid)
                     }
                 }
             }
@@ -1077,7 +1085,7 @@ struct ChatView: View {
     /// isaCloud: a sticker goes out like a photo (its file is uploaded as it is: PNG or GIF), with the XEP-0449 marker: `isSticker` is stored with the message
     /// (see MLXMPPManager sendMessageAndAddToHistory). The upload copies the file to its own cache, so the library keeps its PNG.
     private func sendSticker(_ sticker: Sticker, plain: Bool = false) {
-        if !plain && isWaitingForAcceptance() {
+        if !plain && needsPlainSendPrompt() {
             askToSendWithoutEncryption { sendSticker(sticker, plain: true) }
             return
         }
@@ -1378,7 +1386,7 @@ struct ChatView: View {
     /// isaCloud: sends what the input holds: attachments first, then the text (same order as before)
     private func sendFromInputBar() {
         //isaCloud: before inputModel.send(), which clears the input: a cancel keeps the text and the attachments
-        if isWaitingForAcceptance() {
+        if needsPlainSendPrompt() {
             askToSendWithoutEncryption { performSendFromInputBar(plain: true) }
             return
         }
@@ -1467,7 +1475,7 @@ struct ChatView: View {
 
     /// isaCloud: sends the place chosen on the map as a location message, as the other clients do
     private func sendLocation(_ coordinate: CLLocationCoordinate2D, plain: Bool = false) {
-        if !plain && isWaitingForAcceptance() {
+        if !plain && needsPlainSendPrompt() {
             askToSendWithoutEncryption { sendLocation(coordinate, plain: true) }
             return
         }
@@ -1490,7 +1498,7 @@ struct ChatView: View {
         guard !text.isEmpty else {
             return
         }
-        if isWaitingForAcceptance() {
+        if needsPlainSendPrompt() {
             askToSendWithoutEncryption { scheduleText(text, at: date, plain: true) }
             return
         }
@@ -1797,8 +1805,15 @@ struct ChatView: View {
                     ReadMarkerLine()
                 }
                 Group {
+                //isaCloud: the line "your group history starts here" (old group messages that could not be decrypted, see MLMessageProcessor) is a
+                //centered line like "Read up to here", never a bubble
+                if (params.message as! ChatViewMessage).innerMessage.obj.messageId == kIsaCloudHistoryStartMessageId {
+                    HistoryStartLine(text: (params.message as! ChatViewMessage).innerMessage.obj.messageText)
+                //isaCloud: the discreet line "a message could not be opened on this device" (a 1:1 message that can't be decrypted, see MLMessageProcessor)
+                } else if (params.message as! ChatViewMessage).innerMessage.obj.messageId == kIsaCloudUndecryptableMessageId {
+                    HistoryStartLine(text: (params.message as! ChatViewMessage).innerMessage.obj.messageText)
                 //isaCloud: a sticker (XEP-0449 marker) is a still picture without a bubble, once its picture is downloaded (see Stickers.swift)
-                if (params.message as! ChatViewMessage).innerMessage.obj.isSticker,
+                } else if (params.message as! ChatViewMessage).innerMessage.obj.isSticker,
                    let sticker = params.message.attachments.first(where: { $0.type == .image }) {
                     GifMessageBubble(
                         url: sticker.full,
@@ -2554,7 +2569,7 @@ struct ChatView: View {
                         break
                     }
                 }
-                let waiting = destinations.filter { isWaitingForAcceptance($0) }
+                let waiting = destinations.filter { needsPlainSendPrompt($0) }
                 if waiting.isEmpty {
                     dispatch(destinations, false)
                 } else {
@@ -2570,7 +2585,7 @@ struct ChatView: View {
                         if !ready.isEmpty {
                             dispatch(ready, false)
                         }
-                    })
+                    }, destinationPending: waiting.contains { !$0.isSubscribedTo })
                 }
             }
         }
@@ -2584,7 +2599,7 @@ struct ChatView: View {
             ActivityViewController(activityItems: [file.url])
         }
         //isaCloud: after all the sheets (see the note above the camera alert): the send to a contact that has not accepted yet
-        .alert(Text("Contact has not accepted yet"), isPresented: $plainSendPrompt) {
+        .alert(plainSendDestinationPending ? Text("Contact has not accepted yet") : Text("Encryption not available yet"), isPresented: $plainSendPrompt) {
             Button("Send without encryption this time") {
                 let action = plainSendAction
                 plainSendAction = nil
@@ -2598,7 +2613,11 @@ struct ChatView: View {
                 cancel?()
             }
         } message: {
-            Text("Without encryption keys the message can't be encrypted. You can send it without encryption just this time, or cancel and wait for the contact to accept.")
+            if plainSendDestinationPending {
+                Text("Without encryption keys the message can't be encrypted. You can send it without encryption just this time, or cancel and wait for the contact to accept.")
+            } else {
+                Text("This contact has no encryption keys yet, so the message can't be protected. You can send it without encryption just this time, or cancel and try again in a moment.")
+            }
         }
         .toolbarRole(.editor)       //make sure to never show the title of the previous view in the back bar button
         .canContainExternalLinks()
@@ -3467,6 +3486,27 @@ struct JumpHighlightBand: View {
 /// The list is upside down: 0 or less means the newest message is in view
 final class ListOffset {
     var value: CGFloat = 0
+}
+
+/// isaCloud: "Your group history starts from now on": where the readable history of a group begins (old messages that could not be decrypted are hidden)
+struct HistoryStartLine: View {
+    let text: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(Color(uiColor: .systemGray3)).frame(minWidth: 12, maxHeight: 1)
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(Color.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+            Rectangle().fill(Color(uiColor: .systemGray3)).frame(minWidth: 12, maxHeight: 1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// isaCloud: a light gray line with "Read up to here", drawn above the first unread message a group or channel opened at
