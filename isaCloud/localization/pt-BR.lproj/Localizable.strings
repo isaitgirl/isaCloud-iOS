@@ -281,6 +281,7 @@
 "Restore background" = "Restaurar fundo";
 "Could not remove the background" = "Não foi possível remover o fundo";
 "Text" = "Texto";
+"Finish text" = "Concluir";
 
 /* isaCloud: notificação de reação (MLNotificationManager) */
 "Reacted with %@ to «%@»." = "Reagiu com %@ a «%@».";

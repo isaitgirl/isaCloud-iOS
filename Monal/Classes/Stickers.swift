@@ -13,6 +13,7 @@ import CryptoKit
 import PhotosUI
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import Vision
 
 // MARK: - Library
@@ -494,7 +495,8 @@ struct StickerCanvas: View {
         ZStack {
             if let photo {
                 let frame = StickerCanvas.frame(side: side)
-                let base = max(frame.width / photo.size.width, frame.height / photo.size.height)
+                //isaCloud: contain, so the whole photo is visible at zoom 1 (smaller than the frame on one side if it is not square)
+                let base = min(frame.width / photo.size.width, frame.height / photo.size.height)
                 Image(uiImage: photo)
                     .resizable()
                     .frame(width: photo.size.width * base * zoom, height: photo.size.height * base * zoom)
@@ -511,13 +513,27 @@ struct StickerCanvas: View {
     }
 }
 
-/// isaCloud: one text of the sticker: white by default, with an outline (black, or white for black text), in a rounded heavy font
+/// isaCloud: one text of the sticker: white by default, with an outline (black, or white for black text), in a rounded heavy font.
+/// A text that would pass 90% of the side is drawn smaller (see fittedFontSize). The size is measured with UIKit and not left to
+/// minimumScaleFactor: the fill and the outline are 9 Texts, and each one would shrink on its own.
 struct StickerTextView: View {
     let item: StickerText
     let side: CGFloat
 
+    /// the box of the text, as a fraction of the side
+    static let fitFraction: CGFloat = 0.9
+    /// the font size at scale 1, as a fraction of the side
+    static let fontFraction: CGFloat = 0.11
+
+    /// isaCloud: the width where the lines break, proportional to the font size. The break width follows the font, so pinching only
+    /// changes the size and keeps the same lines (the manual Enter and the automatic breaks).
+    static func wrapWidth(_ fontSize: CGFloat) -> CGFloat {
+        fontSize * (fitFraction / fontFraction)
+    }
+
     var body: some View {
-        let font = Font.system(size: side * 0.11 * item.scale, weight: .heavy, design: .rounded)
+        let fontSize = StickerTextView.fittedFontSize(item.text, side: side, scale: item.scale)
+        let font = Font.system(size: fontSize, weight: .heavy, design: .rounded)
         let fill = StickerTextColors.all[item.colorIndex]
         let outline: Color = item.colorIndex == StickerTextColors.blackIndex ? .white : .black
         let thickness = max(1, side * 0.008 * item.scale)
@@ -535,8 +551,51 @@ struct StickerTextView: View {
                 .foregroundStyle(fill)
         }
         .multilineTextAlignment(.center)
-        .frame(maxWidth: side * 0.9)
+        .frame(maxWidth: Self.wrapWidth(fontSize))
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// isaCloud: the box of a text on a square of `side` points, as the text is drawn: the font size of fittedFontSize and the same line
+    /// breaks (the break width follows the font, see wrapWidth). The pinch uses it to find the text under the fingers.
+    static func textSize(_ text: String, side: CGFloat, scale: CGFloat) -> CGSize {
+        let size = fittedFontSize(text, side: side, scale: scale)
+        let plain = UIFont.systemFont(ofSize: size, weight: .heavy)
+        let font = plain.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? plain
+        let wrap = wrapWidth(size)
+        let box = (text as NSString).boundingRect(
+            with: CGSize(width: wrap, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: font],
+            context: nil
+        )
+        return CGSize(width: min(box.width, wrap), height: box.height)
+    }
+
+    /// the font size of the text: the size of its scale, made smaller by steps of 0.85 until the text fits the box (9 tries at most).
+    /// It is measured with the same rounded heavy font as the Text, so the preview (320) and the PNG (512) break the lines the same way.
+    static func fittedFontSize(_ text: String, side: CGFloat, scale: CGFloat) -> CGFloat {
+        let limit = side * fitFraction
+        var size = side * fontFraction * scale
+        for _ in 0..<9 {
+            let plain = UIFont.systemFont(ofSize: size, weight: .heavy)
+            let font = plain.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? plain
+            let wrap = wrapWidth(size)
+            let box = (text as NSString).boundingRect(
+                with: CGSize(width: wrap, height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                attributes: [.font: font],
+                context: nil
+            )
+            //a word wider than the break width does not fit either; the box above breaks it in the middle, so each word is measured alone
+            let widestWord = text.split(whereSeparator: { $0.isWhitespace }).map {
+                (String($0) as NSString).size(withAttributes: [.font: font]).width
+            }.max() ?? 0
+            if box.width <= limit && box.height <= limit && widestWord <= wrap {
+                return size
+            }
+            size *= 0.85
+        }
+        return size
     }
 }
 
@@ -558,8 +617,163 @@ private struct Checkerboard: View {
     }
 }
 
-/// isaCloud: the texts of the editor over the picture. A tap selects a text (its field shows below the picture), a drag moves it and a
-/// pinch resizes it. A text can be anywhere on the square: over the picture or in its transparent margin.
+/// isaCloud: the pinch of the preview, in UIKit. The SwiftUI MagnifyGesture lost to the ScrollView and to the gestures of the texts and
+/// the photo, so it worked only on some points of the square. A UIPinchGestureRecognizer on the superview takes the two fingers from
+/// anywhere on the square (see PinchCatcherView).
+private struct PinchCatcher: UIViewRepresentable {
+    /// the point between the fingers (in points, from the top-left corner of the square) when the pinch begins
+    var onBegan: (CGPoint) -> Void
+    /// the scale since the pinch began (1 at the start) and the point between the fingers
+    var onChanged: (CGFloat, CGPoint) -> Void
+    var onEnded: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        return Coordinator()
+    }
+
+    func makeUIView(context: Context) -> PinchCatcherView {
+        let view = PinchCatcherView()
+        view.coordinator = context.coordinator
+        context.coordinator.catcher = view
+        return view
+    }
+
+    func updateUIView(_ view: PinchCatcherView, context: Context) {
+        //the closures of the newest view are kept, so they read the newest state
+        context.coordinator.onBegan = onBegan
+        context.coordinator.onChanged = onChanged
+        context.coordinator.onEnded = onEnded
+    }
+
+    /// isaCloud: the target and the delegate of the recognizer. Only the touches inside the square count, and the pinch does not stop the
+    /// taps and the drags of the texts and the photo.
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onBegan: (CGPoint) -> Void = { _ in }
+        var onChanged: (CGFloat, CGPoint) -> Void = { _, _ in }
+        var onEnded: () -> Void = {}
+        weak var catcher: UIView?
+
+        @objc func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
+            guard let catcher else {
+                return
+            }
+            switch recognizer.state {
+            case .began:
+                onBegan(recognizer.location(in: catcher))
+            case .changed:
+                //one finger alone is not a pinch: this update is ignored
+                guard recognizer.numberOfTouches >= 2 else {
+                    return
+                }
+                onChanged(recognizer.scale, recognizer.location(in: catcher))
+            case .ended, .cancelled, .failed:
+                onEnded()
+            default:
+                break
+            }
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let catcher else {
+                return false
+            }
+            return catcher.bounds.contains(touch.location(in: catcher))
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            return true
+        }
+    }
+}
+
+/// isaCloud: the pinch recognizer of the preview. The sheet (drag to close) and the ScrollView have their own pans, and they started to move
+/// before the pinch was recognized. So when the second finger lands on the square, the pans of the ancestors are switched off (switching a
+/// pan off cancels it), and reset (the end, the failure or the cancel of the pinch) switches them on again.
+private final class StickerPinchRecognizer: UIPinchGestureRecognizer {
+    /// the square: its ancestors (the sheet, the ScrollView, the window) are searched for the pans
+    weak var catcher: UIView?
+    private var disabledPans: [UIPanGestureRecognizer] = []
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        //one finger alone is not a pinch yet: the pans stay on until the second finger lands on the square
+        guard numberOfTouches >= 2, let catcher else {
+            return
+        }
+        var view: UIView? = catcher.superview
+        while let current = view {
+            for other in current.gestureRecognizers ?? [] {
+                if other !== self, let pan = other as? UIPanGestureRecognizer, pan.isEnabled {
+                    pan.isEnabled = false
+                    disabledPans.append(pan)
+                }
+            }
+            view = current.superview
+        }
+    }
+
+    override func reset() {
+        super.reset()
+        for pan in disabledPans {
+            pan.isEnabled = true
+        }
+        disabledPans.removeAll()
+    }
+}
+
+/// isaCloud: the UIView of PinchCatcher. It takes no touches (hitTest is nil), so the texts and the photo under it keep them. Its only job is
+/// to keep the pinch recognizer on its window: the recognizer is added once when the view is in a window, and taken off when it leaves.
+private final class PinchCatcherView: UIView {
+    weak var coordinator: PinchCatcher.Coordinator?
+    private weak var recognizerHost: UIView?
+    private var recognizer: UIPinchGestureRecognizer?
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        return nil
+    }
+
+    override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        attachIfNeeded()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        attachIfNeeded()
+    }
+
+    private func attachIfNeeded() {
+        //the recognizer goes on the window: the touches on the square are hit-tested to SwiftUI's hosting view, an ancestor of this
+        //view and not a descendant of its superview, so a recognizer on the superview would never see them (the delegate keeps the square)
+        guard superview != nil, let host = window else {
+            detach()
+            return
+        }
+        guard host !== recognizerHost, let coordinator else {
+            return
+        }
+        detach()
+        let pinch = StickerPinchRecognizer(target: coordinator, action: #selector(PinchCatcher.Coordinator.handlePinch(_:)))
+        pinch.catcher = self
+        pinch.delegate = coordinator
+        pinch.cancelsTouchesInView = false
+        pinch.delaysTouchesBegan = false
+        host.addGestureRecognizer(pinch)
+        recognizer = pinch
+        recognizerHost = host
+    }
+
+    private func detach() {
+        if let recognizer, let host = recognizerHost {
+            host.removeGestureRecognizer(recognizer)
+        }
+        recognizer = nil
+        recognizerHost = nil
+    }
+}
+
+/// isaCloud: the texts of the editor over the picture. A tap selects a text (its field shows below the picture) and a drag moves it.
+/// The pinch is not here: the preview of StickerEditorView resizes the selected text. A text can be anywhere on the square: over the picture or in its transparent margin.
 private struct EditableTextLayer: View {
     let side: CGFloat
     @Binding var texts: [StickerText]
@@ -567,17 +781,17 @@ private struct EditableTextLayer: View {
     //not private: the memberwise initializer is used by StickerEditorView (same file)
     @State var dragID: UUID?
     @State var dragStart = CGPoint.zero
-    @State var scaleID: UUID?
-    @State var scaleStart: CGFloat = 1
 
     var body: some View {
         ZStack {
             ForEach(texts) { item in
-                StickerTextView(item: shown(item), side: side)
+                StickerTextView(item: EditableTextLayer.shown(item), side: side)
                     .padding(4)
+                    //isaCloud: the selected text has a light background, so it is easy to see which text the pinch changes
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(selected == item.id ? 0.15 : 0)))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
-                            .stroke(Color.accentColor, lineWidth: 1)
+                            .stroke(Color.accentColor, lineWidth: 2)
                             .opacity(selected == item.id ? 1 : 0)
                     )
                     .offset(x: (item.x - 0.5) * side, y: (item.y - 0.5) * side)
@@ -593,22 +807,13 @@ private struct EditableTextLayer: View {
                                 dragID = nil
                             }
                     )
-                    .simultaneousGesture(
-                        MagnifyGesture()
-                            .onChanged { value in
-                                resize(item.id, value.magnification)
-                            }
-                            .onEnded { _ in
-                                scaleID = nil
-                            }
-                    )
             }
         }
         .frame(width: side, height: side)
     }
 
     /// an empty text shows its placeholder, so it can be found and selected
-    private func shown(_ item: StickerText) -> StickerText {
+    static func shown(_ item: StickerText) -> StickerText {
         var copy = item
         if copy.text.isEmpty {
             copy.text = NSLocalizedString("Text", comment: "placeholder of a new text on a sticker, shown until it is typed")
@@ -626,17 +831,6 @@ private struct EditableTextLayer: View {
         }
         texts[index].x = clampValue(dragStart.x + translation.width / side, 0, 1)
         texts[index].y = clampValue(dragStart.y + translation.height / side, 0, 1)
-    }
-
-    private func resize(_ id: UUID, _ factor: CGFloat) {
-        guard let index = texts.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-        if scaleID != id {
-            scaleID = id
-            scaleStart = texts[index].scale
-        }
-        texts[index].scale = clampValue(scaleStart * factor, 0.4, 3)
     }
 }
 
@@ -660,6 +854,12 @@ struct StickerEditorView: View {
     @State private var texts: [StickerText] = []
     @State private var selectedText: UUID?
     @FocusState private var textFocused: Bool
+    /// isaCloud: the target of the pinch, chosen when it starts: the selected text, or else the photo (nil)
+    @State private var pinching = false
+    @State private var pinchTarget: UUID?
+    @State private var textScaleStart: CGFloat = 1
+    /// isaCloud: the point between the fingers at the start of the pinch, as a fraction of the side from the centre
+    @State private var pinchCentroidStart = CGPoint.zero
 
     /// the side of the preview, in points (the PNG is 512 pixels)
     private static let previewSide: CGFloat = 320
@@ -769,6 +969,8 @@ struct StickerEditorView: View {
             }
             .padding()
         }
+        //isaCloud: no scrolling while the preview is pinched (the pan of the ScrollView would fight the pinch)
+        .scrollDisabled(pinching)
         //the keyboard only keeps the field in sight: the colours below it are scrolled into sight too (after the keyboard is up)
         .onChange(of: textFocused) { _, focused in
             if focused {
@@ -776,6 +978,14 @@ struct StickerEditorView: View {
                     withAnimation {
                         proxy.scrollTo("textRow", anchor: .bottom)
                     }
+                }
+            }
+        }
+        //isaCloud: a text that grows (new lines) keeps its field in sight while it is typed
+        .onChange(of: selectedTextValue) { _, _ in
+            if textFocused {
+                withAnimation {
+                    proxy.scrollTo("textRow", anchor: .bottom)
                 }
             }
         }
@@ -788,21 +998,48 @@ struct StickerEditorView: View {
             Checkerboard()
             StickerCanvas(side: Self.previewSide, photo: photo, zoom: zoom, offset: offset, texts: [])
             let frame = StickerCanvas.frame(side: Self.previewSide)
-            RoundedRectangle(cornerRadius: 4)
-                .strokeBorder(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
-                .frame(width: frame.width, height: frame.height)
-                .allowsHitTesting(false)
+            //isaCloud: a black dashed line, as on Android, over a thin white line: the black shows on the chequered background and on light
+            //photos, the white on dark photos and on the dark chequered background of dark mode
+            ZStack {
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(Color.white.opacity(0.7), lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(Color.black.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [6, 6]))
+            }
+            .frame(width: frame.width, height: frame.height)
+            .allowsHitTesting(false)
             EditableTextLayer(side: Self.previewSide, texts: $texts, selected: $selectedText)
             if removingBackground {
                 ProgressView()
             }
         }
         .frame(width: Self.previewSide, height: Self.previewSide)
+        //isaCloud: the pinch is UIKit (see PinchCatcher): the catcher takes no touches, so the texts and the photo keep their taps and drags
+        .overlay {
+            PinchCatcher(
+                onBegan: { centroid in
+                    beginPinch(at: centroid)
+                },
+                onChanged: { scale, centroid in
+                    updatePinch(scale: scale, centroid: centroid)
+                },
+                onEnded: {
+                    endPinch()
+                }
+            )
+            .frame(width: Self.previewSide, height: Self.previewSide)
+            //isaCloud: the catcher is a representable inside the ZStack, and SwiftUI would take the taps and drags of the texts for it
+            .allowsHitTesting(false)
+        }
         .contentShape(Rectangle())
         .gesture(
             DragGesture()
                 .onChanged { value in
-                    let limit = photoLimit()
+                    //while the pinch runs, the drag of one finger does not move the photo
+                    guard !pinching else {
+                        return
+                    }
+                    let limit = photoLimit(at: zoom)
                     offset = CGSize(
                         width: clampValue(offsetStart.width + value.translation.width / Self.previewSide, -limit.width, limit.width),
                         height: clampValue(offsetStart.height + value.translation.height / Self.previewSide, -limit.height, limit.height)
@@ -812,33 +1049,48 @@ struct StickerEditorView: View {
                     offsetStart = offset
                 }
         )
-        .simultaneousGesture(
-            MagnifyGesture()
-                .onChanged { value in
-                    zoom = clampValue(zoomStart * value.magnification, 1, 4)
-                    offset = clampedOffset(offset)
-                }
-                .onEnded { _ in
-                    zoomStart = zoom
-                    offsetStart = offset
-                }
-        )
+        //isaCloud: the double tap is declared first, so the single tap waits for it; the texts take their own taps (they are over this view)
+        .onTapGesture(count: 2) {
+            withAnimation {
+                zoom = 1
+                zoomStart = 1
+                offset = .zero
+                offsetStart = .zero
+            }
+        }
+        .onTapGesture {
+            selectedText = nil
+            textFocused = false
+        }
     }
 
     /// the field and the colours of the selected text, and the button that deletes it
     @ViewBuilder
     private func textRow(_ index: Int) -> some View {
         //the field takes the whole line (with the delete button), the colours go below it
+        let id = texts[index].id
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                TextField("Text", text: $texts[index].text)
+                //isaCloud: several lines (Enter makes a new line, up to 4), 60 characters counted as graphemes (an emoji is 1)
+                TextField("Text", text: $texts[index].text, axis: .vertical)
+                    .lineLimit(1...4)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: .infinity)
                     .focused($textFocused)
-                    .submitLabel(.done)
-                    .onSubmit {
-                        selectedText = nil
+                    .onChange(of: texts[index].text) { _, _ in
+                        //found by id: the list may have changed while the text was typed; a pasted text is cut too
+                        if let current = texts.firstIndex(where: { $0.id == id }), texts[current].text.count > 60 {
+                            texts[current].text = String(texts[current].text.prefix(60))
+                        }
                     }
+                Button {
+                    textFocused = false
+                    selectedText = nil
+                } label: {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title2)
+                }
+                .accessibilityLabel(Text("Finish text"))
                 Button(role: .destructive) {
                     texts.remove(at: index)
                     selectedText = nil
@@ -876,32 +1128,105 @@ struct StickerEditorView: View {
         return texts.firstIndex { $0.id == selectedText }
     }
 
-    /// how far the photo can move from the centre without leaving the frame empty (fractions of the side)
-    private func photoLimit() -> CGSize {
+    /// the text of the selected text (empty when none), to follow its changes
+    private var selectedTextValue: String {
+        return selectedIndex.map { texts[$0].text } ?? ""
+    }
+
+    /// how far the photo can move from the centre at this zoom (fractions of the side). A side that is bigger than the frame keeps
+    /// the frame covered; a side that is smaller can move inside the frame (so the photo is never cut by an empty gap)
+    private func photoLimit(at zoom: CGFloat) -> CGSize {
         guard let photo else {
             return .zero
         }
         let frame = StickerCanvas.frame(side: 1)
-        let base = max(frame.width / photo.size.width, frame.height / photo.size.height)
+        let base = min(frame.width / photo.size.width, frame.height / photo.size.height)
         return CGSize(
-            width: max(0, (photo.size.width * base * zoom - frame.width) / 2),
-            height: max(0, (photo.size.height * base * zoom - frame.height) / 2)
+            width: abs(photo.size.width * base * zoom - frame.width) / 2,
+            height: abs(photo.size.height * base * zoom - frame.height) / 2
         )
     }
 
-    private func clampedOffset(_ value: CGSize) -> CGSize {
-        let limit = photoLimit()
+    private func clampedOffset(_ value: CGSize, at zoom: CGFloat) -> CGSize {
+        let limit = photoLimit(at: zoom)
         return CGSize(
             width: clampValue(value.width, -limit.width, limit.width),
             height: clampValue(value.height, -limit.height, limit.height)
         )
     }
 
+    /// isaCloud: the pinch begins: the selected text is its target, or else the photo; the start values are kept for the whole pinch
+    private func beginPinch(at centroid: CGPoint) {
+        pinching = true
+        //isaCloud: a pinch on a text that is not selected yet selects the text under the fingers, and the pinch changes it
+        if selectedText == nil {
+            selectedText = textUnder(centroid)
+        }
+        pinchTarget = selectedText
+        zoomStart = zoom
+        offsetStart = offset
+        textScaleStart = selectedIndex.map { texts[$0].scale } ?? 1
+        pinchCentroidStart = pinchFraction(centroid)
+    }
+
+    /// isaCloud: the text under a point of the preview (in points, from the top-left corner), with a margin of 16 points around its box so it
+    /// is easy to hit. Texts that overlap: the last one (drawn on top) wins. nil when the point is over no text.
+    private func textUnder(_ point: CGPoint) -> UUID? {
+        let margin: CGFloat = 16
+        var found: UUID?
+        for item in texts {
+            let size = StickerTextView.textSize(EditableTextLayer.shown(item).text, side: Self.previewSide, scale: item.scale)
+            let centre = CGPoint(x: item.x * Self.previewSide, y: item.y * Self.previewSide)
+            let box = CGRect(
+                x: centre.x - size.width / 2 - margin,
+                y: centre.y - size.height / 2 - margin,
+                width: size.width + 2 * margin,
+                height: size.height + 2 * margin
+            )
+            if box.contains(point) {
+                found = item.id
+            }
+        }
+        return found
+    }
+
+    /// isaCloud: the pinch goes on: the text is scaled, or the photo is zoomed around the point between the fingers
+    private func updatePinch(scale: CGFloat, centroid: CGPoint) {
+        if let id = pinchTarget {
+            if let index = texts.firstIndex(where: { $0.id == id }) {
+                texts[index].scale = clampValue(textScaleStart * scale, 0.4, 3)
+            }
+            return
+        }
+        let newZoom = clampValue(zoomStart * scale, 1, 4)
+        let now = pinchFraction(centroid)
+        let ratio = newZoom / zoomStart
+        //the point of the photo that was under the fingers at the start stays under them, and the photo follows them when they move
+        let newOffset = CGSize(
+            width: now.x - (pinchCentroidStart.x - offsetStart.width) * ratio,
+            height: now.y - (pinchCentroidStart.y - offsetStart.height) * ratio
+        )
+        zoom = newZoom
+        offset = clampedOffset(newOffset, at: newZoom)
+    }
+
+    private func endPinch() {
+        pinching = false
+        pinchTarget = nil
+        zoomStart = zoom
+        offsetStart = offset
+    }
+
+    /// a point of the preview (in points, from its top-left corner) as a fraction of the side from the centre
+    private func pinchFraction(_ point: CGPoint) -> CGPoint {
+        return CGPoint(x: point.x / Self.previewSide - 0.5, y: point.y / Self.previewSide - 0.5)
+    }
+
     private func load(_ item: PhotosPickerItem?) async {
         guard let item, let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
             return
         }
-        let normalized = StickerPhoto.normalized(image, maxSide: 1024)
+        let normalized = StickerPhoto.normalized(image, maxSide: 2048)
         originalPhoto = normalized
         photo = normalized
         backgroundRemoved = false
@@ -915,7 +1240,7 @@ struct StickerEditorView: View {
         if backgroundRemoved {
             photo = originalPhoto
             backgroundRemoved = false
-            offset = clampedOffset(offset)
+            offset = clampedOffset(offset, at: zoom)
             offsetStart = offset
             return
         }
@@ -929,7 +1254,7 @@ struct StickerEditorView: View {
             if let result {
                 photo = result
                 backgroundRemoved = true
-                offset = clampedOffset(offset)
+                offset = clampedOffset(offset, at: zoom)
                 offsetStart = offset
             } else {
                 showRemovalFailed = true
