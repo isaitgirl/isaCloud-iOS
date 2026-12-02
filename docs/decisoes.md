@@ -5,6 +5,13 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - O que está feito, em andamento ou pendente, com datas e resultados de teste, fica no `ROADMAP.md` (toda decisão daqui tem uma linha lá). O histórico de cada build fica no `CHANGELOG.md`.
 - Dados sensíveis ficam em `isaCloud/local/NOTAS-LOCAIS.md`, nunca aqui.
 
+## Campo de digitação com TextKit 1 (01/12/2026)
+
+- **O quê:** o `ChatPlaceholderTextView` (`ChatTextInput.swift`) é criado com uma pilha TextKit 1 própria (`NSTextStorage`, `NSLayoutManager` com `allowsNonContiguousLayout = false`, `NSTextContainer`), a altura é medida numa cópia do texto e o cursor é trazido à vista no `layoutSubviews`.
+- **Por quê:** com o TextKit 2 (padrão desde o iOS 16) a altura dos parágrafos fora da tela é estimada; a cada edição o `contentSize` mudava e a rolagem pulava, com o cursor fora da vista em mensagens longas com quebras de linha.
+- **Descartado:** continuar com o TextKit 2 e corrigir a rolagem com `DispatchQueue.main.async` (a altura ainda não era a final); voltar ao `TextField(axis: .vertical)` (perde o cursor de vista).
+- **Ao mesclar o Monal:** se o Monal mexer na caixa de texto, manter a nossa (`ChatTextInput`); ver também o item 200 do `ROADMAP.md`.
+
 ## Card de resposta dentro do balão (01/12/2026)
 
 - **O quê:** a resposta vinculada (XEP-0461, com `quotedMessageId`) mostra a citação como card acima do texto da resposta, igual ao Android (`Android aa957879f` e `3e59d37b8`). A mera citação (sem id, ou sem toque) segue como antes, em linha, com ⓘ e o balãozinho.

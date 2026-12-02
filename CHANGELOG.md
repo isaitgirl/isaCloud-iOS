@@ -2,11 +2,13 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 142) — 02/12/2026
+
+Enviado ao TestFlight às 12:27 e instalado no `.dev` do iPhone (PRs 105, 106 e 107; PR 26 do fork do ExyteChat, `6f1f8d1`).
 
 ### Adicionado
 - **"Ver erro" no menu da mensagem que não foi enviada.** Até aqui o balão mostrava só o "!" e o motivo ficava no log (30/11/2026, testando os círculos, uma mensagem para uma sala voltou com `not-acceptable` "You are not currently connected to this chat"). O toque longo agora oferece "Ver erro", "Enviar novamente" e "Excluir localmente". O alerta "Mensagem não enviada" usa o novo `MessageSendError` (`ChatView.swift`): lê a condição do `errorType` gravado por `MLMessageProcessor` ("tipo - condição") e troca as mais comuns por frases em pt-BR (`not-acceptable` em sala, `forbidden`, `not-authorized`, `registration-required`, `service-unavailable`/`recipient-unavailable`, `item-not-found`, `jid-malformed`, `remote-server-not-found`, `remote-server-timeout`, `resource-constraint`); as demais mostram o `<text>` do servidor, como o isaCloud Android, ou "O servidor recusou a mensagem (condição)" sem texto. Erros de download do `MLFiletransfer` mostram o texto já gravado.
-- **Card de resposta (iOS, branch `feature/card-de-resposta`; PR do fork `isaitgirl/ExyteChat#26`).** Plano em `docs/plano-card-de-resposta-ios.md`, decisão em `docs/decisoes.md`.
+- **Card de resposta (iOS, PR 106; PR do fork `isaitgirl/ExyteChat#26`, `6f1f8d1`).** Plano em `docs/plano-card-de-resposta-ios.md`, decisão em `docs/decisoes.md`.
   - **Resposta vinculada (XEP-0461):** a primeira citação vira um card dentro do balão (`ReplyCardView`, no fork): barra, autor em negrito, até 3 linhas do texto citado, miniatura de 42 pt quando a foto já está no aparelho, largura de 200 a 280 pt. Toque no card salta para a original e a faz brilhar.
   - **Cores:** no meu balão, fundo preto a 18%; nos balões dos outros, fundo da cor do texto a 8% e barra e autor na cor do meu balão (`messageMyBG`).
   - **Mera citação** (sem id, mensagem de antes do build 128, citação digitada à mão, ou sem vínculo): continua como antes, em linha, com a barra, o ⓘ e o balãozinho.
@@ -15,7 +17,7 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
   - **Autor da citação sempre presente:** `QuoteAuthor.name(for:)` (`ChatView.swift`) usado no menu "Responder" e no deslizar. Em conversa individual, mensagem recebida leva o nome do contato e mensagem minha leva o meu nome (antes só havia `Nome:` em grupo e canal). Em grupo e canal, nada muda.
   - **Autor de quem não mandou `Nome:`:** `QuotedOriginal.message(for:)` acha a original uma vez só (salto, miniatura e autor); `ChatViewMessage` guarda `quoteAuthor` pelo `loadQuoteOriginal(of:)`, em `init` e `adopt`. Original apagada ou fora do banco: sem autor.
   - **Testes:** `Tests/ExyteChatTests/ReplyCardTests.swift` (fork). Os casos da tabela do plano seguem para o `.dev` e o iPhone.
-- **Círculos de contatos (iOS, etapas 1 a 5b; 01/12/2026, branch `feature/circulos-ios`).** Contrato em `docs/contrato-circulos.md`, implementação em `docs/implementacao-circulos-ios.md`.
+- **Círculos de contatos (iOS, etapas 1 a 5b; 01/12/2026).** Contrato em `docs/contrato-circulos.md`, implementação em `docs/implementacao-circulos-ios.md`.
   - **Descoberta:** `max-pending-invites`, `max-owned`, `max-members` e `rooms-host` vêm do `disco#info` com `urn:xmpp:isacloud:circle:0` (`MLIQProcessor.m`), guardados no estado da sessão. Sessão retomada sem essa informação abre sessão nova uma vez (`isaCloudDropResumeIfDiscoIncomplete`, `xmpp.m`).
   - **Leitura e cache:** `<circles/>` lido depois do catchup e no aviso `<circles-changed>` (headline sem corpo, não gera push; `MLMessageProcessor.m`). Cache na tabela `isacloud_circles` e `isacloud_circles_meta` (migração 12), gravado por `isaCloudReplaceCircles` (`DataLayer.m`).
   - **Convite de círculo nas pendentes:** `<circle-invite>` só vale com a sala no `rooms-host`; passa pelo filtro de desconhecidos, vence no `expires` e ganha card próprio com seção "Convites de círculo" (`MLMucProcessor.m`, `ContactsView.swift`). Convite falso de outra sala cai como convite de grupo comum.

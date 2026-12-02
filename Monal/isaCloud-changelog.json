@@ -1,6 +1,42 @@
 {
   "releases": [
     {
+      "build": 142,
+      "date": "02/12/2026",
+      "sections": [
+        {
+          "title": "Novidades",
+          "items": [
+            "🔎 Mensagem que não foi enviada agora conta o porquê: toque e segure nela e escolha \"Ver erro\".",
+            "🔁 E dá para tentar de novo na hora com \"Enviar novamente\"; se você tinha saído da sala sem perceber, o app já entra de volta.",
+            "💬 Respostas agora aparecem num cartãozinho dentro do balão, com quem escreveu e um toque para ir até a mensagem original.",
+            "👨‍👩‍👧 Chegaram os Círculos: junte a família ou a turma e todo mundo já aparece nos contatos de todo mundo, com um grupo só de vocês.",
+            "🔗 Convide para o círculo por link ou por conta de quem já usa o isaCloud, e a pessoa entra no grupo com um toque.",
+            "🏷️ Cada círculo ganha uma etiqueta na lista de contatos: é só tocar nela para ver só o pessoal daquele círculo."
+          ]
+        },
+        {
+          "title": "Melhorias",
+          "items": [
+            "🙋 Em conversa particular, a resposta agora também mostra quem escreveu.",
+            "✏️ Renomear um grupo ou canal ficou fácil: é só tocar no lápis ao lado do nome, lá em cima.",
+            "🔢 O botão Adicionar mostra quantas pessoas você já escolheu, e voltar cancela sem bagunçar nada.",
+            "📇 Em grupos e canais, dá para adicionar alguém direto pelo endereço.",
+            "🏷️ As etiquetas dos círculos também aparecem nos detalhes do contato e em \"Notas para si mesmo\": é só tocar para abrir o círculo.",
+            "⭕ O atalho Círculos ficou na barra de contatos, ao lado do +, para chegar mais rápido.",
+            "🤫 Saiu de um círculo? O grupo dele sai da sua lista sem alarde.",
+            "🔐 Conversas protegidas sem sustos: nada de avisos estranhos de criptografia; quando o histórico antigo não dá para abrir, aparece só uma linha discreta mostrando onde o seu histórico começa."
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "✍️ Escrever mensagens longas ficou tranquilo: o texto não pula mais e o cursor fica sempre à vista."
+          ]
+        }
+      ]
+    },
+    {
       "build": 141,
       "date": "30/11/2026",
       "sections": [
