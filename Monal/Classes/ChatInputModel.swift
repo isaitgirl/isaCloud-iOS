@@ -17,9 +17,94 @@ enum ChatRecordingState: Equatable {
     case paused
 }
 
-struct ChatInputReply: Equatable {
-    let messageId: String
-    let previewText: String
+/// isaCloud: the reply chip above the field. `block` is the quote exactly as it goes in the body ("> Name: text" lines); the field
+/// holds only the answer, and the block is put in front of it when the message is sent (see ChatInputModel.composedText).
+struct ChatInputQuote: Equatable, Codable {
+    /// the name shown in bold, nil for a quote without one
+    let author: String?
+    /// the quoted text on one line, without the quote markers (what the chip shows after the name)
+    let text: String
+    let block: String
+    /// the id sent with the reply, nil when the id of the quoted message is not known
+    let quotedMessageId: String?
+    /// false for the quote of a message being edited: the chip stays in the message and has no X
+    let removable: Bool
+
+    /// the lines of a text without their quote markers, joined by spaces
+    static func oneLine(_ body: String) -> String {
+        return body.components(separatedBy: .newlines)
+            .map { QuoteFormatting.parse($0).text.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    /// the chip of a quote block that is already in a body: the name is the one before ": " on the first line quoted once
+    /// (the line quoteLine puts the author on)
+    static func fromBlock(_ block: String, quotedMessageId: String?, removable: Bool) -> ChatInputQuote {
+        var lines = block.components(separatedBy: "\n").map { QuoteFormatting.parse($0) }
+        var author: String? = nil
+        if let index = lines.firstIndex(where: { $0.depth == 1 }), let colon = lines[index].text.range(of: ": ") {
+            let name = String(lines[index].text[..<colon.lowerBound])
+            if !name.isEmpty {
+                author = name
+                lines[index] = (depth: 1, text: String(lines[index].text[colon.upperBound...]))
+            }
+        }
+        let text = lines.map { $0.text }.joined(separator: "\n")
+        return ChatInputQuote(author: author, text: oneLine(text), block: block, quotedMessageId: quotedMessageId, removable: removable)
+    }
+
+    /// splits a body that starts with quote lines into its block and the rest (after the line break that ends the block); nil when
+    /// the body does not start with a quote
+    static func split(_ body: String) -> (block: String, rest: String)? {
+        let lines = body.components(separatedBy: "\n")
+        let count = lines.prefix(while: QuoteFormatting.isQuoteLine).count
+        guard count > 0 else {
+            return nil
+        }
+        return (lines.prefix(count).joined(separator: "\n"), lines.dropFirst(count).joined(separator: "\n"))
+    }
+
+    /// what follows `block` in `body`, when the body starts with the block and a line break (or nothing); nil otherwise
+    static func rest(of body: String, after block: String) -> String? {
+        guard body.hasPrefix(block) else {
+            return nil
+        }
+        let after = body.dropFirst(block.count)
+        if after.isEmpty {
+            return ""
+        }
+        guard after.first == "\n" else {
+            return nil
+        }
+        return String(after.dropFirst())
+    }
+}
+
+/// isaCloud: the reply chip of a draft is kept apart from the draft. The draft in the database is the whole body (the chat list shows it),
+/// the chip (author, text, block, id) is kept in UserDefaults, one per account and chat. Losing it only means the chip comes back as text.
+enum ChatInputQuoteStore {
+    static func key(accountID: NSNumber, jid: String) -> String {
+        return "isaCloudReplyDraft.\(accountID).\(jid)"
+    }
+
+    static func load(accountID: NSNumber, jid: String) -> ChatInputQuote? {
+        guard let data = UserDefaults.standard.data(forKey: key(accountID: accountID, jid: jid)) else {
+            return nil
+        }
+        return try? JSONDecoder().decode(ChatInputQuote.self, from: data)
+    }
+
+    /// keeps the chip of the draft; nil removes the kept chip. The fixed chip of an edit is not kept: the edit itself does not
+    /// survive leaving the chat, so its quote comes back as text, as before
+    static func save(_ quote: ChatInputQuote?, accountID: NSNumber, jid: String) {
+        let key = key(accountID: accountID, jid: jid)
+        guard let quote, quote.removable, let data = try? JSONEncoder().encode(quote) else {
+            UserDefaults.standard.removeObject(forKey: key)
+            return
+        }
+        UserDefaults.standard.set(data, forKey: key)
+    }
 }
 
 struct ChatInputEdit: Equatable {
@@ -56,7 +141,6 @@ enum ChatInputTrailingAction: Equatable {
 /// The content handed to the chat when the user sends.
 struct ChatInputDraft: Equatable {
     let text: String
-    let reply: ChatInputReply?
     let attachments: [ChatInputAttachment]
     /// isaCloud: the id of the message the text quotes, of any type (sent as urn:xmpp:reply:0; a photo, GIF or sticker also as urn:isacloud:quote:0), nil when it quotes none
     var quotedMessageId: String? = nil
@@ -83,11 +167,10 @@ final class ChatInputModel: ObservableObject {
     @Published private(set) var noticeActionTitle: String?
     private(set) var noticeAction: (() -> Void)?
     private var noticeToken = 0
-    @Published private(set) var reply: ChatInputReply?
-    /// isaCloud: the photo, GIF or sticker being quoted in the text (see quote), and the quote line it came with: the id is sent only
-    /// while that line is still in the text
-    private(set) var quotedMessageId: String?
-    private var quoteLine: String?
+    /// isaCloud: the reply chip above the field (see quote); nil when the person is not replying
+    @Published private(set) var quote: ChatInputQuote?
+    /// isaCloud: goes up each time a reply starts, so the field takes the focus and the keyboard comes up (see ChatTextInput.focusToken)
+    @Published private(set) var focusRequest = 0
     @Published private(set) var edit: ChatInputEdit?
     @Published private(set) var attachments: [ChatInputAttachment] = []
     @Published private(set) var recording: ChatRecordingState?
@@ -268,48 +351,82 @@ final class ChatInputModel: ObservableObject {
         action?()
     }
 
-    /// starts a reply by quoting a message: the quote line goes in front of the text, and the answer is written after it
-    /// isaCloud: `quotedMessageId` is the id of the quoted message, of any type (nil when its id is unknown): the reply then carries it
-    /// (urn:xmpp:reply:0, see ISACloudReply), as long as the body still starts with the quote
+    /// isaCloud: starts a reply to a message: the reply chip shows it, and the field keeps what the person has written. The quote
+    /// is not put in the text; it goes in front of the answer when the message is sent (see composedText). Replying again replaces
+    /// the chip. Replying while editing is not allowed: editing wins.
+    /// `quotedMessageId` is the id of the quoted message, of any type (nil when its id is unknown): the reply then carries it
+    /// (urn:xmpp:reply:0, see ISACloudReply)
     func quote(author: String?, text: String, quotedMessageId: String? = nil) {
-        guard edit == nil else {
+        //isaCloud: not while recording either: the chip hides the microphone, which is under the finger
+        guard edit == nil, recording == nil else {
             return
         }
-        let line = QuoteFormatting.quoteLine(author: author, text: text)
-        self.text = self.text.isEmpty ? line + "\n" : line + "\n" + self.text
-        self.quotedMessageId = quotedMessageId
-        self.quoteLine = line
+        let name = (author?.isEmpty == false) ? author : nil
+        quote = ChatInputQuote(
+            author: name,
+            text: ChatInputQuote.oneLine(text),
+            block: QuoteFormatting.quoteLine(author: name, text: text),
+            quotedMessageId: quotedMessageId,
+            removable: true
+        )
+        focusRequest += 1
     }
 
-    func startReply(to messageId: String, previewText: String) {
-        // replying while editing is not allowed: editing wins
-        guard edit == nil else {
+    /// isaCloud: the X of the chip: the reply is dropped, the answer written so far stays in the field
+    func cancelQuote() {
+        guard quote?.removable == true else {
             return
         }
-        reply = ChatInputReply(messageId: messageId, previewText: previewText)
+        quote = nil
     }
 
-    func cancelReply() {
-        reply = nil
+    /// isaCloud: what the field says to send: the quote block (when replying) in front of the answer, on its own when there is no answer
+    var composedText: String {
+        guard let quote else {
+            return text
+        }
+        let answer = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return answer.isEmpty ? quote.block : quote.block + "\n" + answer
+    }
+
+    /// isaCloud: puts back a body that was not sent: the draft of the chat, or the text of a message that could not be saved.
+    /// The chip comes back when the body starts with the block saved with it (`savedQuote`). With `splitsQuote` (a message that
+    /// failed to save), a body that starts with quote lines gets its chip back too, as a quote without id. Otherwise the body is text.
+    func restore(_ body: String, savedQuote: ChatInputQuote? = nil, splitsQuote: Bool = false) {
+        if let savedQuote, let rest = ChatInputQuote.rest(of: body, after: savedQuote.block) {
+            quote = savedQuote
+            text = rest
+        } else if splitsQuote, let split = ChatInputQuote.split(body) {
+            quote = ChatInputQuote.fromBlock(split.block, quotedMessageId: nil, removable: true)
+            text = split.rest
+        } else {
+            text = body
+        }
+    }
+
+    /// isaCloud: forgets the chip and the text, for a voice message that is sent with them
+    func clearComposition() {
+        text = ""
+        quote = nil
     }
 
     func startEdit(of messageId: String, text: String) {
         edit = ChatInputEdit(messageId: messageId)
-        self.text = text
-        reply = nil
         attachments = []
-        clearQuote()
-    }
-
-    /// isaCloud: forgets the photo, GIF or sticker quoted in the text (the quote line itself stays where it is)
-    private func clearQuote() {
-        quotedMessageId = nil
-        quoteLine = nil
+        quote = nil
+        //isaCloud: the quote lines the message starts with are shown as a fixed chip; the field gets the answer only
+        if let split = ChatInputQuote.split(text) {
+            quote = ChatInputQuote.fromBlock(split.block, quotedMessageId: nil, removable: false)
+            self.text = split.rest
+        } else {
+            self.text = text
+        }
     }
 
     func cancelEdit() {
         edit = nil
         text = ""
+        quote = nil
     }
 
     func addAttachment(_ attachment: ChatInputAttachment) {
@@ -332,32 +449,28 @@ final class ChatInputModel: ObservableObject {
         guard canSend, edit == nil else {
             return nil
         }
-        //isaCloud: the quoted id goes only while its quote line is still in the text (a quote the person deleted quotes nothing)
-        var quoted: String? = nil
-        if let quotedMessageId, let quoteLine, text.contains(quoteLine) {
-            quoted = quotedMessageId
-        }
+        //isaCloud: the body is the quote block and the answer (see composedText); a reply carries the id of the quoted message
         let draft = ChatInputDraft(
-            text: text.trimmingCharacters(in: .whitespacesAndNewlines),
-            reply: reply,
+            text: composedText.trimmingCharacters(in: .whitespacesAndNewlines),
             attachments: attachments,
-            quotedMessageId: quoted
+            quotedMessageId: quote?.quotedMessageId
         )
         text = ""
-        reply = nil
+        quote = nil
         attachments = []
-        clearQuote()
         return draft
     }
 
     /// Returns the edited text for the message being edited, or nil when not editing. Ends the edit.
+    /// isaCloud: a fixed quote of the message stays in front of the edited text, as it was in the message
     func saveEdit() -> (messageId: String, text: String)? {
         guard let edit, hasText else {
             return nil
         }
-        let result = (messageId: edit.messageId, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let result = (messageId: edit.messageId, text: composedText.trimmingCharacters(in: .whitespacesAndNewlines))
         self.edit = nil
         text = ""
+        quote = nil
         return result
     }
 }

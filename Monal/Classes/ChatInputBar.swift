@@ -67,7 +67,8 @@ struct ChatInputBar: View {
                 scheduledStrip
             }
             HStack(alignment: .bottom, spacing: 8) {
-                if model.edit == nil && model.recording == nil {
+                //isaCloud: no clip while replying: a reply with media is not supported yet, and the field gets the room
+                if model.edit == nil && model.recording == nil && model.quote == nil {
                     attachMenu
                 }
                 if model.recording != nil {
@@ -191,28 +192,83 @@ struct ChatInputBar: View {
     }
 
     private var inputField: some View {
-        //isaCloud: centered while the field is empty (one line, the sticker shortcut sits in the middle); at the bottom with text,
-        //so the X stays on the last line of a long message
-        HStack(alignment: model.text.isEmpty ? .center : .bottom, spacing: 0) {
-            //isaCloud: a UITextView (ChatTextInput): up to 6 lines, then it scrolls to the cursor. TextField(axis: .vertical) left the cursor
-            //out of view past its line limit.
-            ChatTextInput(text: textBinding, placeholder: NSLocalizedString("Type a message...", comment: "placeholder of the chat input"), maxLines: 6)
-                .padding(.vertical, 10)
-                .padding(.leading, 12)
-            //isaCloud: with text, the X clears it; with an empty field, the sticker shortcut takes its place (never both)
-            if !model.text.isEmpty {
-                clearTextButton
-                    .padding(.trailing, 8)
-                    .padding(.bottom, 8)
-                    .transition(.opacity)
-            } else if model.edit == nil && model.attachments.isEmpty {
-                stickerShortcutButton
-                    .padding(.trailing, 4)
-                    .transition(.opacity)
+        //isaCloud: the reply chip sits at the top of the same rounded box, above the answer
+        VStack(alignment: .leading, spacing: 0) {
+            if let quote = model.quote {
+                quoteChip(quote)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            HStack(alignment: model.text.isEmpty ? .center : .bottom, spacing: 0) {
+                //isaCloud: a UITextView (ChatTextInput): up to 6 lines, then it scrolls to the cursor. TextField(axis: .vertical) left the cursor
+                //out of view past its line limit.
+                ChatTextInput(text: textBinding, placeholder: NSLocalizedString("Type a message...", comment: "placeholder of the chat input"), maxLines: 6, focusToken: model.focusRequest)
+                    .padding(.vertical, 10)
+                    .padding(.leading, 12)
+                //isaCloud: with text, the X clears it; with an empty field, the sticker shortcut takes its place (never both)
+                if !model.text.isEmpty {
+                    clearTextButton
+                        .padding(.trailing, 8)
+                        .padding(.bottom, 8)
+                        .transition(.opacity)
+                } else if model.edit == nil && model.attachments.isEmpty && model.quote == nil {
+                    stickerShortcutButton
+                        .padding(.trailing, 4)
+                        .transition(.opacity)
+                }
             }
         }
         .animation(.easeInOut(duration: 0.15), value: model.text.isEmpty)
+        .animation(.easeInOut(duration: 0.15), value: model.quote)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    /// isaCloud: the reply chip: the arrow, the quoted author in bold and the start of the quoted text (two lines at most), and the X
+    /// that cancels the reply (not on a fixed quote of a message being edited)
+    private func quoteChip(_ quote: ChatInputQuote) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: "arrowshape.turn.up.left.fill")
+                .font(.subheadline)
+                .foregroundStyle(Color("isaCloudPink"))
+                .accessibilityHidden(true)
+            quoteText(quote)
+                .font(.subheadline)
+                .lineLimit(2)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(quoteAccessibilityLabel(quote))
+            if quote.removable {
+                Button {
+                    model.cancelQuote()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cancel reply")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
+        .padding(6)
+    }
+
+    /// the author in bold, then the quoted text, in one Text (so it wraps and truncates as one line of text)
+    private func quoteText(_ quote: ChatInputQuote) -> Text {
+        if let author = quote.author {
+            return Text(verbatim: author).bold() + Text(verbatim: ": " + quote.text)
+        }
+        return Text(verbatim: quote.text)
+    }
+
+    private func quoteAccessibilityLabel(_ quote: ChatInputQuote) -> String {
+        if let author = quote.author {
+            return String(format: NSLocalizedString("Replying to %@: %@", comment: "label of the reply chip above the field, with the author and the start of the quoted text"), author, quote.text)
+        }
+        return String(format: NSLocalizedString("Replying: %@", comment: "label of the reply chip above the field, without an author: the start of the quoted text"), quote.text)
     }
 
     /// shown in place of the text field while a voice message is recorded
@@ -334,7 +390,11 @@ struct ChatInputBar: View {
         //.microphone), which tore down the view under the finger: the drag ended at once and the app sent an empty audio before
         //the person could record (seen on 28/10/2026). Keep the microphone's identity stable; changing its branch again breaks it.
         HStack(spacing: 8) {
-            if model.edit == nil {
+            //isaCloud: no microphone while replying (a reply with media is not supported yet); the send button takes its place.
+            //Like the Android, the microphone shows only while there is nothing to send: once the person types (or adds a file),
+            //the send button takes its place, so a text and an audio never go out together. During a recording trailingAction stays
+            //.microphone (the field is hidden, nothing can be typed), so the microphone under the finger keeps its identity.
+            if model.edit == nil && model.quote == nil && model.trailingAction == .microphone {
                 micButton
             }
             switch model.trailingAction {
@@ -350,7 +410,12 @@ struct ChatInputBar: View {
                 }
                 .accessibilityIdentifier("checkmark")
             case .microphone:
-                EmptyView()
+                //isaCloud: replying with nothing written yet: the send button shows, dimmed, until there is an answer
+                if model.quote != nil && model.recording == nil {
+                    sendButton
+                        .disabled(true)
+                        .opacity(0.4)
+                }
             }
         }
     }
@@ -406,9 +471,10 @@ struct ChatInputBar: View {
             .background(IsaCloudBubbleColors.mine, in: Circle())
     }
 
-    /// isaCloud: a text can be scheduled: the chat allows it, the field has text and nothing else is going out with it (no attachment, reply or edit)
+    /// isaCloud: a text can be scheduled: the chat allows it, the field has text and nothing else is going out with it (no attachment or edit).
+    /// A reply can be scheduled: its quote goes in the scheduled text (see composedText)
     private var canSchedule: Bool {
-        scheduleAvailable && model.edit == nil && model.reply == nil && model.attachments.isEmpty
+        scheduleAvailable && model.edit == nil && model.attachments.isEmpty
             && !model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 

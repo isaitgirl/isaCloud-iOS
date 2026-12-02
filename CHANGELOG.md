@@ -2,6 +2,19 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+Ainda não enviado (branch `feature/chip-de-resposta`, plano em `docs/plano-chip-de-resposta-ios.md`).
+
+### Mudado
+- **Chip de resposta na caixa de texto, como no Android.** Responder (menu ou deslizar) não escreve mais `> texto` na caixa: um chip dentro da caixa mostra a seta rosa, o autor em negrito e até 2 linhas do original, com X para cancelar (`ChatInputQuote`, `ChatInputModel.quote`, `ChatInputBar.quoteChip`), e o teclado abre (`ChatTextInput.focusToken`). O corpo enviado não muda: citação + resposta (`composedText`), com `<reply>` e o fallback XEP-0428 de antes.
+  - **Rascunho:** o banco guarda o corpo inteiro; o chip fica em `UserDefaults` (`ChatInputQuoteStore`, por conta e conversa) e volta ao reabrir. O chip fixo da edição não é guardado.
+  - **Edição de uma resposta:** a citação vira chip fixo, sem X; ao salvar, o bloco original volta intacto na frente.
+  - **Agendar com chip:** permitido, com a citação no texto (sem `<reply>`). Agendamento cancelado e mensagem que não gravou voltam com o chip.
+  - **Sem mídia na resposta:** com o chip, somem o clipe, o microfone e o atalho de figurinhas; o enviar fica apagado até haver resposta; responder durante uma gravação é ignorado.
+- **Microfone ou enviar, como no Android:** o microfone só aparece com a caixa vazia; ao digitar ou anexar, o enviar toma o lugar dele (texto e áudio não saem mais juntos). O toque longo no enviar (agendar) segue igual.
+- Testes de `ChatInputModelTests` e `QuoteFormattingTests` atualizados; o alvo de testes não compila por um erro anterior (`IsaCloudConference.swift` usa `MonalAppDelegate`), então foram verificados num harness à parte (19 casos).
+
 ## 0.0.1 (build 142) — 02/12/2026
 
 Enviado ao TestFlight às 12:27 e instalado no `.dev` do iPhone (PRs 105, 106 e 107; PR 26 do fork do ExyteChat, `6f1f8d1`).

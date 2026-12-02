@@ -15,6 +15,8 @@ struct ChatTextInput: UIViewRepresentable {
     var placeholder: String
     /// the height limit, in lines of the body font: above it the text scrolls
     var maxLines: Int = 6
+    /// isaCloud: each new value (above 0) puts the focus in the field and brings the keyboard up (e.g. when a reply starts)
+    var focusToken: Int = 0
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -32,6 +34,15 @@ struct ChatTextInput: UIViewRepresentable {
     func updateUIView(_ uiView: ChatPlaceholderTextView, context: Context) {
         context.coordinator.parent = self
         uiView.placeholder = placeholder
+        if focusToken != context.coordinator.lastFocusToken {
+            context.coordinator.lastFocusToken = focusToken
+            if focusToken > 0 && !uiView.isFirstResponder {
+                //not during the SwiftUI update itself: the keyboard changes the layout
+                DispatchQueue.main.async {
+                    uiView.becomeFirstResponder()
+                }
+            }
+        }
         // only a change that came from outside is written: the text typed by the person is already in the view, and
         // writing it again would move the cursor. An open composition (dictation, accents) is left alone too.
         if uiView.text != text && uiView.markedTextRange == nil {
@@ -61,6 +72,8 @@ struct ChatTextInput: UIViewRepresentable {
         var parent: ChatTextInput
         /// true while SwiftUI's text is written into the view, so that the change is not sent back
         var isApplyingExternalText = false
+        /// the last focusToken handled (a new one moves the focus to the field)
+        var lastFocusToken = 0
 
         init(parent: ChatTextInput) {
             self.parent = parent
