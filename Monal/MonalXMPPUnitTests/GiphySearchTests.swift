@@ -534,6 +534,7 @@ struct GifStickerURLTests {
              "fixed_width_small_still": {"url": "https://media.giphy.com/a1/100w_s.gif"},
              "original": {"url": "https://media.giphy.com/a1/giphy.gif"}}},
           {"id": "b2", "images": {
+             "fixed_width_small_still": {"url": "https://media.giphy.com/b2/100w_s.gif"},
              "fixed_width": {"url": "https://media.giphy.com/b2/200w.gif"},
              "original": {"url": "https://media.giphy.com/b2/giphy.gif"}}},
           {"id": "c3", "images": {
@@ -542,7 +543,8 @@ struct GifStickerURLTests {
         ]}
         """
         let gifs = try GiphySearch.parse(Data(json.utf8))
-        #expect(gifs.map { $0.id } == ["a1", "b2", "c3"])
+        //a result without any preview is skipped by the parser, so each one has a preview here (b2 only the still one)
+        try #require(gifs.map { $0.id } == ["a1", "b2", "c3"])
         #expect(gifs[0].stickerURL == URL(string: "https://media.giphy.com/a1/100w.gif"))
         #expect(gifs[1].stickerURL == URL(string: "https://media.giphy.com/b2/200w.gif"))
         #expect(gifs[2].stickerURL == nil)

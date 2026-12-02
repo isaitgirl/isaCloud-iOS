@@ -16,7 +16,10 @@ Ainda não enviado (branch `feature/chip-de-resposta`, plano em `docs/plano-chip
 - Testes de `ChatInputModelTests` e `QuoteFormattingTests` atualizados; o alvo de testes não compila por um erro anterior (`IsaCloudConference.swift` usa `MonalAppDelegate`), então foram verificados num harness à parte (19 casos).
 
 ### Corrigido
-- **Alvo de testes compilando de novo.** Desde 24/11 o `MonalXMPPUnitTests` não compilava: `IsaCloudConference.swift` entra também no alvo de testes, e o `openNotesToSelf(account:)` usava `MonalAppDelegate`, que só existe no app. A função foi para uma extensão de `IsaCloudConferenceNote` no `ChatView.swift` (só do app). Rodada de 02/12/2026 (`-only-testing:MonalXMPPUnitTests`): 286 testes passam, entre eles `ChatInputModelTests` e `QuoteFormattingTests`; seguem falhando 2 de `HelperToolsTest` (redução de foto pequena) e 1 de `GiphySearchTests` (figurinha do Giphy, que ainda derruba o processo com "Index out of range"), quebrados sem aviso enquanto o alvo não compilava.
+- **Alvo de testes compilando de novo.** Desde 24/11 o `MonalXMPPUnitTests` não compilava: `IsaCloudConference.swift` entra também no alvo de testes, e o `openNotesToSelf(account:)` usava `MonalAppDelegate`, que só existe no app. A função foi para uma extensão de `IsaCloudConferenceNote` no `ChatView.swift` (só do app). Rodada de 02/12/2026 (`-only-testing:MonalXMPPUnitTests`): 286 testes passam, entre eles `ChatInputModelTests` e `QuoteFormattingTests`; falhavam 2 de `HelperToolsTest` e 1 de `GiphySearchTests`, quebrados sem aviso enquanto o alvo não compilava, todos por erro do teste (o app estava certo):
+  - **Redução de foto:** os dois testes supunham o padrão "Apenas grandes", que virou "Sempre" em 09/11 (`ee258af75`); agora ligam o modo "large" por um instante (`withCompressionMode`, suíte serializada).
+  - **Figurinha do Giphy:** o resultado `b2` do teste não tinha miniatura e o parser o descarta (regra de 04/11), então o `gifs[2]` derrubava o processo com "Index out of range"; o `b2` ganhou só a miniatura parada (o caso que o teste quer provar) e a contagem virou `#require`.
+  - Rodada com `-only-testing:MonalXMPPUnitTests` depois das correções: todos passam.
 
 ## 0.0.1 (build 142) — 02/12/2026
 

@@ -93,8 +93,26 @@ struct HelperToolsTest {
 }
 
 /// isaCloud: photo reduction before the upload (docs/analise-comprimir-imagens.md)
+/// Serialized: some tests set the reduction mode in the shared defaults for a moment (see withCompressionMode)
+@Suite(.serialized)
 struct ImageCompressionTests {
     private static let mib: UInt64 = 1024 * 1024
+
+    /// isaCloud: runs `body` with the reduction mode set to `mode`, and puts the previous value back. The app default is "always"
+    /// (since 09/11/2026), so a test of another mode has to set it.
+    private static func withCompressionMode(_ mode: String, _ body: () throws -> Void) rethrows {
+        let defaults = HelperTools.defaultsDB()
+        let previous = defaults.object(forKey: "imageCompressionMode")
+        defaults.set(mode, forKey: "imageCompressionMode")
+        defer {
+            if let previous {
+                defaults.set(previous, forKey: "imageCompressionMode")
+            } else {
+                defaults.removeObject(forKey: "imageCompressionMode")
+            }
+        }
+        try body()
+    }
 
     @Test("large mode reduces only photos above 2 MiB")
     func largeModeLimit() {
@@ -186,7 +204,9 @@ struct ImageCompressionTests {
         }
         let source = folder.appendingPathComponent("normal.jpg")
         try Self.writeJPEG(width: 200, height: 100, orientation: nil, to: source)
-        #expect(MLFiletransfer.imageFileNeedsCompression(source) == false)
+        Self.withCompressionMode("large") {
+            #expect(MLFiletransfer.imageFileNeedsCompression(source) == false)
+        }
     }
 
     @Test("an in-memory image with orientation right is drawn upright when reduced")
@@ -228,7 +248,10 @@ struct ImageCompressionTests {
 
         let untagged = folder.appendingPathComponent("tmp.\(UUID().uuidString)")
         try Self.writeJPEG(width: 200, height: 100, orientation: nil, to: untagged)
-        #expect(MLFiletransfer.imageFileNeedsCompression(untagged, asFilename: "\(UUID().uuidString).jpg") == false)
+        //in "large" mode a small photo without the tag goes as it is (in "always", the default, every photo is reduced)
+        Self.withCompressionMode("large") {
+            #expect(MLFiletransfer.imageFileNeedsCompression(untagged, asFilename: "\(UUID().uuidString).jpg") == false)
+        }
     }
 
     @Test("gifs and non-images are never reduced, whatever the mode or the tag")
