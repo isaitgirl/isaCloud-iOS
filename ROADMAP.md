@@ -4,7 +4,7 @@ Todas as funcionalidades do isaCloud numa tabela só: o que está **feito** (ris
 
 A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23/10/2026 sobre a `develop` (Monal 7), base atual do fork. As reações (XEP-0444), que eram o item mais trabalhoso, saíram da lista porque já existem na `develop`.
 
-**Total de features no roadmap:** 195 (numeração até o 200; faltam os números 4, 7, 85, 93 e 142, que não existem ou foram fundidos em outros itens)
+**Total de features no roadmap:** 198 (numeração até o 203; faltam os números 4, 7, 85, 93 e 142, que não existem ou foram fundidos em outros itens)
 **Features concluídas:** 164 (contagem de 21/11/2026, build 123: linhas riscadas)
 
 | # | Funcionalidade | Esforço | Observações |
@@ -217,6 +217,9 @@ A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23
 | 198 | ~~"Ver erro" e "Enviar novamente" na mensagem não enviada; reingresso na sala depois de `not-acceptable`~~ | **feito (build 142, 02/12/2026; PR 105)** | O toque longo explica o erro em pt-BR (`MessageSendError`) e o app reentra na sala como o Android (`pingAndRejoin`). |
 | 199 | ~~OMEMO sem avisos para a pessoa (histórico do grupo que não decifra e mensagens ao vivo)~~ | **feito (build 142, 02/12/2026; etapa 2 sem teste dirigido)** | Histórico que não decifra vira a linha "Seu histórico do grupo começa a partir de agora"; ao vivo, uma linha discreta por sequência. Detalhes no `CHANGELOG.md`. |
 | 200 | ~~Campo de digitação sem pulos com mensagens longas e quebras de linha~~ | **feito (build 142, 02/12/2026; PR 107; testado no `.dev`)** | `ChatTextInput` com TextKit 1 (altura exata) e rolagem até o cursor no `layoutSubviews`; o TextKit 2 só estimava a altura dos parágrafos fora da tela. |
+| 201 | ~~Chip de resposta na caixa de texto (sem `> texto` na caixa), como no Android~~ | **feito (build 143, 02/12/2026; PR 108; testado no `.dev`)** | Chip com seta rosa, autor em negrito e até 2 linhas, X para cancelar; o corpo enviado é o mesmo (citação + resposta, `<reply>` e fallback XEP-0428). Rascunho volta com o chip, edição com chip fixo, agendar leva a citação. Com o chip somem clipe, microfone e figurinha. Plano em `docs/plano-chip-de-resposta-ios.md`. |
+| 202 | ~~Microfone ou enviar na barra, como no Android~~ | **feito (build 143, 02/12/2026; PR 108; testado no `.dev`)** | Microfone só com a caixa vazia; ao digitar ou anexar, o enviar toma o lugar (texto e áudio não saem juntos). Toque longo no enviar (agendar) igual. |
+| 203 | ~~Editor de figurinhas: pinça na foto e no texto, texto multilinha (até 60, emoji conta 1) com ✓, moldura preta~~ | **feito (build 143, 02/12/2026; PR 111; testado no `.dev`)** | Acompanha o Android (`5d0c276f7`). Análise e decisões em `docs/analise-figurinha-pinca-texto.md`. |
 
 ## Aguardando o Monal
 

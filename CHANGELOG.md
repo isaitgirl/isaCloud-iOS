@@ -2,9 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 143) — 02/12/2026
 
-Ainda não enviado (branch `feature/chip-de-resposta`, plano em `docs/plano-chip-de-resposta-ios.md`).
+Enviado ao TestFlight às 16:27 e instalado no `.dev` do iPhone (PRs 108, 109, 110 e 111).
 
 ### Mudado
 - **Editor de figurinhas, como no Android** (`docs/analise-figurinha-pinca-texto.md`, `Stickers.swift`). A foto começa inteira em 1x (contain), pode ficar menor que a moldura e a pinça amplia ou reduz no ponto entre os dedos; toque duplo na foto volta a 1x e ao centro; a foto vai até 2048 px. Uma pinça só, na prévia: com texto selecionado muda o texto, sem seleção muda a foto; toque fora dos textos desmarca. Campo de texto multilinha (até 4 linhas, Enter quebra linha), limite de 60 caracteres contados por grafema (emoji conta 1), botão ✓ "Concluir" ao lado da lixeira, e a fonte encolhe para caber em 90% do quadrado.
@@ -19,7 +19,7 @@ Ainda não enviado (branch `feature/chip-de-resposta`, plano em `docs/plano-chip
   - **Agendar com chip:** permitido, com a citação no texto (sem `<reply>`). Agendamento cancelado e mensagem que não gravou voltam com o chip.
   - **Sem mídia na resposta:** com o chip, somem o clipe, o microfone e o atalho de figurinhas; o enviar fica apagado até haver resposta; responder durante uma gravação é ignorado.
 - **Microfone ou enviar, como no Android:** o microfone só aparece com a caixa vazia; ao digitar ou anexar, o enviar toma o lugar dele (texto e áudio não saem mais juntos). O toque longo no enviar (agendar) segue igual.
-- Testes de `ChatInputModelTests` e `QuoteFormattingTests` atualizados; o alvo de testes não compila por um erro anterior (`IsaCloudConference.swift` usa `MonalAppDelegate`), então foram verificados num harness à parte (19 casos).
+- Testes de `ChatInputModelTests` e `QuoteFormattingTests` atualizados (plano em `docs/plano-chip-de-resposta-ios.md`); passam desde a correção do alvo de testes (abaixo).
 
 ### Corrigido
 - **Alvo de testes compilando de novo.** Desde 24/11 o `MonalXMPPUnitTests` não compilava: `IsaCloudConference.swift` entra também no alvo de testes, e o `openNotesToSelf(account:)` usava `MonalAppDelegate`, que só existe no app. A função foi para uma extensão de `IsaCloudConferenceNote` no `ChatView.swift` (só do app). Rodada de 02/12/2026 (`-only-testing:MonalXMPPUnitTests`): 286 testes passam, entre eles `ChatInputModelTests` e `QuoteFormattingTests`; falhavam 2 de `HelperToolsTest` e 1 de `GiphySearchTests`, quebrados sem aviso enquanto o alvo não compilava, todos por erro do teste (o app estava certo):

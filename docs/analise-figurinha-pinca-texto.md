@@ -1,6 +1,6 @@
 # Análise: pinça na foto, pinça no texto e texto multilinha no editor de figurinhas (iOS)
 
-Status: **análise fechada, decisões tomadas (02/12/2026); não implementado.** O iOS acompanha o Android (commit `5d0c276f7` do isaCloudMessenger, `docs/decisoes-figurinha-pinch-texto.md` de lá), com uma diferença de propósito: o limite de 60 caracteres conta cada emoji como 1.
+Status: **implementado no build 143 (02/12/2026, PR 111; testado no `.dev`).** Na implementação a pinça passou a usar `UIPinchGestureRecognizer` (o `MagnifyGesture` disputava os toques) e a moldura virou tracejado preto, como no Android; detalhes no `CHANGELOG.md`. O iOS acompanha o Android (commit `5d0c276f7` do isaCloudMessenger, `docs/decisoes-figurinha-pinch-texto.md` de lá), com uma diferença de propósito: o limite de 60 caracteres conta cada emoji como 1.
 
 Pedidos:
 

@@ -5,6 +5,20 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - O que está feito, em andamento ou pendente, com datas e resultados de teste, fica no `ROADMAP.md` (toda decisão daqui tem uma linha lá). O histórico de cada build fica no `CHANGELOG.md`.
 - Dados sensíveis ficam em `isaCloud/local/NOTAS-LOCAIS.md`, nunca aqui.
 
+## Chip de resposta e microfone ou enviar (02/12/2026)
+
+- **O quê:** responder mostra um chip dentro da caixa (seta rosa, autor em negrito, até 2 linhas, X) e a caixa fica só com a resposta. O corpo enviado continua `> Autor: texto` + resposta, com `<reply>` e o fallback XEP-0428, então quem não entende respostas vê a citação em texto. O microfone só aparece com a caixa vazia; ao digitar ou anexar, o enviar toma o lugar dele. Igual ao isaCloud Android.
+- **Por quê:** paridade com o Android, e texto e áudio enviados juntos saíam dessincronizados.
+- **Rascunho:** o banco guarda o corpo inteiro (a lista de conversas mostra igual) e o chip fica à parte em `UserDefaults` (`ChatInputQuoteStore`), sem `@defaultsDB`. O chip fixo de uma edição não é guardado.
+- **Sem mídia na resposta** (até existir resposta com mídia): com o chip somem clipe, microfone e figurinha.
+- **Descartado:** guardar o chip numa tabela nova (UserDefaults basta; perder o chip só faz a citação voltar como texto); empilhar citações ao responder de novo (o chip é trocado).
+- Plano em `docs/plano-chip-de-resposta-ios.md`.
+
+## Editor de figurinhas com pinça e texto multilinha (02/12/2026)
+
+- Acompanha o Android novo; decisões (limite de 60 por grafemas, fonte que encolhe, ✓ ao lado da lixeira) em `docs/analise-figurinha-pinca-texto.md`.
+- **Pinça em UIKit:** `UIPinchGestureRecognizer`, porque o `MagnifyGesture` do SwiftUI disputava os toques com a rolagem e a folha e quase não pegava. Durante a pinça a folha e a rolagem param.
+
 ## Campo de digitação com TextKit 1 (01/12/2026)
 
 - **O quê:** o `ChatPlaceholderTextView` (`ChatTextInput.swift`) é criado com uma pilha TextKit 1 própria (`NSTextStorage`, `NSLayoutManager` com `allowsNonContiguousLayout = false`, `NSTextContainer`), a altura é medida numa cópia do texto e o cursor é trazido à vista no `layoutSubviews`.
