@@ -15,6 +15,8 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 ### Melhorias
 - 💬 Responder ficou mais elegante: a mensagem original aparece num cartãozinho dentro da caixa, e o espaço é todo seu para escrever.
 - 🎙️ Microfone quando a caixa está vazia, botão de enviar quando você escreve: tudo no lugar certo, como no Android.
+- 🔍 No editor de figurinhas, belisque para aumentar ou diminuir a foto e o texto.
+- ✍️ O texto da figurinha agora pode ter várias linhas: escreva e toque no ✓ quando terminar.
 
 ### Correções
 - 🛠️ Mais cuidado por dentro, para o app ficar redondinho.
