@@ -16,6 +16,9 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - 💬 Responder ficou mais elegante: a mensagem original aparece num cartãozinho dentro da caixa, e o espaço é todo seu para escrever.
 - 🎙️ Microfone quando a caixa está vazia, botão de enviar quando você escreve: tudo no lugar certo, como no Android.
 
+### Correções
+- 🛠️ Mais cuidado por dentro, para o app ficar redondinho.
+
 ## Build 142 · 02/12/2026
 
 ### Novidades

@@ -15,6 +15,9 @@ Ainda não enviado (branch `feature/chip-de-resposta`, plano em `docs/plano-chip
 - **Microfone ou enviar, como no Android:** o microfone só aparece com a caixa vazia; ao digitar ou anexar, o enviar toma o lugar dele (texto e áudio não saem mais juntos). O toque longo no enviar (agendar) segue igual.
 - Testes de `ChatInputModelTests` e `QuoteFormattingTests` atualizados; o alvo de testes não compila por um erro anterior (`IsaCloudConference.swift` usa `MonalAppDelegate`), então foram verificados num harness à parte (19 casos).
 
+### Corrigido
+- **Alvo de testes compilando de novo.** Desde 24/11 o `MonalXMPPUnitTests` não compilava: `IsaCloudConference.swift` entra também no alvo de testes, e o `openNotesToSelf(account:)` usava `MonalAppDelegate`, que só existe no app. A função foi para uma extensão de `IsaCloudConferenceNote` no `ChatView.swift` (só do app). Rodada de 02/12/2026 (`-only-testing:MonalXMPPUnitTests`): 286 testes passam, entre eles `ChatInputModelTests` e `QuoteFormattingTests`; seguem falhando 2 de `HelperToolsTest` (redução de foto pequena) e 1 de `GiphySearchTests` (figurinha do Giphy, que ainda derruba o processo com "Index out of range"), quebrados sem aviso enquanto o alvo não compilava.
+
 ## 0.0.1 (build 142) — 02/12/2026
 
 Enviado ao TestFlight às 12:27 e instalado no `.dev` do iPhone (PRs 105, 106 e 107; PR 26 do fork do ExyteChat, `6f1f8d1`).

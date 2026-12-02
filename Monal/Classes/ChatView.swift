@@ -3652,3 +3652,15 @@ enum MessageSendError {
         }
     }
 }
+
+//isaCloud: kept out of IsaCloudConference.swift, which the unit test target compiles too: MonalAppDelegate exists only in the app
+extension IsaCloudConferenceNote {
+    /// isaCloud: opens the notes to self of the account (its own chat), from the notice after a conference link is sent
+    static func openNotesToSelf(account: xmpp) {
+        let ownJid = account.connectionProperties.identity.jid
+        let contact = MLContact.createContact(fromJid: ownJid, andAccountID: account.accountID)
+        DispatchQueue.main.async {
+            (UIApplication.shared.delegate as? MonalAppDelegate)?.activeChats?.presentChat(with: contact)
+        }
+    }
+}
