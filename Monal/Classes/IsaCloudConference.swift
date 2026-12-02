@@ -351,12 +351,6 @@ enum IsaCloudConferenceNote {
         return true
     }
 
-    /// isaCloud: opens the notes to self of the account (its own chat), from the notice after a conference link is sent
-    static func openNotesToSelf(account: xmpp) {
-        let ownJid = account.connectionProperties.identity.jid
-        let contact = MLContact.createContact(fromJid: ownJid, andAccountID: account.accountID)
-        DispatchQueue.main.async {
-            (UIApplication.shared.delegate as? MonalAppDelegate)?.activeChats?.presentChat(with: contact)
-        }
-    }
+    //isaCloud: openNotesToSelf(account:) is in ChatView.swift: it needs MonalAppDelegate, which only the app target has (this file
+    //is also compiled by the MonalXMPPUnitTests target)
 }
