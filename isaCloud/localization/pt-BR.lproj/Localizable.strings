@@ -637,3 +637,6 @@
 "You should trust a key when you have verified it. Verify by comparing the key below to the one on your contact's screen. Double tap onto a fingerprint to copy to clipboard.." = "Você deve confiar em uma chave depois de verificá-la. Compare a chave abaixo com a que aparece na tela do seu contato. Toque duas vezes em uma impressão digital para copiar.";
 "Reply to %@: %@" = "Resposta a %@: %@";
 "Quote: %@" = "Citação: %@";
+"Replying to %@: %@" = "Respondendo a %@: %@";
+"Replying: %@" = "Respondendo: %@";
+"Cancel reply" = "Cancelar resposta";

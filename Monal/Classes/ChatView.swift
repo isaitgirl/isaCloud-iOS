@@ -197,15 +197,18 @@ struct ChatView: View {
             //first, marked with the microphone so the reader knows an audio follows, and the audio right after, in order (the
             //server delivers and archives them in the order they arrive). The audio itself can not carry the quote: its body is
             //the file address, and the database has no caption field (see docs/decisoes.md).
-            let draftText = inputModel.text
+            //isaCloud: the reply chip goes with the audio too: its block is the start of the body, and its id goes with the message
+            let draftText = inputModel.composedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let draftQuotedMessageId = inputModel.quote?.quotedMessageId
             if !draftText.isEmpty {
                 let body = draftText.hasPrefix(">") ? draftText + "\n🎤" : draftText
-                inputModel.setText("")
-                sendTextAtOnce(body, plain: plain)
+                inputModel.clearComposition()
+                sendTextAtOnce(body, quotedMessageId: draftQuotedMessageId, plain: plain)
                 //the quote left the field: the stored draft has to go with it, or it comes back the next time the chat opens
                 //read on the main actor first: the closure below runs on another thread (and the wrapper needs explicit types)
                 let draftContactJid: String = self.contact.contactJid
                 let draftAccountID: NSNumber = self.account.accountID
+                ChatInputQuoteStore.save(nil, accountID: draftAccountID, jid: draftContactJid)
                 DispatchQueue.global(qos: .userInitiated).async {
                     DataLayer.sharedInstance().saveMessageDraft(draftContactJid, forAccount: draftAccountID, withComment: "")
                 }
@@ -1422,6 +1425,8 @@ struct ChatView: View {
         }
         if !draft.text.isEmpty {
             sendTextAtOnce(draft.text, quotedMessageId: draft.quotedMessageId, plain: plain)
+            //isaCloud: the reply chip is sent with the message: the stored chip of the draft goes with it
+            ChatInputQuoteStore.save(nil, accountID: account.accountID, jid: contact.contactJid)
             //isaCloud: the conference link is sent: a notice for 5 seconds, with a button to the notes to self (once per room)
             if let pending = conferenceLinkAwaitingSend, draft.text.contains(pending) {
                 conferenceLinkAwaitingSend = nil
@@ -1463,8 +1468,9 @@ struct ChatView: View {
         }
         guard let sent else {
             messages.removeAll(where: { $0 === pending })
-            if inputModel.text.isEmpty {
-                inputModel.setText(text)
+            //isaCloud: the text comes back to the field when the field is empty; a quote in front of it comes back as the chip (without id)
+            if inputModel.text.isEmpty && inputModel.quote == nil {
+                inputModel.restore(text, splitsQuote: true)
             }
             return
         }
@@ -1500,7 +1506,8 @@ struct ChatView: View {
 
     /// isaCloud: schedules the text of the field for a time. The field is cleared only when the server has the message, as in a send
     private func scheduleFromInputBar(_ date: Date) {
-        let text = inputModel.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        //isaCloud: a reply is scheduled with its quote in front of the answer (see composedText)
+        let text = inputModel.composedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
             return
         }
@@ -1521,7 +1528,7 @@ struct ChatView: View {
                     return
                 }
                 //the field is cleared only while it still has the text that was scheduled (the person may have written on meanwhile)
-                if inputModel.text.trimmingCharacters(in: .whitespacesAndNewlines) == text {
+                if inputModel.composedText.trimmingCharacters(in: .whitespacesAndNewlines) == text {
                     _ = inputModel.send()
                 }
                 reloadScheduled()
@@ -1562,8 +1569,9 @@ struct ChatView: View {
             DispatchQueue.main.async {
                 if let errorText {
                     scheduledAlertMessage = errorText
-                } else if let body = row.body, inputModel.text.isEmpty {
-                    inputModel.setText(body)
+                } else if let body = row.body, inputModel.text.isEmpty && inputModel.quote == nil {
+                    //isaCloud: a scheduled reply comes back with its quote as the chip (without id)
+                    inputModel.restore(body, splitsQuote: true)
                 }
                 reloadScheduled()
             }
@@ -2660,7 +2668,8 @@ struct ChatView: View {
             checkOmemoSupport(withAlert:false)
             let messageDraft = DataLayer.sharedInstance().loadMessageDraft(self.contact.contactJid, forAccount:self.account.accountID)
             if let messageDraft, !messageDraft.isEmpty {
-                inputModel.setText(messageDraft)
+                //isaCloud: the draft is the whole body; its reply chip comes back as a chip when the body still starts with it
+                inputModel.restore(messageDraft, savedQuote: ChatInputQuoteStore.load(accountID: self.account.accountID, jid: self.contact.contactJid))
             }
             loadHistory()
             jumpToSearchedMessage()      //isaCloud
@@ -2685,8 +2694,11 @@ struct ChatView: View {
             }
             messageInsertionTimer?.invalidate()
             sendChatState(isTyping: false)
+            //isaCloud: the draft is the whole body (the reply quote included); the reply chip is kept apart (see ChatInputQuoteStore)
+            let draftBody = inputModel.composedText
+            ChatInputQuoteStore.save(inputModel.quote, accountID: account.accountID, jid: contact.contactJid)
             DispatchQueue.global(qos: .userInitiated).async {
-                DataLayer.sharedInstance().saveMessageDraft(self.contact.contactJid, forAccount:self.account.accountID, withComment:self.inputModel.text)
+                DataLayer.sharedInstance().saveMessageDraft(self.contact.contactJid, forAccount:self.account.accountID, withComment:draftBody)
                 // Update active chats to show the new draft
                 MLNotificationQueue.current().post(
                     name: Notification.Name(kMonalContactRefresh),
@@ -2887,8 +2899,11 @@ struct ChatView: View {
         )) { notification in
             DDLogVerbose("ChatView of chat \(contact.obj.contactJid) received \(notification.name.rawValue)")
             sendChatState(isTyping: false)
+            //isaCloud: the draft is the whole body (the reply quote included); the reply chip is kept apart (see ChatInputQuoteStore)
+            let draftBody = inputModel.composedText
+            ChatInputQuoteStore.save(inputModel.quote, accountID: account.accountID, jid: contact.contactJid)
             DispatchQueue.global(qos: .userInitiated).async {
-                DataLayer.sharedInstance().saveMessageDraft(self.contact.contactJid, forAccount:self.account.accountID, withComment:self.inputModel.text)
+                DataLayer.sharedInstance().saveMessageDraft(self.contact.contactJid, forAccount:self.account.accountID, withComment:draftBody)
                 // Update active chats to show the new draft
                 MLNotificationQueue.current().post(
                     name: Notification.Name(kMonalContactRefresh),

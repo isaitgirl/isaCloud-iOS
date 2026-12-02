@@ -85,13 +85,14 @@ struct QuoteFormattingTests {
         #expect(QuoteFormatting.quoteLine(author: "Bia", text: ">> a\n>> b") == "> ")
     }
 
-    @Test("starting a reply puts the quote in front of the text and keeps what was typed")
+    @Test("a reply keeps the quote in the chip and the field keeps what was typed; the sent body has the quote in front")
     func startsReplyInInput() {
         let model = ChatInputModel()
         model.quote(author: "Lu", text: "oi tudo bem")
-        #expect(model.text == "> Lu: oi tudo bem\n")
-        model.setText(model.text + "sim")
-        #expect(model.text == "> Lu: oi tudo bem\nsim")
+        #expect(model.text == "")
+        model.setText("sim")
+        #expect(model.text == "sim")
+        #expect(model.composedText == "> Lu: oi tudo bem\nsim")
     }
 
     @Test("a reply cannot start while editing a message")
@@ -100,6 +101,7 @@ struct QuoteFormattingTests {
         model.startEdit(of: "m1", text: "texto original")
         model.quote(author: "Lu", text: "oi")
         #expect(model.text == "texto original")
+        #expect(model.quote == nil)
     }
 
     // TEMPORARY labels for replying to a message without text, until Monal implements XEP-0461 and XEP-0428
