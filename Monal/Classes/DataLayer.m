@@ -1801,6 +1801,9 @@ static NSMutableDictionary<NSString*, NSDictionary*>* _remoteAvatarCache;
 //isaCloud: split out of messageDataForHistoryID: to let the global refresh of a message skip the messages that are gone
 -(NSDictionary*) optionalMessageDataForHistoryID:(NSNumber*) historyID
 {
+    //isaCloud: nil goes into the arguments array below and crashes it (C44), and no row can have a nil id
+    if(historyID == nil)
+        return nil;
     return [self.db idReadTransaction:^{
         NSArray<NSDictionary*>* result = [self.db executeReader:@"SELECT \
             CASE \

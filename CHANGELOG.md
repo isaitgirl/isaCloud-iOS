@@ -6,6 +6,16 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 Ainda não enviado (C43 mesclado no PR 112; C28 na branch `fix/c28-desligamento-sem-fila`).
 
+### Melhorias
+- **Anexo aparece na conversa antes do upload** (`docs/analise-anexo-antes-do-upload.md`, caminho A). Foto, GIF, figurinha, vídeo, áudio gravado e documento ganham o balão na hora, com o arquivo local e o spinner de envio; a compressão e o upload seguem em segundo plano.
+  - Nova classe `PendingUpload` (cópia do arquivo numa pasta própria em `temporaryDirectory/isaCloud-pending-uploads`, miniatura e duração do vídeo e do áudio) e `PendingUploadQueue` (uma fila por conversa, em ordem, dentro de uma tarefa de fundo do UIKit). O balão é `ChatViewMessage.pendingUpload(_:to:ownJid:)`, com id `pending|<uuid>` até ser salvo.
+  - Falha de conexão (rede, conta reconectando, timeout, slot sem resposta, servidor ocupado) é tentada de novo sozinha, com espera de 2, 5, 10, 20 e depois 30 s, por até 30 minutos a partir da primeira tentativa. Recusa do servidor (arquivo grande demais, 403, 404 etc.) não é tentada de novo.
+  - Esgotado o prazo, ou em recusa, o balão fica com "!" e o toque longo mostra "Ver erro", "Enviar novamente" (não aparece para arquivo grande demais) e "Excluir". Depois do envio, o balão recebe a mensagem salva com o mesmo lugar na lista.
+  - `xmpp.m` (`requestHTTPSlotWithParams:`): o erro de código 0 leva `isaCloudTransient = YES` quando é desconexão (`error == nil`), `<error type="wait">` ou uma condição `service-unavailable`, `remote-server-timeout`, `remote-server-not-found`, `internal-server-error`, `resource-constraint` ou `recipient-unavailable`. Texto e código do erro não mudaram.
+  - `handleGlobalRefresh` (`MLMessage.m`) e `optionalMessageDataForHistoryID:` (`DataLayer.m`) ignoram mensagem sem `messageDBId` (anexo ainda não salvo), para o refresh do segundo plano não fechar o app (C44).
+  - Limites: a fila vive na memória. Fechar o app perde os anexos ainda não enviados (sair da conversa e voltar, não). O envio em segundo plano com o app fechado segue fora do alcance (exigiria `URLSession` em segundo plano).
+  - `sendForwardedFile` (encaminhar) e a outbox do compartilhamento não mudaram.
+
 ### Corrigido
 - **C43: `0xdead10cc` no push de fundo durante a atualização de apps do iOS** (`docs/analises-crashes.md`). Com o app estrangulado pelo iOS, o `didReceiveRemoteNotification` chegou 30 s depois do push e a gravação da IPC levou 22 s; o timer do `WAKEUP_TIMEOUT` só era armado depois disso e o iOS suspendeu o app reconectando, com o `locks/MainApp` travado.
   - `incomingWakeupWithCompletionHandler:` arma o timer logo no começo, antes do `MLProcessLock`, da IPC e da espera da extensão; o prazo é lido uma vez (`isaCloudWakeupTimeout`).
@@ -17,6 +27,7 @@ Ainda não enviado (C43 mesclado no PR 112; C28 na branch `fix/c28-desligamento-
   - `closeSocket` salva o estado dentro da `receiveQueue`, não antes de despachar para ela.
   - `-[MLSQLite idWriteTransaction:]`: o aviso de transação acima de 2 s formata a pilha (símbolos resolvidos) na fila `im.isacloud.sqlite.lockstats`, não com a trava de escrita presa (mesma técnica do C41).
   - Fora do alcance: uma única transação lenta ou presa na rede quando a tarefa expira (24/11 e 29/11) continua possível.
+- **Galeria sem rede não falhava mais em silêncio.** Escolher um vídeo que está só no iCloud sem conexão fazia o item sumir sem aviso (`loadFileRepresentation` falhava, `PHPhotosErrorDomain` 3164 ou `NSURLErrorDomain`). Agora o `SystemMediaPicker` conta as falhas (`PickerLoadFailures`) e o `ChatView` mostra o aviso ("precisa de conexão para ser baixado" ou "Não deu para carregar o item"); durante o carregamento a caixa mostra "Preparando" e ele termina em qualquer resultado. Os itens que carregaram seguem como antes.
 
 ## 0.0.1 (build 143) — 02/12/2026
 
