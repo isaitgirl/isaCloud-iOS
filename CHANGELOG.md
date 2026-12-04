@@ -2,9 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 144) — 04/12/2026
 
-Ainda não enviado (C43 mesclado no PR 112; C28 na branch `fix/c28-desligamento-sem-fila`).
+Enviado ao TestFlight às 14:48 e instalado no `.dev` do iPhone (PRs 112, 113 e 114).
 
 ### Melhorias
 - **Anexo aparece na conversa antes do upload** (`docs/analise-anexo-antes-do-upload.md`, caminho A). Foto, GIF, figurinha, vídeo, áudio gravado e documento ganham o balão na hora, com o arquivo local e o spinner de envio; a compressão e o upload seguem em segundo plano.

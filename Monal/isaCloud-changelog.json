@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "build": 144,
+      "date": "04/12/2026",
+      "sections": [
+        {
+          "title": "Melhorias",
+          "items": [
+            "📸 Fotos, vídeos e arquivos aparecem na conversa na hora, e se a conexão cair no caminho o isaCloud tenta de novo sozinho."
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "🛠️ Mais estabilidade quando o iPhone está atualizando outros apps: o isaCloud segue firme em segundo plano.",
+            "🔋 Quando o iPhone está carregando e o isaCloud trabalha em segundo plano, ele agora termina na hora certa, sem tropeços.",
+            "☁️ Escolheu um vídeo que está no iCloud sem internet? Agora o isaCloud avisa, em vez de ficar quietinho."
+          ]
+        }
+      ]
+    },
+    {
       "build": 143,
       "date": "02/12/2026",
       "sections": [
