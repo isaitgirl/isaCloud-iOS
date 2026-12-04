@@ -1118,7 +1118,10 @@ static NSLock* isaCloudTimeoutsLock(void)
 {
     DDLogInfo(@"disconnect called...");
     [self->_connectTiming finishWithOutcome:streamError ? @"error" : @"disconnected"];     //isaCloud: medição
-    [self isaCloudPersistStateNow];     //isaCloud: the connection goes down, save the state now (not deferred)
+    //isaCloud: C28, the state used to be saved right here, on the calling thread. With a stanza backlog the receive queue opens one
+    //write transaction per stanza back to back and this save never got the lock (the BGTask expiration waited for it in
+    //disconnectAll until iOS killed us, 0xdead10cc). The connected path saves on the receive queue instead (closeSocket below);
+    //a frozen account is not saved (the next persistState after the resume does it, see C33).
     //commonly used by shortcut outside of receive queue and called from inside the receive queue, too
     monal_void_block_t doExplicitLogout = ^{
         @synchronized(self->_stateLockObject) {
@@ -1173,6 +1176,9 @@ static NSLock* isaCloudTimeoutsLock(void)
     //--> an unfreeze is needed to dispatch to the receive queue which is used by our connect method
     if(self->_accountState<kStateReconnecting)
     {
+        //isaCloud: C28, not connected: nothing runs on the receive queue, so saving here can't wait behind a stanza backlog
+        if(!_receiveQueue.suspended)
+            [self isaCloudPersistStateNow];
         if(explicitLogout)
             doExplicitLogout();
         return;
@@ -1391,8 +1397,9 @@ static NSLock* isaCloudTimeoutsLock(void)
 -(void) closeSocket
 {
     [self->_connectTiming finishWithOutcome:@"disconnected"];     //isaCloud: medição (no-op se a tentativa já terminou)
-    [self isaCloudPersistStateNow];     //isaCloud: the socket goes down, save the state now (not deferred)
     [self dispatchOnReceiveQueue: ^{
+        //isaCloud: C28, save on the receive queue (serialized with stanza processing), not on the calling thread where it could wait behind a stanza backlog
+        [self isaCloudPersistStateNow];     //isaCloud: the socket goes down, save the state now (not deferred)
         DDLogInfo(@"removing streams from runLoop and aborting parser");
 
         //prevent any new read or write
