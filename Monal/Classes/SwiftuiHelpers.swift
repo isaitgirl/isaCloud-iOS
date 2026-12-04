@@ -15,6 +15,7 @@
 @_exported import monalxmpp
 @_exported import Combine
 import PhotosUI
+import Photos
 import UniformTypeIdentifiers
 import FLAnimatedImage
 import CropViewController
@@ -388,11 +389,23 @@ struct GIFViewer: UIViewRepresentable {
     }
 }
 
+/// isaCloud: the items of a gallery pick that could not be loaded or copied (see SystemMediaPicker)
+struct PickerLoadFailures {
+    /// how many items failed
+    var count = 0
+    /// true when one of them is only in iCloud and needs a connection to be downloaded
+    var needsNetwork = false
+    /// how many of the failed items are videos
+    var videos = 0
+}
+
 /// isaCloud: the system photo picker for chat attachments (photos and videos, any number). It replaces ExyteMediaPicker, whose grid
 /// does not scroll on iOS 27 (the drag selection gesture steals the scroll gesture), and it needs no access to the photo library.
+/// onLoadingStarted runs before the items are loaded (hasVideo: one of them is a video); onPicked gets the loaded items and the failures.
 struct SystemMediaPicker: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
-    let onPicked: ([(url: URL, isVideo: Bool)]) -> Void
+    let onLoadingStarted: (_ hasVideo: Bool) -> Void
+    let onPicked: ([(url: URL, isVideo: Bool)], _ failures: PickerLoadFailures) -> Void
 
     func makeUIViewController(context: Context) -> PHPickerViewController {
         var config = PHPickerConfiguration(photoLibrary: .shared())
@@ -408,16 +421,36 @@ struct SystemMediaPicker: UIViewControllerRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(isPresented: $isPresented, onPicked: onPicked)
+        Coordinator(isPresented: $isPresented, onLoadingStarted: onLoadingStarted, onPicked: onPicked)
     }
 
     final class Coordinator: NSObject, PHPickerViewControllerDelegate {
         @Binding var isPresented: Bool
-        let onPicked: ([(url: URL, isVideo: Bool)]) -> Void
+        let onLoadingStarted: (_ hasVideo: Bool) -> Void
+        let onPicked: ([(url: URL, isVideo: Bool)], _ failures: PickerLoadFailures) -> Void
 
-        init(isPresented: Binding<Bool>, onPicked: @escaping ([(url: URL, isVideo: Bool)]) -> Void) {
+        init(isPresented: Binding<Bool>, onLoadingStarted: @escaping (_ hasVideo: Bool) -> Void, onPicked: @escaping ([(url: URL, isVideo: Bool)], _ failures: PickerLoadFailures) -> Void) {
             _isPresented = isPresented
+            self.onLoadingStarted = onLoadingStarted
             self.onPicked = onPicked
+        }
+
+        /// isaCloud: true when the error (or one of its underlying errors, a few levels down) says the item is only in iCloud and
+        /// needs a connection: PHPhotosError.networkAccessRequired, or a network error of NSURLErrorDomain
+        private static func isaCloudNeedsNetwork(_ error: Error?) -> Bool {
+            var current = error as NSError?
+            var depth = 0
+            while let nsError = current, depth < 3 {
+                if nsError.domain == PHPhotosErrorDomain && nsError.code == PHPhotosError.networkAccessRequired.rawValue {
+                    return true
+                }
+                if nsError.domain == NSURLErrorDomain {
+                    return true
+                }
+                current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+                depth += 1
+            }
+            return false
         }
 
         func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
@@ -427,9 +460,13 @@ struct SystemMediaPicker: UIViewControllerRepresentable {
             guard !results.isEmpty else {
                 return
             }
+            //isaCloud: the loads can take seconds (a video that is only in iCloud is downloaded first), so the chat shows "Preparing..." meanwhile
+            let hasVideo = results.contains { $0.itemProvider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) }
+            onLoadingStarted(hasVideo)
             let lock = NSLock()
             let group = DispatchGroup()
             var picked: [Int: (url: URL, isVideo: Bool)] = [:]
+            var failures = PickerLoadFailures()
             for (index, result) in results.enumerated() {
                 let provider = result.itemProvider
                 let isVideo = provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier)
@@ -437,8 +474,29 @@ struct SystemMediaPicker: UIViewControllerRepresentable {
                 group.enter()
                 provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
                     defer { group.leave() }
+                    //isaCloud: an item that failed is counted, so the chat can tell the user (a video only in iCloud fails without a connection)
+                    func recordFailure(_ reason: String, _ failure: Error?) {
+                        let nsError = failure as NSError?
+                        //the whole chain of underlying errors is logged: the system wraps the iCloud failure in several layers
+                        var chain: [String] = []
+                        var layer = nsError
+                        while let current = layer, chain.count < 5 {
+                            chain.append("\(current.domain) \(current.code)")
+                            layer = current.userInfo[NSUnderlyingErrorKey] as? NSError
+                        }
+                        DDLogError("Gallery picker: could not load item \(index): \(nsError?.domain ?? "no error") \(nsError?.code ?? 0) (\(reason)), underlying: \(chain.dropFirst().joined(separator: " <- ").isEmpty ? "none" : chain.dropFirst().joined(separator: " <- "))")
+                        lock.lock()
+                        failures.count += 1
+                        if isVideo {
+                            failures.videos += 1
+                        }
+                        if Coordinator.isaCloudNeedsNetwork(failure) {
+                            failures.needsNetwork = true
+                        }
+                        lock.unlock()
+                    }
                     guard let url else {
-                        DDLogError("Could not load the picked media: \(String(describing: error))")
+                        recordFailure("no file", error)
                         return
                     }
                     //the system deletes this file as soon as the closure returns: keep a copy of it
@@ -449,6 +507,7 @@ struct SystemMediaPicker: UIViewControllerRepresentable {
                         try FileManager.default.copyItem(at: url, to: copy)
                     } catch {
                         DDLogError("Could not copy the picked media: \(error)")
+                        recordFailure("copy failed", error)
                         return
                     }
                     lock.lock()
@@ -459,9 +518,10 @@ struct SystemMediaPicker: UIViewControllerRepresentable {
             group.notify(queue: .main) { [onPicked] in
                 lock.lock()
                 let ordered = picked.keys.sorted().compactMap { picked[$0] }
+                let failed = failures
                 lock.unlock()
                 DDLogInfo("Gallery picker: \(ordered.count) of \(results.count) copied, \(ordered.filter { $0.isVideo }.count) video(s)")
-                onPicked(ordered)
+                onPicked(ordered, failed)
             }
         }
     }

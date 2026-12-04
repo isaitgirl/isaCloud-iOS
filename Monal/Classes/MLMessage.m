@@ -333,6 +333,13 @@ static NSMutableDictionary* _singletonCache;
 -(void) handleGlobalRefresh:(NSNotification*) notification
 {
     DDLogDebug(@"Handling global refresh for MLMessage: %@", self);
+    //isaCloud: a message that is not saved yet (on its way, a pending text or an attachment before the upload) has no
+    //row in the database and no messageDBId; asking the database for it with nil killed the app (C44)
+    if(self.messageDBId == nil)
+    {
+        DDLogDebug(@"Not refreshing a message that is not saved yet (on its way)");
+        return;
+    }
     //isaCloud: the message can be gone: removing an account deletes its messages and then posts this refresh,
     //the assertion in messageDataForHistoryID: killed the app. Nothing to refresh then.
     NSDictionary* dic = [[DataLayer sharedInstance] optionalMessageDataForHistoryID:self.messageDBId];

@@ -12,9 +12,13 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 
 ## Próximo build
 
+### Melhorias
+- 📸 Fotos, vídeos e arquivos aparecem na conversa na hora, e se a conexão cair no caminho o isaCloud tenta de novo sozinho.
+
 ### Correções
 - 🛠️ Mais estabilidade quando o iPhone está atualizando outros apps: o isaCloud segue firme em segundo plano.
 - 🔋 Quando o iPhone está carregando e o isaCloud trabalha em segundo plano, ele agora termina na hora certa, sem tropeços.
+- ☁️ Escolheu um vídeo que está no iCloud sem internet? Agora o isaCloud avisa, em vez de ficar quietinho.
 
 ## Build 143 · 02/12/2026
 

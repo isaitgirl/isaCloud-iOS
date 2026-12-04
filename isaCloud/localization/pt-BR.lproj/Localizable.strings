@@ -641,3 +641,9 @@
 "Replying to %@: %@" = "Respondendo a %@: %@";
 "Replying: %@" = "Respondendo: %@";
 "Cancel reply" = "Cancelar resposta";
+
+"The file could not be sent because the connection failed. Tap Resend to try again." = "Não deu para enviar o arquivo porque a conexão falhou. Toque em Enviar novamente para tentar outra vez.";
+"The server refused the file: %@" = "O servidor recusou o arquivo: %@";
+"The account of this chat is not available." = "A conta desta conversa não está disponível.";
+"This item is in iCloud and needs a connection to be downloaded. Try again when you are online." = "Este item está no iCloud e precisa de conexão para ser baixado. Tente de novo quando estiver online.";
+"Could not load the item from the gallery. If it is in iCloud, it needs a connection to be downloaded." = "Não deu para carregar o item da galeria. Se ele estiver no iCloud, precisa de conexão para ser baixado.";

@@ -11,6 +11,7 @@ import ExyteChat
 import ExyteMediaPicker
 import CoreLocation
 import AVFoundation
+import UniformTypeIdentifiers
 typealias ExyteChatView = ExyteChat.ChatView
 
 
@@ -213,7 +214,8 @@ struct ChatView: View {
                     DataLayer.sharedInstance().saveMessageDraft(draftContactJid, forAccount: draftAccountID, withComment: "")
                 }
             }
-            await uploadAndSendFile(url, plain: plain)
+            //isaCloud: the audio is on the screen at once and goes up in the background (see PendingUploadQueue)
+            enqueueUpload(url, plain: plain)
         }
     }
 
@@ -391,6 +393,13 @@ struct ChatView: View {
         }
 
         static func menuItems(for message: ExyteChat.Message) -> [MessageAction] {
+            //isaCloud: an attachment on its way (see PendingUpload): only the failed one has actions, to resend or to delete it
+            if let upload = (message as! ChatViewMessage).pendingUpload {
+                guard let failure = upload.failure else {
+                    return [.delete]
+                }
+                return failure.canResend ? [.showError, .resend, .delete] : [.showError, .delete]
+            }
             //isaCloud: a message on its way is not saved yet, so only its text can be copied (no edit, retract, forward, quote or resend)
             if (message as! ChatViewMessage).isPending {
                 return message.hasText ? [.copy] : []
@@ -1099,13 +1108,15 @@ struct ChatView: View {
             return
         }
         StickerLibrary.shared.markUsed(sticker.id)
-        Task {
-            await uploadAndSendFile(sticker.url, isSticker: true, plain: plain)
-        }
+        //isaCloud: the sticker is on the screen at once and goes up in the background (see PendingUploadQueue)
+        enqueueUpload(sticker.url, isSticker: true, plain: plain)
     }
 
-    private func uploadAndSendFile(_ localFileURL: URL?, isSticker: Bool = false, photoNumber: ChatInputPreparing? = nil, isVideo: Bool = false, plain: Bool = false) async {
-        guard let localFileURL = localFileURL else {
+    /// isaCloud: an attachment (photo, GIF, sticker, video, voice message or file) is in the chat at once, with its own copy of the file and
+    /// the spinner; PendingUploadQueue compresses, uploads and sends it in the background (see PendingUpload). The copy is made here, while
+    /// the picked file can still be read (its security scope is open only in this call).
+    private func enqueueUpload(_ localFileURL: URL?, isSticker: Bool = false, isVideo: Bool = false, plain: Bool = false) {
+        guard let localFileURL else {
             DDLogError("Couldn't get file location in order to upload it!")
             return
         }
@@ -1116,80 +1127,15 @@ struct ChatView: View {
                 localFileURL.stopAccessingSecurityScopedResource()
             }
         }
-        inputModel.beginUpload()
-        //isaCloud: a photo can be resized first (docs/analise-comprimir-imagens.md); stickers keep their PNG. The resized copy is removed when the upload is over.
-        var fileToSend = localFileURL
-        if isVideo {
-            //isaCloud: a gallery or camera video is converted to 480p first (docs/analise-comprimir-videos.md)
-            inputModel.setPreparing(ChatInputPreparing(current: 1, total: 1, isVideo: true))
-            let (convertedUrl, _) = await MLFiletransfer.compressVideoFileIfNeeded(localFileURL)
-            inputModel.setPreparing(nil)
-            fileToSend = convertedUrl ?? localFileURL
-        } else if !isSticker && MLFiletransfer.imageFileNeedsCompression(localFileURL) {
-            inputModel.setPreparing(photoNumber ?? ChatInputPreparing(current: 1, total: 1))
-            fileToSend = await MLFiletransfer.compressImageFileIfNeeded(localFileURL)
-            inputModel.setPreparing(nil)
-        } else if !isSticker {
-            MLFiletransfer.logFileNotReduced(localFileURL)
-        }
-        defer {
-            if fileToSend != localFileURL {
-                try? FileManager.default.removeItem(at: fileToSend.deletingLastPathComponent())
-            }
-        }
-        //isaCloud: the file that will go up is checked against the server limit first, so nobody waits for an upload the server will refuse
-        //(it covers the "Original" mode, a conversion that failed and a 480p video bigger than the estimate)
-        let uploadLimit = liveAccount.connectionProperties.uploadSize
-        let fileBytes = (try? FileManager.default.attributesOfItem(atPath: fileToSend.path)[.size] as? NSNumber)?.int64Value ?? 0
-        if uploadLimit > 0 && fileBytes > Int64(uploadLimit) {
-            DDLogInfo("File not uploaded: \(fileBytes) bytes, server upload limit \(uploadLimit) bytes")
-            let limitText = MLFiletransfer.serverLimitText(forBytes: uploadLimit)
-            let notice = isVideo
-                ? String(format: NSLocalizedString("This video is larger than the server limit (%@).", comment: "notice above the input when the server refuses a video for its size; %@ is the limit; trying again does not help"), limitText)
-                : String(format: NSLocalizedString("This file is larger than the server limit (%@).", comment: "notice above the input when the server refuses a file for its size; %@ is the limit; trying again does not help"), limitText)
-            await MainActor.run {
-                inputModel.endUpload()
-                inputModel.showNotice(notice, duration: 6, isError: true)
-            }
+        //plain = sent without encryption this time only (see askToSendWithoutEncryption); the chat keeps its setting
+        guard let upload = PendingUpload.make(copying: localFileURL, contact: contact.obj, isSticker: isSticker, convertsVideo: isVideo, plain: plain) else {
+            DDLogError("Couldn't copy the file to send it: \(localFileURL.lastPathComponent)")
+            inputModel.showNotice(NSLocalizedString("Could not send. Try again!", comment: "notice above the input when a file could not be uploaded to be sent"), duration: 6, isError: true)
             return
         }
-        do {
-            //isaCloud: plain = sent without encryption this time only (see askToSendWithoutEncryption); the chat keeps its setting
-            let encrypted = self.contact.isEncrypted && !plain
-            let (url, mimeType, size) = try await MLFiletransfer.uploadFile(fileToSend, onAccount: self.account, withEncryption: encrypted)
-            //isaCloud: endUpload is called once on each way out of this function (sent, not sent, or failed)
-            await MainActor.run {
-                guard let newMLMessage = MLXMPPManager.sharedInstance().sendMessageAndAddToHistory(message: url, havingType: kMessageTypeFiletransfer, toContact: self.contact.obj, isEncrypted: encrypted, uploadInfo: ["mimeType": mimeType, "size": size, "isSticker": isSticker]) else {
-                    inputModel.endUpload()
-                    return
-                }
-                messages.append(ChatViewMessage(newMLMessage))
-                inputModel.endUpload()
-            }
-        } catch {
-            //isaCloud: no pop-up for a failed upload (a technical message, often just a connection that is reconnecting): the log and a notice above the input.
-            //The upload ends before the notice, so the "sending" hint does not cover the error.
-            DDLogError("Couldn't upload file! error:  \(error.localizedDescription)")
-            //isaCloud: the server refused the size (code 1, see xmpp.m): say so, because trying again does not help
-            let tooLarge = (error as NSError).domain == "MonalError" && (error as NSError).code == 1
-            let limit = liveAccount.connectionProperties.uploadSize
-            let notice: String
-            if tooLarge && limit > 0 {
-                notice = isVideo
-                    ? String(format: NSLocalizedString("This video is larger than the server limit (%@).", comment: "notice above the input when the server refuses a video for its size; %@ is the limit; trying again does not help"), MLFiletransfer.serverLimitText(forBytes: limit))
-                    : String(format: NSLocalizedString("This file is larger than the server limit (%@).", comment: "notice above the input when the server refuses a file for its size; %@ is the limit; trying again does not help"), MLFiletransfer.serverLimitText(forBytes: limit))
-            } else if tooLarge {
-                notice = isVideo
-                    ? NSLocalizedString("This video is larger than the server limit.", comment: "notice above the input when the server refuses a video for its size and the limit is not known; trying again does not help")
-                    : NSLocalizedString("This file is larger than the server limit.", comment: "notice above the input when the server refuses a file for its size and the limit is not known; trying again does not help")
-            } else {
-                notice = NSLocalizedString("Could not send. Try again!", comment: "notice above the input when a file could not be uploaded to be sent")
-            }
-            await MainActor.run {
-                inputModel.endUpload()
-                inputModel.showNotice(notice, duration: 6, isError: true)
-            }
-        }
+        let bubble = ChatViewMessage.pendingUpload(upload, to: contact.obj, ownJid: account.connectionProperties.identity.jid)
+        messages.append(bubble)
+        PendingUploadQueue.shared.start(bubble)
     }
 
     /// isaCloud: creates a conference room at the meet-api, keeps the host link on this device and puts the public link in the
@@ -1366,32 +1312,6 @@ struct ChatView: View {
             .filter { $0 != ownNick }
     }
 
-    /// isaCloud: holds the UIKit background task of an upload batch, so it can be ended from the batch or from the expiration handler (once)
-    private final class UploadBackgroundTask {
-        var identifier: UIBackgroundTaskIdentifier = .invalid
-
-        func end() {
-            guard identifier != .invalid else {
-                return
-            }
-            UIApplication.shared.endBackgroundTask(identifier)
-            identifier = .invalid
-        }
-    }
-
-    /// isaCloud: runs a batch of uploads inside a UIKit background task, so it keeps going for a few seconds if the app is left
-    /// (the same pattern as the background task in MonalAppDelegate); the task ends with the batch or when iOS stops it
-    private func runUploadBatch(_ batch: @escaping () async -> Void) {
-        let backgroundTask = UploadBackgroundTask()
-        backgroundTask.identifier = UIApplication.shared.beginBackgroundTask(withName: "isaCloud.upload") {
-            backgroundTask.end()
-        }
-        Task {
-            await batch()
-            backgroundTask.end()
-        }
-    }
-
     /// isaCloud: sends what the input holds: attachments first, then the text (same order as before)
     private func sendFromInputBar() {
         //isaCloud: before inputModel.send(), which clears the input: a cancel keeps the text and the attachments
@@ -1406,22 +1326,11 @@ struct ChatView: View {
         guard let draft = inputModel.send() else {
             return
         }
-        if !draft.attachments.isEmpty {
-            runUploadBatch {
-                //isaCloud: the photos of the batch are counted, so the hint can say "Preparing N of M"
-                let photoTotal = draft.attachments.filter { MLFiletransfer.imageFileNeedsCompression($0.url) }.count
-                var photoCount = 0
-                for attachment in draft.attachments {
-                    var photoNumber: ChatInputPreparing? = nil
-                    if MLFiletransfer.imageFileNeedsCompression(attachment.url) {
-                        photoCount += 1
-                        photoNumber = ChatInputPreparing(current: photoCount, total: photoTotal)
-                    }
-                    //isaCloud: a video from the gallery or the camera is converted; other files are sent as before
-                    let convertsVideo = attachment.convertsVideo && attachment.kind == .file
-                    await uploadAndSendFile(attachment.url, photoNumber: photoNumber, isVideo: convertsVideo, plain: plain)
-                }
-            }
+        //isaCloud: every attachment gets its own bubble at once, in order; the uploads run one after the other in the background (PendingUploadQueue)
+        for attachment in draft.attachments {
+            //isaCloud: a video from the gallery or the camera is converted; other files are sent as before
+            let convertsVideo = attachment.convertsVideo && attachment.kind == .file
+            enqueueUpload(attachment.url, isVideo: convertsVideo, plain: plain)
         }
         if !draft.text.isEmpty {
             sendTextAtOnce(draft.text, quotedMessageId: draft.quotedMessageId, plain: plain)
@@ -1783,14 +1692,14 @@ struct ChatView: View {
             if !draft.medias.isEmpty || draft.recording != nil || !draft.files.isEmpty {
                 Task {
                     if draft.recording != nil {
-                        await uploadAndSendFile(draft.recording!.url)
+                        enqueueUpload(draft.recording!.url)
                     }
                     for media in draft.medias {
                         let localFileURL = await media.getURL()
-                        await uploadAndSendFile(localFileURL)
+                        enqueueUpload(localFileURL)
                     }
                     for file in draft.files {
-                        await uploadAndSendFile(file.localURL)
+                        enqueueUpload(file.localURL)
                     }
                 }
             }
@@ -1866,8 +1775,9 @@ struct ChatView: View {
                         showContextMenu: params.showContextMenuClosure,
                         onReactionsTap: params.showReactionDetailsClosure
                     )
-                } else if (params.message as! ChatViewMessage).isPending {
+                } else if (params.message as! ChatViewMessage).isPending && (params.message as! ChatViewMessage).pendingUpload == nil {
                     //isaCloud: a message that is still on its way (not saved yet) does not react to touches: no menu, no actions
+                    //(an attachment on its way keeps its long press: its menu has Resend and Delete, see PendingUpload)
                     params.defaultMessageView()
                         .allowsHitTesting(false)
                 } else {
@@ -1893,6 +1803,24 @@ struct ChatView: View {
                     .dynamicTypeSize(dynamicTypeSize)
             }
         }, messageMenuAction: { (action: MessageAction, defaultActionClosure, message) in
+            //isaCloud: an attachment on its way is not in the database yet: its actions go to the queue (see PendingUploadQueue)
+            if let chatMessage = message as? ChatViewMessage, let upload = chatMessage.pendingUpload {
+                switch action {
+                case .showError:
+                    let reason = upload.failure?.reason ?? ""
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        alertPrompt = AlertPrompt(title: Text("Message not sent"), message: Text(reason), dismissLabel: Text("Close"))
+                    }
+                case .resend:
+                    PendingUploadQueue.shared.resend(chatMessage)
+                case .delete:
+                    PendingUploadQueue.shared.remove(chatMessage)
+                    messages.removeAll(where: { $0 === chatMessage })
+                default:
+                    break
+                }
+                return
+            }
             let mlMessage = (message as! ChatViewMessage).innerMessage.obj
             let messageDBId = mlMessage.messageDBId
             switch action {
@@ -2186,7 +2114,23 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showMediaPicker) {
             //isaCloud: the system picker (see SystemMediaPicker)
-            SystemMediaPicker(isPresented: $showMediaPicker, onPicked: { medias in
+            SystemMediaPicker(isPresented: $showMediaPicker, onLoadingStarted: { hasVideo in
+                //isaCloud: the items are still loading (a video only in iCloud can take seconds): the input shows "Preparing..." until onPicked
+                inputModel.setPreparing(ChatInputPreparing(current: 1, total: 1, isVideo: hasVideo))
+            }, onPicked: { medias, failures in
+                //isaCloud: the loading is over, whatever the result: the "Preparing..." of onLoadingStarted ends here
+                inputModel.setPreparing(nil)
+                //isaCloud: an item that could not be loaded (e.g. a video only in iCloud, without a connection) is told in a notice; the loaded ones go on
+                if failures.count > 0 {
+                    let noticeText = failures.needsNetwork
+                        ? NSLocalizedString("This item is in iCloud and needs a connection to be downloaded. Try again when you are online.", comment: "notice above the input when a gallery item is only in iCloud and the phone has no connection to download it")
+                        : NSLocalizedString("Could not load the item from the gallery. If it is in iCloud, it needs a connection to be downloaded.", comment: "notice above the input when a gallery item could not be loaded and it may be only in iCloud")
+                    inputModel.showNotice(noticeText, duration: 6, isError: true)
+                }
+                //isaCloud: nothing loaded (all failed): the notice above is the whole answer
+                guard !medias.isEmpty else {
+                    return
+                }
                 //isaCloud: only a gallery video has a check; photos are added at once. While a video is checked, the input shows "Preparing video..."
                 guard medias.contains(where: { $0.isVideo }) else {
                     addPickedMedias(medias, convertsVideo: true)
@@ -2672,6 +2616,10 @@ struct ChatView: View {
                 inputModel.restore(messageDraft, savedQuote: ChatInputQuoteStore.load(accountID: self.account.accountID, jid: self.contact.contactJid))
             }
             loadHistory()
+            //isaCloud: the attachments still on their way (the chat was left and opened again) come back at the end, once each (see PendingUploadQueue)
+            for bubble in PendingUploadQueue.shared.pending(forAccountID: contact.accountID, jid: contact.contactJid) where !messages.contains(where: { $0 === bubble }) {
+                messages.append(bubble)
+            }
             jumpToSearchedMessage()      //isaCloud
             //isaCloud: a photo shared from another app is uploaded right after this chat opens, and the "uploading" notice of the outbox
             //(kMonalShareOutboxUpdate) can come before this view listens: the outbox itself says whether something is on its way
@@ -2881,13 +2829,27 @@ struct ChatView: View {
                 loadMissedMessages()
             }
         }
+        //isaCloud: an attachment on its way was uploaded and sent: its bubble takes the saved message (see PendingUploadQueue)
+        .onReceive(NotificationCenter.default.publisher(for: PendingUploadQueue.finishedNotification).receive(on: RunLoop.main)) { notification in
+            guard let bubble = notification.userInfo?["bubble"] as? ChatViewMessage, let sent = notification.userInfo?["message"] as? MLMessage else {
+                return
+            }
+            guard messages.contains(where: { $0 === bubble }) else {
+                return
+            }
+            //the saved message may have reached the list by another way (see finishSending): keep one of it, ExyteChat aborts on two messages with the same id
+            messages.removeAll(where: { $0 !== bubble && $0.innerMessage.obj.messageDBId == sent.messageDBId })
+            queuedNewMessages.removeAll(where: { $0.innerMessage.obj.messageDBId == sent.messageDBId })
+            bubble.adopt(sent)
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalContactHistoryCleared)).receive(on: RunLoop.main)) { notification in
             DDLogVerbose("ChatView got history cleared notice \(String(describing:notification.userInfo))")
             guard let contact = notification.userInfo?["contact"] as? MLContact else {
                 unreachable("Notification without contact")
             }
             if contact.isEqual(self.contact.obj) {
-                self.messages = []
+                //isaCloud: the attachments still on their way are not history: they stay in the chat (see PendingUploadQueue)
+                self.messages = self.messages.filter { $0.pendingUpload != nil }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalBackgroundChanged)).receive(on: RunLoop.main)) { notification in
@@ -2990,7 +2952,10 @@ enum QuotedMediaPreview {
 class ChatViewMessage: ExyteChat.Message {
     @ObservedObject var chatViewDefaultsDB = ChatViewDefaultsDB()
     private(set) var innerMessage: ObservableKVOWrapper<MLMessage>
-    let fileInfo: ObservableKVOWrapper<MLFiletransferInfo>?
+    //isaCloud: var, because an attachment on its way takes its file info when it is saved (see adopt(_:))
+    var fileInfo: ObservableKVOWrapper<MLFiletransferInfo>?
+    /// isaCloud: the attachment on its way (see PendingUpload): nil for every other message, and for one that is saved
+    var pendingUpload: PendingUpload?
     private var subscriptions: Set<AnyCancellable> = Set()
     private var innerSubscription: AnyCancellable?
     override var text: String {
@@ -3129,6 +3094,13 @@ class ChatViewMessage: ExyteChat.Message {
     }
     override var status: Status? {
         get {
+            //isaCloud: an attachment on its way shows the spinner, or the "!" when it failed (its error is in the menu)
+            if let upload = pendingUpload {
+                if upload.failure != nil {
+                    return .error(DraftMessage(id: id, text: text, medias: [], files: [], recording: recording, replyMessage: replyMessage, createdAt: createdAt))
+                }
+                return .sending
+            }
             // Incoming messages shouldn't have a status
             if innerMessage.inbound {
                 return nil
@@ -3192,6 +3164,13 @@ class ChatViewMessage: ExyteChat.Message {
     }
     override var files: [File] {
         get {
+            //isaCloud: a document on its way is shown from its own copy (the pictures, videos and audio are in attachments and recording)
+            if let upload = pendingUpload {
+                guard upload.kind == .file else {
+                    return []
+                }
+                return [File(id: id, localURL: upload.localURL, name: upload.filename, downloadState: .complete, mimeType: upload.mimeType, size: upload.fileSize)]
+            }
             guard innerMessage.messageType == kMessageTypeFiletransfer, let fileInfo = fileInfo else {
                 return []
             }
@@ -3219,6 +3198,19 @@ class ChatViewMessage: ExyteChat.Message {
 
     override var attachments: [Attachment] {
         get {
+            //isaCloud: a photo, GIF or video on its way is shown from its own copy, with the spinner (or the "!" when it failed)
+            if let upload = pendingUpload {
+                let uploadStatus: Attachment.UploadStatus = upload.failure == nil ? .inProgress(nil) : .error
+                switch upload.kind {
+                case .image, .gif:
+                    return [Attachment(id: id, thumbnail: upload.localURL, full: upload.localURL, type: .image, mimeType: upload.mimeType, fullUploadStatus: uploadStatus, size: upload.fileSize)]
+                case .video:
+                    let thumbnail = upload.videoThumbnailURL ?? URL(string: "about:blank")!
+                    return [Attachment(id: id, thumbnail: thumbnail, full: upload.localURL, type: .video, mimeType: upload.mimeType, fullUploadStatus: uploadStatus, size: upload.fileSize)]
+                case .audio, .file:
+                    return []
+                }
+            }
             guard innerMessage.messageType == kMessageTypeFiletransfer,
                 let fileInfo = fileInfo,
                 (fileInfo.downloadState as DownloadState.RawValue) == DownloadState.complete.rawValue,
@@ -3243,6 +3235,13 @@ class ChatViewMessage: ExyteChat.Message {
     }
     override var recording: Recording? {
         get {
+            //isaCloud: a voice message on its way is played from its own copy
+            if let upload = pendingUpload {
+                guard upload.kind == .audio else {
+                    return nil
+                }
+                return Recording(duration: upload.audioDuration, url: upload.localURL, mimeType: upload.mimeType, size: upload.fileSize)
+            }
             guard innerMessage.messageType == kMessageTypeFiletransfer,
                 let fileInfo = fileInfo,
                 (fileInfo.downloadState as DownloadState.RawValue) == DownloadState.complete.rawValue,
@@ -3301,6 +3300,16 @@ class ChatViewMessage: ExyteChat.Message {
     func adopt(_ saved: MLMessage) {
         innerMessage = ObservableKVOWrapper(saved)
         isPending = false
+        //isaCloud: an attachment that was saved takes its file info, as a message loaded from the database does (see init)
+        pendingUpload = nil
+        if saved.messageType == kMessageTypeFiletransfer {
+            fileInfo = ObservableKVOWrapper(saved.fileInfo)
+            fileInfo?.objectWillChange
+                .sink { [weak self] _ in
+                    self?.objectWillChange.send()
+                }
+                .store(in: &subscriptions)
+        }
         //isaCloud: the pending message was built before the id of the quoted media was saved: its thumbnail and author are looked up again now
         loadQuoteOriginal(of: saved)
         observeInnerMessage()
@@ -3338,6 +3347,30 @@ class ChatViewMessage: ExyteChat.Message {
         pending.isPending = true
         return pending
     }
+    /// isaCloud: the attachment on its way (see PendingUpload and PendingUploadQueue): not in the database yet, shown with its own copy and the spinner.
+    /// Its id is made of the upload, and adopt(_:) gives it the saved message when the upload is sent.
+    static func pendingUpload(_ upload: PendingUpload, to contact: MLContact, ownJid: String) -> ChatViewMessage {
+        let message = MLMessage()
+        message.accountID = contact.accountID
+        message.buddyName = contact.contactJid
+        message.inbound = false
+        message.actualFrom = contact.isMuc ? contact.accountNickInGroup : ownJid
+        if contact.isMuc {
+            message.occupantId = DataLayer.sharedInstance().getOwnOccupantId(forMuc: contact.contactJid, onAccountID: contact.accountID) ?? UUID().uuidString
+        }
+        message.messageText = ""
+        message.messageType = kMessageTypeText
+        message.isSticker = upload.isSticker
+        message.encrypted = contact.isEncrypted && !upload.plain
+        message.timestamp = Date()
+        message.reactions = []      //the list reads them on every comparison of messages
+        let bubble = ChatViewMessage(message)
+        bubble.id = "pending|\(upload.id.uuidString)"
+        bubble.isPending = true
+        bubble.pendingUpload = upload
+        upload.owner = bubble
+        return bubble
+    }
     /// isaCloud: true only while the message is on its way (adopt(_:) clears it); the id keeps its "pending|" prefix for the rest of the session, so it
     /// cannot be used to tell
     var isPending = false
@@ -3347,6 +3380,444 @@ class ChatViewMessage: ExyteChat.Message {
     }
     public var description: String {
         return "ChatViewMessage<\(String(describing:self.innerMessage))>"
+    }
+}
+
+/// isaCloud: an attachment (photo, GIF, sticker, video, voice message or file) that is on its way. The file is a copy of the picked one, in a folder
+/// of its own, so it stays while the upload runs (the picked file may go away after the send). The chat shows it at once (see
+/// ChatViewMessage.pendingUpload) and PendingUploadQueue prepares, uploads and sends it. Memory only: closing the app loses it.
+final class PendingUpload {
+    enum Kind: Equatable {
+        case image, gif, video, audio, file
+    }
+
+    enum State: Equatable {
+        case preparing
+        case uploading
+        case waitingForConnection
+        case failed(reason: String, canResend: Bool)
+    }
+
+    let id: UUID
+    let accountID: NSNumber
+    let contact: MLContact
+    let contactJid: String
+    /// sent without encryption this time only (see askToSendWithoutEncryption)
+    let plain: Bool
+    let isSticker: Bool
+    /// a gallery or camera video, converted to 480p before the upload
+    let convertsVideo: Bool
+    let kind: Kind
+    /// the copy of the picked file, in folderURL
+    let localURL: URL
+    let folderURL: URL
+    let filename: String
+    let mimeType: String
+    let fileSize: Int
+    /// the file that goes up: the compressed or converted copy in folderURL, or localURL when nothing was reduced
+    var preparedURL: URL?
+    var videoThumbnailURL: URL?
+    var audioDuration: Double = 0
+    var attempts = 0
+    var firstAttemptAt: Date?
+    var cancelled = false
+    /// the bubble that shows this upload (weak: the bubble holds the upload)
+    weak var owner: ChatViewMessage?
+
+    var state: State = .preparing {
+        didSet {
+            owner?.objectWillChange.send()
+        }
+    }
+
+    /// the reason and whether "Resend" is offered, when the upload failed; nil while it is on its way
+    var failure: (reason: String, canResend: Bool)? {
+        if case .failed(let reason, let canResend) = state {
+            return (reason, canResend)
+        }
+        return nil
+    }
+
+    private init(id: UUID, accountID: NSNumber, contact: MLContact, plain: Bool, isSticker: Bool, convertsVideo: Bool, kind: Kind, localURL: URL, folderURL: URL, filename: String, mimeType: String, fileSize: Int) {
+        self.id = id
+        self.accountID = accountID
+        self.contact = contact
+        self.contactJid = contact.contactJid
+        self.plain = plain
+        self.isSticker = isSticker
+        self.convertsVideo = convertsVideo
+        self.kind = kind
+        self.localURL = localURL
+        self.folderURL = folderURL
+        self.filename = filename
+        self.mimeType = mimeType
+        self.fileSize = fileSize
+    }
+
+    /// Copies the picked file into a folder of its own (the caller has the security scope of the file open). Nil when the copy fails.
+    static func make(copying source: URL, contact: MLContact, isSticker: Bool, convertsVideo: Bool, plain: Bool) -> PendingUpload? {
+        let id = UUID()
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("isaCloud-pending-uploads", isDirectory: true)
+            .appendingPathComponent(id.uuidString, isDirectory: true)
+        let copy = folder.appendingPathComponent(source.lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: source, to: copy)
+        } catch {
+            DDLogError("Pending upload: could not copy the file: \(error.localizedDescription)")
+            try? FileManager.default.removeItem(at: folder)
+            return nil
+        }
+        let type = UTType(filenameExtension: copy.pathExtension)
+        let size = ((try? FileManager.default.attributesOfItem(atPath: copy.path))?[.size] as? NSNumber)?.intValue ?? 0
+        return PendingUpload(id: id, accountID: contact.accountID, contact: contact, plain: plain, isSticker: isSticker, convertsVideo: convertsVideo, kind: kind(of: type, convertsVideo: convertsVideo), localURL: copy, folderURL: folder, filename: copy.lastPathComponent, mimeType: type?.preferredMIMEType ?? "application/octet-stream", fileSize: size)
+    }
+
+    private static func kind(of type: UTType?, convertsVideo: Bool) -> Kind {
+        if convertsVideo {
+            return .video
+        }
+        guard let type else {
+            return .file
+        }
+        if type.conforms(to: .gif) {
+            return .gif
+        }
+        if type.conforms(to: .image) {
+            return .image
+        }
+        if type.conforms(to: .movie) {
+            return .video
+        }
+        if type.conforms(to: .audio) {
+            return .audio
+        }
+        return .file
+    }
+
+    /// Removes the folder of the copies (the file is not sent or was sent)
+    func cleanup() {
+        try? FileManager.default.removeItem(at: folderURL)
+    }
+}
+
+/// isaCloud: the attachments on their way (see PendingUpload), one chat after the other and in the order they were sent. Each one is
+/// prepared (compressed as before), checked against the server limit, waits for the account to be ready, is uploaded and then sent as the file
+/// message. A connection problem is tried again by itself (the waits below, up to 30 minutes); a refusal of the server is not, and the bubble
+/// keeps "!" with "Resend" (not for a file that is too large) and "Delete". Memory only: an upload is lost when the app is closed.
+@MainActor
+final class PendingUploadQueue {
+    static let shared = PendingUploadQueue()
+    /// posted when an attachment was uploaded and saved: userInfo "bubble" (ChatViewMessage) and "message" (MLMessage). See ChatView.
+    static let finishedNotification = Notification.Name("isaCloudPendingUploadFinished")
+    /// how long an attachment keeps trying on a connection problem, counted from its first attempt
+    private static let retryLimit: TimeInterval = 30 * 60
+    /// the waits between the attempts, in seconds; then 30 seconds each time
+    private static let retryDelays: [UInt64] = [2, 5, 10, 20, 30]
+
+    /// the attachments not finished (the failed ones too: they wait for "Resend" or "Delete"), in the order they were made
+    private var uploads: [ChatViewMessage] = []
+    /// per chat: the attachments waiting their turn; the first is the one on its way. No entry while nothing runs for that chat.
+    private var turns: [String: [ChatViewMessage]] = [:]
+
+    private init() {
+    }
+
+    /// The attachments of a chat that are not finished, to show them again when the chat opens
+    func pending(forAccountID accountID: NSNumber, jid: String) -> [ChatViewMessage] {
+        return uploads.filter { $0.pendingUpload?.accountID == accountID && $0.pendingUpload?.contactJid == jid }
+    }
+
+    /// Puts the attachment in the line of its chat and starts the line if nothing runs for the chat
+    func start(_ bubble: ChatViewMessage) {
+        guard let upload = bubble.pendingUpload, !upload.cancelled else {
+            return
+        }
+        if !uploads.contains(where: { $0 === bubble }) {
+            uploads.append(bubble)
+        }
+        if upload.firstAttemptAt == nil {
+            upload.firstAttemptAt = Date()
+        }
+        let key = Self.key(of: upload)
+        if turns[key] != nil {
+            if turns[key]?.contains(where: { $0 === bubble }) != true {
+                turns[key]?.append(bubble)
+            }
+            return
+        }
+        turns[key] = [bubble]
+        Task {
+            await self.runChat(key)
+        }
+    }
+
+    /// Sends the attachment again after a failure: the attempts start over (the compressed copy is kept when it is still there)
+    func resend(_ bubble: ChatViewMessage) {
+        guard let upload = bubble.pendingUpload, !upload.cancelled, upload.failure?.canResend == true else {
+            return
+        }
+        upload.attempts = 0
+        upload.firstAttemptAt = Date()
+        upload.state = .waitingForConnection
+        start(bubble)
+    }
+
+    /// Takes the attachment out: nothing is sent for it, and its copies are removed (an upload on its way sends nothing when it ends)
+    func remove(_ bubble: ChatViewMessage) {
+        guard let upload = bubble.pendingUpload else {
+            return
+        }
+        upload.cancelled = true
+        uploads.removeAll(where: { $0 === bubble })
+        turns[Self.key(of: upload)]?.removeAll(where: { $0 === bubble })
+        upload.cleanup()
+    }
+
+    private static func key(of upload: PendingUpload) -> String {
+        return "\(upload.accountID)|\(upload.contactJid)"
+    }
+
+    /// Runs the line of one chat, one attachment after the other, inside a background task (it goes on for a few seconds when the app is left)
+    private func runChat(_ key: String) async {
+        let backgroundTask = PendingUploadBackgroundTask()
+        backgroundTask.identifier = UIApplication.shared.beginBackgroundTask(withName: "isaCloud.pending-upload") {
+            backgroundTask.end()
+        }
+        while let next = turns[key]?.first {
+            await run(next)
+            turns[key]?.removeAll(where: { $0 === next })
+        }
+        turns[key] = nil
+        backgroundTask.end()
+    }
+
+    /// One attachment: prepare, check the limit, wait for the account, upload, send. Ends with the send or with a failure (which stays in uploads).
+    private func run(_ bubble: ChatViewMessage) async {
+        guard let upload = bubble.pendingUpload, !upload.cancelled else {
+            return
+        }
+        let preparedIsThere = upload.preparedURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        if !preparedIsThere {
+            upload.state = .preparing
+            await prepare(upload)
+            if upload.cancelled {
+                return
+            }
+        }
+        //the file that goes up is checked against the server limit first, so nobody waits for an upload the server will refuse
+        let uploadLimit = MLXMPPManager.sharedInstance().getEnabledAccount(forID: upload.accountID)?.connectionProperties.uploadSize ?? 0
+        if uploadLimit > 0, let prepared = upload.preparedURL,
+           let bytes = (try? FileManager.default.attributesOfItem(atPath: prepared.path)[.size] as? NSNumber)?.int64Value,
+           bytes > Int64(uploadLimit) {
+            DDLogInfo("Pending upload: not uploaded, \(bytes) bytes, server upload limit \(uploadLimit) bytes")
+            fail(bubble, reason: Self.tooLargeNotice(isVideo: upload.kind == .video, limit: uploadLimit), canResend: false)
+            return
+        }
+        while true {
+            guard let account = await readyAccount(for: bubble), let prepared = upload.preparedURL else {
+                return
+            }
+            upload.state = .uploading
+            upload.attempts += 1
+            //plain = sent without encryption this time only (see askToSendWithoutEncryption); the chat keeps its setting
+            let encrypted = upload.contact.isEncrypted && !upload.plain
+            DDLogInfo("Pending upload: attempt \(upload.attempts)")
+            do {
+                let (url, mimeType, size) = try await MLFiletransfer.uploadFile(prepared, onAccount: account, withEncryption: encrypted)
+                guard !upload.cancelled else {
+                    return
+                }
+                guard let sent = MLXMPPManager.sharedInstance().sendMessageAndAddToHistory(message: url, havingType: kMessageTypeFiletransfer, toContact: upload.contact, isEncrypted: encrypted, uploadInfo: ["mimeType": mimeType, "size": size, "isSticker": upload.isSticker]) else {
+                    DDLogError("Pending upload: the file is uploaded but the message could not be saved")
+                    fail(bubble, reason: Self.connectionText, canResend: true)
+                    return
+                }
+                uploads.removeAll(where: { $0 === bubble })
+                NotificationCenter.default.post(name: Self.finishedNotification, object: nil, userInfo: ["bubble": bubble, "message": sent as Any])
+                upload.cleanup()
+                return
+            } catch {
+                if !Self.isTransient(error) {
+                    let reason = Self.isTooLarge(error) ? Self.tooLargeNotice(isVideo: upload.kind == .video, limit: account.connectionProperties.uploadSize) : Self.refusalText(error)
+                    fail(bubble, reason: reason, canResend: !Self.isTooLarge(error))
+                    return
+                }
+                let elapsed = Date().timeIntervalSince(upload.firstAttemptAt ?? Date())
+                if elapsed > Self.retryLimit {
+                    fail(bubble, reason: Self.connectionText, canResend: true)
+                    return
+                }
+                let index = upload.attempts - 1
+                let seconds: UInt64 = index < Self.retryDelays.count ? Self.retryDelays[index] : 30
+                DDLogInfo("Pending upload: attempt \(upload.attempts) failed (\(error.localizedDescription)), trying again in \(seconds) s")
+                upload.state = .waitingForConnection
+                guard await sleep(seconds, upload) else {
+                    return
+                }
+            }
+        }
+    }
+
+    /// Waits until the account of the chat is ready to upload (bound and with an upload server). Nil when the attachment stops here: the
+    /// account is gone (a failure, no resend), the time is over (a failure with resend), or the attachment was removed.
+    private func readyAccount(for bubble: ChatViewMessage) async -> xmpp? {
+        guard let upload = bubble.pendingUpload else {
+            return nil
+        }
+        while !upload.cancelled {
+            guard let account = MLXMPPManager.sharedInstance().getEnabledAccount(forID: upload.accountID) else {
+                fail(bubble, reason: NSLocalizedString("The account of this chat is not available.", comment: "notice of a file on its way when the account of its chat is not available (removed or disabled)"), canResend: false)
+                return nil
+            }
+            if account.accountState.rawValue >= xmppState.stateBound.rawValue && account.connectionProperties.uploadServer != nil {
+                return account
+            }
+            if Date().timeIntervalSince(upload.firstAttemptAt ?? Date()) > Self.retryLimit {
+                fail(bubble, reason: Self.connectionText, canResend: true)
+                return nil
+            }
+            upload.state = .waitingForConnection
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        return nil
+    }
+
+    /// Waits the seconds, a second at a time; false when the attachment was removed meanwhile
+    private func sleep(_ seconds: UInt64, _ upload: PendingUpload) async -> Bool {
+        for _ in 0..<seconds {
+            if upload.cancelled {
+                return false
+            }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        return !upload.cancelled
+    }
+
+    /// The compression of the photo or video, as the upload did before (a video is converted to 480p, a photo may be resized); the copy that
+    /// goes up is moved to the folder of the attachment, and the folder of the compressor is removed
+    private func prepare(_ upload: PendingUpload) async {
+        //the bubble shows the picture of the video and the length of the audio from the original copy, before the (possibly long) conversion
+        if upload.kind == .video && upload.videoThumbnailURL == nil {
+            upload.videoThumbnailURL = await Self.thumbnail(of: upload.localURL, folder: upload.folderURL)
+        }
+        if upload.kind == .audio && upload.audioDuration == 0 {
+            upload.audioDuration = (try? await AVURLAsset(url: upload.localURL).load(.duration))?.seconds ?? 0
+        }
+        upload.owner?.objectWillChange.send()
+        var fileToSend = upload.localURL
+        if upload.convertsVideo {
+            let (convertedUrl, _) = await MLFiletransfer.compressVideoFileIfNeeded(upload.localURL)
+            fileToSend = convertedUrl ?? upload.localURL
+        } else if !upload.isSticker && MLFiletransfer.imageFileNeedsCompression(upload.localURL) {
+            fileToSend = await MLFiletransfer.compressImageFileIfNeeded(upload.localURL)
+        } else if !upload.isSticker {
+            MLFiletransfer.logFileNotReduced(upload.localURL)
+        }
+        if fileToSend == upload.localURL {
+            upload.preparedURL = upload.localURL
+        } else {
+            let target = upload.folderURL.appendingPathComponent("prepared-" + fileToSend.lastPathComponent)
+            do {
+                try FileManager.default.moveItem(at: fileToSend, to: target)
+                upload.preparedURL = target
+                let compressorFolder = fileToSend.deletingLastPathComponent()
+                if compressorFolder != upload.folderURL {
+                    try? FileManager.default.removeItem(at: compressorFolder)
+                }
+            } catch {
+                DDLogError("Pending upload: could not move the prepared file: \(error.localizedDescription)")
+                upload.preparedURL = fileToSend
+            }
+        }
+    }
+
+    /// A still picture of the video (its first frame, turned as the video is), a JPEG in the folder of the attachment; nil on failure
+    private static func thumbnail(of video: URL, folder: URL) async -> URL? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video))
+        generator.appliesPreferredTrackTransform = true
+        do {
+            let (cgImage, _) = try await generator.image(at: .zero)
+            guard let data = UIImage(cgImage: cgImage).jpegData(compressionQuality: 0.8) else {
+                return nil
+            }
+            let target = folder.appendingPathComponent("thumbnail.jpg")
+            try data.write(to: target)
+            return target
+        } catch {
+            DDLogError("Pending upload: no thumbnail for the video: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// Stops the attachment with a failure. The copies stay while the bubble is there (it is drawn from them); "Delete" removes them.
+    private func fail(_ bubble: ChatViewMessage, reason: String, canResend: Bool) {
+        guard let upload = bubble.pendingUpload else {
+            return
+        }
+        DDLogError("Pending upload failed (resend \(canResend)): \(reason)")
+        upload.state = .failed(reason: reason, canResend: canResend)
+    }
+
+    /// Whether a failed upload is worth another try by itself: a connection problem (no network, the account reconnecting, a timeout, a server
+    /// that is busy or not there now). A refusal of the server (too large, forbidden, not found) is not: trying again does not help.
+    static func isTransient(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain {
+            return true
+        }
+        if nsError.domain == "HTTP" {
+            return nsError.code >= 500 || nsError.code == 408 || nsError.code == 429
+        }
+        if nsError.domain == "MonalError" && nsError.code == 0 {
+            return (nsError.userInfo["isaCloudTransient"] as? Bool) == true
+        }
+        return false
+    }
+
+    /// The server refused the file for its size (xmpp.m code 1, or HTTP 413)
+    private static func isTooLarge(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        return (nsError.domain == "MonalError" && nsError.code == 1) || (nsError.domain == "HTTP" && nsError.code == 413)
+    }
+
+    private static var connectionText: String {
+        return NSLocalizedString("The file could not be sent because the connection failed. Tap Resend to try again.", comment: "reason of a file on its way that failed because of the connection (the message menu shows it, with Resend)")
+    }
+
+    private static func refusalText(_ error: Error) -> String {
+        let nsError = error as NSError
+        if nsError.domain == "MonalError" || nsError.domain == "HTTP" {
+            return String(format: NSLocalizedString("The server refused the file: %@", comment: "reason of a file on its way that the server refused; %@ is the reason the server gave"), nsError.localizedDescription)
+        }
+        return nsError.localizedDescription
+    }
+
+    /// The text of a file that is larger than the server limit (the same texts as before the attachments went to the chat bubble)
+    private static func tooLargeNotice(isVideo: Bool, limit: Int) -> String {
+        if limit > 0 {
+            let limitText = MLFiletransfer.serverLimitText(forBytes: limit)
+            return isVideo
+                ? String(format: NSLocalizedString("This video is larger than the server limit (%@).", comment: "notice above the input when the server refuses a video for its size; %@ is the limit; trying again does not help"), limitText)
+                : String(format: NSLocalizedString("This file is larger than the server limit (%@).", comment: "notice above the input when the server refuses a file for its size; %@ is the limit; trying again does not help"), limitText)
+        }
+        return isVideo
+            ? NSLocalizedString("This video is larger than the server limit.", comment: "notice above the input when the server refuses a video for its size and the limit is not known; trying again does not help")
+            : NSLocalizedString("This file is larger than the server limit.", comment: "notice above the input when the server refuses a file for its size and the limit is not known; trying again does not help")
+    }
+}
+
+/// isaCloud: the UIKit background task of the attachments on their way; ended once (by the queue, or by the expiration handler)
+private final class PendingUploadBackgroundTask {
+    var identifier: UIBackgroundTaskIdentifier = .invalid
+
+    func end() {
+        guard identifier != .invalid else {
+            return
+        }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
     }
 }
 

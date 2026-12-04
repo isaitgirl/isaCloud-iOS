@@ -6030,7 +6030,21 @@ static NSLock* isaCloudTimeoutsLock(void)
             if(tooLarge)
                 completion(nil, [NSError errorWithDomain:@"MonalError" code:1 userInfo:@{NSLocalizedDescriptionKey: [HelperTools extractXMPPError:error withDescription:NSLocalizedString(@"Upload Error", @"")]}]);
             else
-                completion(nil, error == nil ? [NSError errorWithDomain:@"MonalError" code:0 userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"Upload Error: your account got disconnected while requesting upload slot", @"")}] : [NSError errorWithDomain:@"MonalError" code:0 userInfo:@{NSLocalizedDescriptionKey: [HelperTools extractXMPPError:error withDescription:NSLocalizedString(@"Upload Error", @"")]}]);
+            {
+                //isaCloud: the chat tries the upload again by itself when the cause is temporary (the connection, or a server that is busy or
+                //not there now). The mark goes in userInfo; the text and the code stay as they are (see PendingUpload.isTransient in ChatView.swift)
+                BOOL transient = error == nil || [[error findFirst:@"error@type"] isEqualToString:@"wait"];
+                for(NSString* condition in @[@"service-unavailable", @"remote-server-timeout", @"remote-server-not-found", @"internal-server-error", @"resource-constraint", @"recipient-unavailable"])
+                {
+                    if([error findFirst:@"error/{urn:ietf:params:xml:ns:xmpp-stanzas}%@", condition] != nil)
+                        transient = YES;
+                }
+                NSMutableDictionary* userInfo = [NSMutableDictionary new];
+                userInfo[NSLocalizedDescriptionKey] = error == nil ? NSLocalizedString(@"Upload Error: your account got disconnected while requesting upload slot", @"") : [HelperTools extractXMPPError:error withDescription:NSLocalizedString(@"Upload Error", @"")];
+                if(transient)
+                    userInfo[@"isaCloudTransient"] = @YES;
+                completion(nil, [NSError errorWithDomain:@"MonalError" code:0 userInfo:userInfo]);
+            }
         }
     }];
 }
