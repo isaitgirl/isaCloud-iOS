@@ -61,7 +61,14 @@ A conta supervisionada pode estar em mais de um círculo (ex.: família da mãe 
 
 ## 3. O que muda no servidor
 
-No `mod_isacloud_circles` (ou num `mod_isacloud_supervision` que dependa dele):
+**Onde fica (decidido em 04/12/2026):** num módulo novo, `mod_isacloud_supervision`, que depende do `mod_isacloud_circles`. Motivos: o módulo dos círculos já é grande (cerca de 1.360 linhas); a trava mexe em todo o tráfego da conta e é outro assunto; o módulo à parte liga por host e sai da configuração sem tocar nos círculos, que já estão em produção; os testes ficam separados.
+
+O `mod_isacloud_circles` ganha só **pontos de extensão** (família de eventos `isacloud-circles/`, separada dos eventos de métricas), que não mudam nada enquanto ninguém os ouve:
+- vetos: `pre-create`, `pre-leave`, `pre-remove`, `pre-delete`, `pre-transfer`, `pre-invite-existing` (comando e menu da sala) e `pre-invite-new`, este podendo acrescentar dados ao convite (`additional_data`);
+- extensão: `layout` (campos a mais nos formulários, como o `supervised` do `#invite`), `member-attrs` (atributos a mais no `<member>`), `joined-by-invite` (pessoa entrou por convite, com os dados do convite) e `changed` (círculo mudou ou foi apagado, para refazer o cache);
+- função exportada `circle_peers(username)`: membros e salas dos círculos da conta (base da lista de permitidos).
+
+No `mod_isacloud_supervision`:
 
 - **Store** `isacloud_supervision` (keyval): usuário → `{ guardian, circle, since }`.
 - **Lista de permitidos** em cache por conta (membros dos círculos + salas + lista fixa), refeita quando um círculo muda (o módulo já dispara eventos para isso).
@@ -69,7 +76,7 @@ No `mod_isacloud_circles` (ou num `mod_isacloud_supervision` que dependa dele):
 - **Entrada:** ganchos `message/*`, `presence/*` e `iq/*` destinados à conta, com prioridade alta: remetente fora da lista é descartado como se a conta não existisse.
 - **Salas:** a entrada numa sala é presença para o JID da sala, então já cai na regra de saída (só salas dos seus círculos). A descoberta de canais (disco items do componente) também.
 - **Convites:** a conta supervisionada não cria convites (`#invite`, `#invite-existing`, o convite do `mod_invites` "Convidar para o isaCloud", o menu de convidar da sala) nem círculos.
-- **Registro:** o convite de pessoa nova já leva dados extras em `invites.create_account(...)`; acrescentar `isacloud_supervised = true`, e o gancho `user-registered` grava a supervisão junto com a entrada no círculo.
+- **Registro:** pelo `pre-invite-new`, o convite de pessoa nova leva `isacloud_supervised = true` nos dados extras; pelo `joined-by-invite`, a supervisão é gravada junto com a entrada no círculo.
 - **Contrato** (`urn:xmpp:isacloud:circle:0`, versão nova, combinada com o Android):
   - disco#info: feature `...#supervision`;
   - leitura: `<member jid='…' supervised='true'/>` (os membros veem o selo; a própria conta vê quem é a responsável);
@@ -78,7 +85,7 @@ No `mod_isacloud_circles` (ou num `mod_isacloud_supervision` que dependa dele):
 - **Bloqueios da própria conta:** `leave` do círculo de origem recusado; exclusão da conta pelo cliente (XEP-0077 `<remove/>`) recusada.
 - **Testes** no Docker (`circles/teste/run.sh`): envio e recebimento bloqueados, sala de fora, convite de fora, federação, vCard, saída do círculo de origem e exclusão da conta recusadas, apagar círculo com supervisionada.
 
-O `mod_firewall` já está instalado e conseguiria parte disso com regras, mas a lista de permitidos depende dos círculos; dentro do módulo dos círculos fica mais simples de manter e de testar.
+O `mod_firewall` já está instalado e conseguiria parte disso com regras, mas a lista de permitidos depende dos círculos; num módulo junto dos círculos fica mais simples de manter e de testar.
 
 ## 4. O que muda nos apps (iOS e Android no mesmo dia)
 
@@ -99,7 +106,7 @@ A função vai na direção dessas regras (vínculo com uma pessoa responsável 
 
 - Servidor: a maior parte (ganchos de entrada e saída, store, comandos, testes). É o equivalente a uma etapa grande dos círculos.
 - Apps: pequeno a médio (um campo no convite, um selo, uma linha em Configurações, esconder quatro entradas e um texto de erro).
-- Pode sair em fases: **1** servidor (criação supervisionada, trava, comandos); **2** apps.
+- Pode sair em fases: **0** pontos de extensão no `mod_isacloud_circles` (sem efeito sozinhos); **1** o `mod_isacloud_supervision` (criação supervisionada, trava, comandos); **2** apps.
 
 ## 7. Decisões (04/12/2026)
 
