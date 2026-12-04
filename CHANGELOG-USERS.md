@@ -14,6 +14,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 
 ### Correções
 - 🛠️ Mais estabilidade quando o iPhone está atualizando outros apps: o isaCloud segue firme em segundo plano.
+- 🔋 Quando o iPhone está carregando e o isaCloud trabalha em segundo plano, ele agora termina na hora certa, sem tropeços.
 
 ## Build 143 · 02/12/2026
 

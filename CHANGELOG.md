@@ -4,7 +4,7 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ## Próximo build
 
-Ainda não enviado (branch `fix/c43-push-atrasado`).
+Ainda não enviado (C43 mesclado no PR 112; C28 na branch `fix/c28-desligamento-sem-fila`).
 
 ### Corrigido
 - **C43: `0xdead10cc` no push de fundo durante a atualização de apps do iOS** (`docs/analises-crashes.md`). Com o app estrangulado pelo iOS, o `didReceiveRemoteNotification` chegou 30 s depois do push e a gravação da IPC levou 22 s; o timer do `WAKEUP_TIMEOUT` só era armado depois disso e o iOS suspendeu o app reconectando, com o `locks/MainApp` travado.
@@ -12,6 +12,11 @@ Ainda não enviado (branch `fix/c43-push-atrasado`).
   - Antes do `connectIfNecessary`, o app não conecta se o timer já encerrou o acorde ou se passou do limite (`timeout - MIN(5 s, timeout/2)`, `ISACLOUD_WAKEUP_MIN_CONNECT_TIME`); o log diz quanto tempo levou ("isaCloud C43: wakeup ... connecting after Ns").
   - A espera pela extensão não grava mais `Monal.disconnectAll` na IPC depois de o timer congelar o app.
   - `backgroundTimeRemaining` não serve para isso: nos acordes de fundo ele vale `DBL_MAX` (log de 04/12).
+- **C28: `0xdead10cc` com a thread principal presa em `disconnectAll` quando uma tarefa de fundo expira** (`docs/analises-crashes.md`, 6 relatórios de 17/11 a 04/12, builds 113 a 143).
+  - `disconnectWithStreamError:` não salva mais o estado na thread de quem chamou (desde o build 109): com um acúmulo de stanzas, a `receiveQueue` abria uma transação por stanza sem parar e essa gravação nunca pegava a trava. O caminho conectado salva dentro da `receiveQueue` (`closeSocket`); o atalho de conta desconectada salva se a conta não estiver congelada.
+  - `closeSocket` salva o estado dentro da `receiveQueue`, não antes de despachar para ela.
+  - `-[MLSQLite idWriteTransaction:]`: o aviso de transação acima de 2 s formata a pilha (símbolos resolvidos) na fila `im.isacloud.sqlite.lockstats`, não com a trava de escrita presa (mesma técnica do C41).
+  - Fora do alcance: uma única transação lenta ou presa na rede quando a tarefa expira (24/11 e 29/11) continua possível.
 
 ## 0.0.1 (build 143) — 02/12/2026
 

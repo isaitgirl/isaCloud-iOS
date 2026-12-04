@@ -576,8 +576,16 @@ static dispatch_queue_t _isaCloudLockStatsQueue(void);
     id retval = operations();
 #if !TARGET_OS_SIMULATOR
     NSDate* endTime = [NSDate date];
-    if([endTime timeIntervalSinceDate:startTime] > 2.0)
-        showErrorOnAlpha(nil, @"Write transaction blocking took %fs (longer than 2.0s): %@", (double)[endTime timeIntervalSinceDate:startTime], [NSThread callStackSymbols]);
+    double isaCloudBlockedSeconds = [endTime timeIntervalSinceDate:startTime];
+    if(isaCloudBlockedSeconds > 2.0)
+    {
+        //isaCloud: C28, formatting callStackSymbols resolves the symbols (dladdr), which is slow and used to run here with the write
+        //lock still held (and inside an outer transaction it still would after endWriteTransaction): capture cheaply, format elsewhere
+        NSArray* isaCloudStack = [NSThread callStackSymbols];
+        dispatch_async(_isaCloudLockStatsQueue(), ^{
+            showErrorOnAlpha(nil, @"Write transaction blocking took %fs (longer than 2.0s): %@", isaCloudBlockedSeconds, isaCloudStack);
+        });
+    }
 #endif
     [self endWriteTransaction];
     return retval;
