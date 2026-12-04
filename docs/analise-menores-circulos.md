@@ -118,3 +118,13 @@ A função vai na direção dessas regras (vínculo com uma pessoa responsável 
 6. **Selo "supervisionada":** visto por todos do círculo.
 7. **Permitidos fora dos círculos:** só `reports@isacloud.im`.
 8. **Checagem jurídica:** a Isadora decidiu que não precisa.
+
+## 8. Fase 1 no servidor (04/12/2026)
+
+Implementada e testada no Docker, sem implantação, no repositório isacloud-custom-plugins: branches `feature/circulos-pontos-de-extensao` (pontos de extensão) e `feature/supervisao` (módulo, ver `supervision/README.md`). O que a revisão acrescentou ao desenho:
+
+- **Trava também pelo remetente:** o servidor tem `mod_rest` e `mod_post_msg`, que mandam stanzas por HTTP sem passar pelo app; por isso qualquer stanza com remetente supervisionado para destino não permitido é descartada, inclusive para a federação. Isso também impede que o status online chegue a um ex-colega que ficou no roster depois de sair do círculo com "manter contatos".
+- **Avatar por HTTP:** o `mod_http_avatar` e o `mod_http_pep_avatar` serviam a foto de qualquer conta por URL; nas nossas cópias, a conta supervisionada não mostra avatar.
+- **Nem admin nem dona:** a supervisionada não pode ser promovida a admin nem receber a posse, nem por transferência nem por herança (dois pontos de extensão novos nos círculos: `pre-set-role` e `can-own`). Se só restarem supervisionadas num círculo cuja dona saiu ou foi apagada, o círculo é apagado.
+- **Gravação no registro:** se gravar a supervisão falhar, a conta recém-criada é apagada (nunca nasce livre).
+- **Lista de permitidos:** aceita domínios; na implantação entram os hosts de upload.
