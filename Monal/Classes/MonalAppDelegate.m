@@ -80,6 +80,9 @@
 #define REDUCED_BGPROCESS_GRACEFUL_TIMEOUT   5.0
 #define REDUCED_WAKEUP_TIMEOUT               5.0
 
+//isaCloud: C43, a wakeup that took longer than (wakeup timeout - MIN(this, wakeup timeout / 2)) before connecting doesn't connect anymore
+#define ISACLOUD_WAKEUP_MIN_CONNECT_TIME     5.0
+
 typedef void (^pushCompletion)(UIBackgroundFetchResult result);
 typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     MLGracefulTimeoutTypeNormal,
@@ -2123,29 +2126,18 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     //the connection for a few seconds to allow message receipts to come in instead of triggering the appex
     
     NSString* completionId = [[NSUUID UUID] UUIDString];
+    CFAbsoluteTime isaCloudWakeupStart = CFAbsoluteTimeGetCurrent();
+    double isaCloudWakeupTimeout = [self getGracefulTimeoutFor:MLGracefulTimeoutTypeWakeup];
     DDLogInfo(@"got incomingWakeupWithCompletionHandler with ID %@", completionId);
     [HelperTools isaCloudSpin:@"background push woke the app (%@)", completionId];
     
-    //only proceed with handling wakeup if the NotificationServiceExtension is not running
-    [MLProcessLock lock];
-    [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-    if([MLProcessLock checkRemoteRunning:@"NotificationServiceExtension"])
-    {
-        DDLogInfo(@"NotificationServiceExtension is running, waiting for its termination");
-        [MLProcessLock waitForRemoteTermination:@"NotificationServiceExtension" withLoopHandler:^{
-            [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-        }];
-    }
-    
-    //don't use *self* connectIfNecessary] because we already have a background task here
-    //that gets stopped once we call the completionHandler
-    [[MLXMPPManager sharedInstance] connectIfNecessary];
-    
+    //isaCloud: C43, arm the timer before the work that can block (process lock, IPC write, waiting for the appex):
+    //the iOS deadline is already running, so the timer must be able to shut us down even if that work takes long
     //register push completion handler and associated timer
     @synchronized(self) {
         _wakeupCompletions[completionId] = @{
             @"handler": completionHandler,
-            @"timer": createTimer([self getGracefulTimeoutFor:MLGracefulTimeoutTypeWakeup], (^{
+            @"timer": createTimer(isaCloudWakeupTimeout, (^{
                 DDLogWarn(@"### Wakeup timer triggered for ID %@ ###", completionId);
                 [self runOnMainQueue:^{
                     if([NSThread isMainThread]) [self updateBackgroundState];       //make sure we are in the correct state (only the main thread may ask UIApplication)
@@ -2229,6 +2221,50 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
         };
         DDLogInfo(@"Added timer %@ to wakeup completion list...", completionId);
     }
+    
+    //only proceed with handling wakeup if the NotificationServiceExtension is not running
+    [MLProcessLock lock];
+    [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
+    if([MLProcessLock checkRemoteRunning:@"NotificationServiceExtension"])
+    {
+        DDLogInfo(@"NotificationServiceExtension is running, waiting for its termination");
+        [MLProcessLock waitForRemoteTermination:@"NotificationServiceExtension" withLoopHandler:^{
+            //isaCloud: C43, the wakeup timer may fire while we wait here (the sleep spins the main runloop): once it froze the app,
+            //don't write to the IPC database anymore (an open write transaction in a suspended app is a 0xdead10cc)
+            BOOL isaCloudWakeupDone = NO;
+            @synchronized(self) {
+                isaCloudWakeupDone = self->_wakeupCompletions[completionId] == nil && self->_shutdownPending;
+            }
+            if(!isaCloudWakeupDone)
+                [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
+        }];
+    }
+    
+    //isaCloud: C43, the IPC write and the wait for the appex can take long when iOS starves us (seen 22 s while iOS installed app updates).
+    //If the wakeup timer already shut us down, connecting now would leave a connection running in a frozen app (0xdead10cc on locks/MainApp).
+    //If too little of the wakeup time is left, the connection can't do anything useful: let the timer do the shutdown.
+    double isaCloudElapsed = CFAbsoluteTimeGetCurrent() - isaCloudWakeupStart;
+    double isaCloudConnectDeadline = isaCloudWakeupTimeout - fmin(ISACLOUD_WAKEUP_MIN_CONNECT_TIME, isaCloudWakeupTimeout / 2.0);
+    BOOL isaCloudSkipConnect = NO;
+    @synchronized(self) {
+        if(self->_wakeupCompletions[completionId] == nil && self->_shutdownPending)
+        {
+            DDLogWarn(@"isaCloud C43: wakeup %@ already completed by its timer after %.1fs, not connecting", completionId, isaCloudElapsed);
+            isaCloudSkipConnect = YES;
+        }
+        else if(isaCloudElapsed > isaCloudConnectDeadline)
+        {
+            DDLogWarn(@"isaCloud C43: wakeup %@ needed %.1fs before connecting, too late to connect, leaving it to the wakeup timer", completionId, isaCloudElapsed);
+            isaCloudSkipConnect = YES;
+        }
+    }
+    if(isaCloudSkipConnect)
+        return;
+    DDLogInfo(@"isaCloud C43: wakeup %@ connecting after %.1fs", completionId, isaCloudElapsed);
+
+    //don't use *self* connectIfNecessary] because we already have a background task here
+    //that gets stopped once we call the completionHandler
+    [[MLXMPPManager sharedInstance] connectIfNecessary];
 }
 
 -(void) updateBackgroundState

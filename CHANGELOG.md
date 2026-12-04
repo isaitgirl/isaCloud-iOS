@@ -2,6 +2,17 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+Ainda não enviado (branch `fix/c43-push-atrasado`).
+
+### Corrigido
+- **C43: `0xdead10cc` no push de fundo durante a atualização de apps do iOS** (`docs/analises-crashes.md`). Com o app estrangulado pelo iOS, o `didReceiveRemoteNotification` chegou 30 s depois do push e a gravação da IPC levou 22 s; o timer do `WAKEUP_TIMEOUT` só era armado depois disso e o iOS suspendeu o app reconectando, com o `locks/MainApp` travado.
+  - `incomingWakeupWithCompletionHandler:` arma o timer logo no começo, antes do `MLProcessLock`, da IPC e da espera da extensão; o prazo é lido uma vez (`isaCloudWakeupTimeout`).
+  - Antes do `connectIfNecessary`, o app não conecta se o timer já encerrou o acorde ou se passou do limite (`timeout - MIN(5 s, timeout/2)`, `ISACLOUD_WAKEUP_MIN_CONNECT_TIME`); o log diz quanto tempo levou ("isaCloud C43: wakeup ... connecting after Ns").
+  - A espera pela extensão não grava mais `Monal.disconnectAll` na IPC depois de o timer congelar o app.
+  - `backgroundTimeRemaining` não serve para isso: nos acordes de fundo ele vale `DBL_MAX` (log de 04/12).
+
 ## 0.0.1 (build 143) — 02/12/2026
 
 Enviado ao TestFlight às 16:27 e instalado no `.dev` do iPhone (PRs 108, 109, 110 e 111).
