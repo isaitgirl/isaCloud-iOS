@@ -6,7 +6,7 @@ Documento para o agente (ou a pessoa) que for implementar a **conta supervisiona
 - **Porquês das decisões:** `docs/analise-menores-circulos.md`, no repositório do iOS.
 - **Servidor:** `mod_isacloud_supervision` em `isacloud-custom-plugins` (pasta `supervision/`, README com o que ele faz).
 
-**Estado em 04/12/2026:** o servidor está pronto e testado em Docker (126 casos), na `main` do `isacloud-custom-plugins`, **ainda não implantado** em `isacloud.im`. O iOS ainda não começou a parte do app (fase 2); este guia vale como especificação para os dois. **Android e iOS saem no mesmo dia**, como nos círculos.
+**Estado em 04/12/2026:** o servidor está pronto, testado em Docker (136 casos) e **implantado na srv-01** (os 7 domínios com círculos, entre eles `isacloud.im`), na `main` do `isacloud-custom-plugins`. Como nenhum app cria conta supervisionada ainda, a trava não age sobre ninguém. O iOS ainda não começou a parte do app (fase 2); este guia vale como especificação para os dois. **Android e iOS saem no mesmo dia**, como nos círculos.
 
 ## 1. O que é, em uma frase
 
@@ -105,7 +105,7 @@ Os textos estão na tabela da seção 13.6 do contrato. Dois pontos de atenção
 
 ## 7. Testes
 
-O servidor ainda **não está em produção**: até a implantação, teste contra o Prosody em Docker do `isacloud-custom-plugins/supervision/teste/` (`./run.sh` com `KEEP=1` deixa o container de pé na porta 15295; as contas e o roteiro estão no `cenario.cjs`). Depois da implantação, use as contas de teste de `isacloud.im` (poli, poli2, pipoca, luneta, pompom; senhas fora do repositório) e crie uma conta supervisionada nova pelo link. **Não use o `guest.isacloud.cc`.**
+O servidor já está em produção desde 04/12/2026. Use as contas de teste de `isacloud.im` (poli, poli2, pipoca, luneta, pompom; senhas fora do repositório) e crie uma conta supervisionada nova pelo link; ao terminar, tire a supervisão e apague a conta de teste. Para testar sem mexer na produção, há o Prosody em Docker do `isacloud-custom-plugins/supervision/teste/` (`./run.sh` com `KEEP=1` deixa o container de pé na porta 15295; as contas e o roteiro estão no `cenario.cjs`). **Não use o `guest.isacloud.cc`.**
 
 Roteiro: os casos 17 a 24 da seção 13.7 do contrato, iguais no iOS. Testar também: app reaberto offline (a linha "Conta supervisionada" vem do cache), retomada de sessão, e uma conta supervisionada que sai de um círculo que não é o de origem (as conversas com quem era só daquele círculo passam a falhar com o texto da seção 3.5).
 
