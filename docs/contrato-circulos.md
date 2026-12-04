@@ -333,3 +333,90 @@ Exemplo:
 - **Valores dos limites:** proposta inicial `max-owned` = 5, `max-members` = 20, `max-pending-invites` = 30 (convites pendentes por conta convidante, somando os círculos; a vaga volta ao aceitar, cancelar ou vencer), validade do convite = 7 dias.
 - **Revelar se a conta existe:** o `<unknown-account/>` diz a um membro se um nome de usuário existe no host. O registro já revela isso, então a proposta é manter.
 - **Nome do namespace:** ver a observação da seção 1.
+
+## 13. Extensão: conta supervisionada (`#supervision`)
+
+Escrita em 04/12/2026, com o servidor pronto (`mod_isacloud_supervision`, em `isacloud-custom-plugins`, pasta `supervision/`). Decisões em `docs/analise-menores-circulos.md`. É uma extensão do mesmo namespace: app sem suporte continua funcionando, só não mostra nem cria contas supervisionadas.
+
+Uma **conta supervisionada** (pensada para crianças) só conversa com as pessoas e as salas dos seus círculos. A trava é do servidor; o app só mostra o estado e esconde o que não vale.
+
+### 13.1. Descoberta
+
+Com a extensão ativa, o disco#info do domínio da conta tem também:
+
+```xml
+<feature var='urn:xmpp:isacloud:circle:0#supervision'/>
+```
+
+Sem essa feature, o app não mostra nada de supervisão.
+
+### 13.2. Criação (só no convite de pessoa nova)
+
+O formulário do `#invite` ganha o campo booleano opcional `supervised`. Com `supervised = true`, a conta criada pelo link já nasce supervisionada, com a **dona do círculo** como responsável.
+
+```xml
+<x xmlns='jabber:x:data' type='submit'>
+  <field var='FORM_TYPE'><value>urn:xmpp:isacloud:circle:0</value></field>
+  <field var='circle'><value>f3k9x2</value></field>
+  <field var='supervised'><value>true</value></field>
+</x>
+```
+
+- Só a **dona** (`role='owner'`) pode mandar `supervised = true`; os outros recebem `forbidden` + `<supervised/>`. O app só mostra a opção para a dona.
+- Uma conta que já existe **nunca** vira supervisionada.
+- O resto do convite (link, QR, página, registro com `preauth`) é igual ao da seção 6.3.
+
+### 13.3. Leitura
+
+Na leitura da seção 4, o `<member>` de uma conta supervisionada traz `supervised='true'`. **Só no próprio membro** (quando quem lê é a conta supervisionada) vem também `guardian`:
+
+```xml
+<!-- lido pela família -->
+<member jid='bia@isacloud.im' role='member' supervised='true'/>
+<!-- lido pela própria Bia -->
+<member jid='bia@isacloud.im' role='member' supervised='true' guardian='isadora@isacloud.im'/>
+```
+
+O app sabe que **a própria conta** é supervisionada quando o seu `<member>`, em qualquer círculo, tem `supervised='true'`. A supervisão não tem data para acabar.
+
+### 13.4. Comandos da responsável
+
+| Comando | Quem | Campos | Efeito |
+|---|---|---|---|
+| `#unsupervise` | a responsável atual | `jid` (a conta supervisionada) | a conta fica livre |
+| `#transfer-supervision` | a responsável atual | `jid`, `guardian` (nova responsável) | troca a responsável; a nova tem de estar no círculo de origem, ser deste domínio e não ser supervisionada |
+
+Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda nenhum dos dois.
+
+### 13.5. O que o servidor recusa
+
+**À conta supervisionada:** criar círculo, convidar (pessoa nova, conta existente, pelo menu da sala, e os convites do `urn:xmpp:invite`), sair do **círculo de origem**, apagar a própria conta (XEP-0077 `<remove/>`), virar admin ou dona. Ela pode trocar a senha e sair dos outros círculos.
+
+**Aos outros:** convidar a supervisionada para outro círculo (só a responsável pode), removê-la do círculo de origem, e, enquanto houver supervisão com origem num círculo, a responsável sair dele, ser removida dele ou apagá-lo.
+
+**Trava de conversa:** a supervisionada só troca mensagem, presença e iq com a própria conta, o próprio servidor, as pessoas e salas dos seus círculos e uma lista fixa do servidor (hoje `reports@isacloud.im` e o upload de arquivos). Quando ela tenta falar com outra pessoa ou entrar em outra sala, o envio volta com erro `policy-violation` + `<supervised/>`. Quem está de fora e tenta falar com ela recebe `service-unavailable`, como se a conta não existisse. O avatar dela também não aparece pelas URLs públicas de avatar.
+
+### 13.6. Erros
+
+| Condição XMPP | Elemento | Quando | Texto nos apps |
+|---|---|---|---|
+| `forbidden` | `<supervised/>` | Ação proibida para ou sobre conta supervisionada | o `<text>` do servidor (vem em pt-BR e explica o caso); sem `<text>`: "Esta conta é supervisionada e não pode fazer isso." |
+| `conflict` | `<supervised/>` | Responsável saindo, sendo removida ou apagando o círculo de origem | "Antes, tire a supervisão ou passe-a para outra pessoa." |
+| `forbidden` | `<not-guardian/>` | `#unsupervise`/`#transfer-supervision` por quem não é a responsável | "Só a responsável atual pode fazer isso." |
+| `item-not-found` | `<not-supervised/>` | A conta não é supervisionada | "Essa conta não é supervisionada." |
+| `not-acceptable` | `<guardian-not-in-circle/>` | Nova responsável fora do círculo de origem | "A nova responsável tem de estar no círculo de origem." |
+| `not-acceptable` | `<guardian-supervised/>` | Nova responsável é supervisionada | "Esta conta é supervisionada e não pode ser responsável." |
+| `not-acceptable` | `<same-guardian/>` | Nova responsável é a atual | "Essa pessoa já é a responsável." |
+| `item-not-found` | `<unknown-circle/>` | O círculo de origem não existe mais | "O círculo de origem não existe mais." |
+| `policy-violation` | `<supervised/>` | Mensagem, presença ou iq da supervisionada para fora dos círculos | "Esta conta só conversa com as pessoas dos seus círculos." |
+
+### 13.7. Casos de teste (iguais nos três lados)
+
+17. Dona cria convite com "Conta supervisionada" → registro pelo link → a leitura mostra o selo para todos e `guardian` só para a própria conta.
+18. Admin ou membro tenta criar convite supervisionado → `forbidden` + `<supervised/>` (o app nem mostra a opção para quem não é dona).
+19. Conta supervisionada: sem "Adicionar contato", "Criar grupo", "Canais", "Convidar" e "Criar círculo"; com a linha "Conta supervisionada por …".
+20. Supervisionada manda mensagem para quem não é do círculo (por exemplo, colando um endereço) → a mensagem falha com "Esta conta só conversa com as pessoas dos seus círculos."
+21. Supervisionada tenta sair do círculo de origem → erro do servidor; sai de outro círculo → funciona.
+22. Responsável tira a supervisão → a conta volta a ter tudo; passa a supervisão para outra pessoa do círculo → a nova responsável vê as ações.
+23. Responsável tenta sair do círculo de origem ou apagá-lo → `conflict` + `<supervised/>`.
+24. Conta supervisionada num app sem suporte (versão antiga ou outro cliente XMPP): as opções aparecem, mas o servidor recusa cada uma e a trava vale do mesmo jeito.

@@ -8,6 +8,8 @@ Documento para o agente (ou a pessoa) que for implementar os **círculos de cont
 
 **Estado em 01/12/2026:** o servidor está em produção desde 30/11/2026 em `isacloud.im`, `xmpp.social.br` e `voz.social.br`, e as salas dos círculos ficam em `groups.isacloud.cc`. O iOS implementou as etapas 1 a 5b (branch `feature/circulos-ios`) e testou os 16 casos no `.dev` em 01/12/2026; ainda não saiu. O plano e o estado dele estão em `docs/implementacao-circulos-ios.md`. **Android e iOS saem no mesmo dia**, como foi com os arquivados: o texto do convite, a exceção no filtro de desconhecidos, as etiquetas e as telas precisam bater.
 
+**Depois dos círculos:** a conta supervisionada (para crianças) tem guia próprio, `docs/guia-supervisao-android.md`, e está na seção 13 do contrato.
+
 Namespace: **`urn:xmpp:isacloud:circle:0`** (atenção: este começa com `urn:xmpp:`, diferente do `urn:isacloud:schedule:0`).
 
 ## O que mudou desde 30/11/2026

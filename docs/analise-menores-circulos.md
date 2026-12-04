@@ -128,3 +128,4 @@ Implementada e testada no Docker, sem implantação, no repositório isacloud-cu
 - **Nem admin nem dona:** a supervisionada não pode ser promovida a admin nem receber a posse, nem por transferência nem por herança (dois pontos de extensão novos nos círculos: `pre-set-role` e `can-own`). Se só restarem supervisionadas num círculo cuja dona saiu ou foi apagada, o círculo é apagado.
 - **Gravação no registro:** se gravar a supervisão falhar, a conta recém-criada é apagada (nunca nasce livre).
 - **Lista de permitidos:** aceita domínios; na implantação entram os hosts de upload.
+- **Fase 2 (apps):** o fio está na seção 13 do `docs/contrato-circulos.md`; o guia do Android, em `docs/guia-supervisao-android.md`, vale como especificação também para o iOS.
