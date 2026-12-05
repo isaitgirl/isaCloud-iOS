@@ -414,7 +414,7 @@ Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda 
 
 17. Dona cria convite com "Conta supervisionada" → registro pelo link → a leitura mostra o selo para todos e `guardian` só para a própria conta.
 18. Admin ou membro tenta criar convite supervisionado → `forbidden` + `<supervised/>` (o app nem mostra a opção para quem não é dona).
-19. Conta supervisionada: sem "Adicionar contato", "Criar grupo", "Canais", "Convidar" e "Criar círculo"; com a linha "Conta supervisionada por …".
+19. Conta supervisionada: sem "Adicionar contato", "Criar grupo", "Canais", "Convidar" e "Criar círculo"; com a linha "Conta supervisionada, responsável: …".
 20. Supervisionada manda mensagem para quem não é do círculo (por exemplo, colando um endereço) → a mensagem falha com "Esta conta só conversa com as pessoas dos seus círculos."
 21. Supervisionada tenta sair do círculo de origem → erro do servidor; sai de outro círculo → funciona.
 22. Responsável tira a supervisão → a conta volta a ter tudo; passa a supervisão para outra pessoa do círculo → a nova responsável vê as ações.

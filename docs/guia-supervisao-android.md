@@ -6,7 +6,7 @@ Documento para o agente (ou a pessoa) que for implementar a **conta supervisiona
 - **Porquês das decisões:** `docs/analise-menores-circulos.md`, no repositório do iOS.
 - **Servidor:** `mod_isacloud_supervision` em `isacloud-custom-plugins` (pasta `supervision/`, README com o que ele faz).
 
-**Estado em 04/12/2026:** o servidor está pronto, testado em Docker (136 casos) e **implantado na srv-01** (os 7 domínios com círculos, entre eles `isacloud.im`), na `main` do `isacloud-custom-plugins`. Como nenhum app cria conta supervisionada ainda, a trava não age sobre ninguém. O iOS ainda não começou a parte do app (fase 2); este guia vale como especificação para os dois. **Android e iOS saem no mesmo dia**, como nos círculos.
+**Estado em 05/12/2026:** o servidor está em produção na srv-01 (os 7 domínios com círculos, entre eles `isacloud.im`), com métricas. **O iOS está pronto** (PR 115, mesclado na `isaCloud`): use-o como referência de comportamento e para testes cruzados. As observações deste guia marcadas "(visto no iOS)" vêm dessa implementação. O iOS ainda não começou a parte do app (fase 2); este guia vale como especificação para os dois. **Android e iOS saem no mesmo dia**, como nos círculos.
 
 ## 1. O que é, em uma frase
 
@@ -29,6 +29,8 @@ A dona de um círculo cria, pelo convite por link, a conta de uma criança; essa
 ### 3.1 Descoberta
 
 Feature `urn:xmpp:isacloud:circle:0#supervision` no disco#info do domínio da conta (o mesmo pedido que já traz `urn:xmpp:isacloud:circle:0`). **Sem ela, nada de supervisão aparece.** Guarde o resultado junto da feature dos círculos (`DiscoManager`).
+
+**Cuidado com a retomada de sessão (visto no iOS):** uma sessão retomada (Stream Management) não pergunta de novo o disco#info do servidor; o app usa a lista salva. Quem tinha sessão salva antes de o servidor anunciar `#supervision` nunca vê a opção até abrir uma sessão nova. No iOS isso foi resolvido com um número de "geração" salvo junto do estado: estado de geração menor abre uma sessão nova uma vez. No Conversations, confira se o disco#info do servidor (e o cache por caps) é refeito depois de uma retomada; se não for, garanta uma consulta nova quando o app passar a ler essa feature. **Teste com uma conta que já tinha sessão antes de instalar a versão nova**, não só com instalação limpa.
 
 ### 3.2 Criação
 
@@ -55,7 +57,7 @@ Mesmo caminho dos comandos dos círculos (`AdHocCommandsManager.commandComplete`
 
 ### 3.5 Erros
 
-Os textos estão na tabela da seção 13.6 do contrato. Dois pontos de atenção:
+Os textos estão na tabela da seção 13.6 do contrato. Elementos específicos (namespace dos círculos) que o servidor manda: `supervised`, `not-guardian`, `not-supervised`, `guardian-not-in-circle`, `guardian-supervised` e `same-guardian`. **Para todos eles, mostre o `<text>` do servidor** (já vem em pt-BR). Atenção ao mapeamento genérico de `forbidden` dos círculos ("Só quem administra o círculo…"): ele tem de vir **depois** desses casos, senão engole o texto do servidor (visto no iOS). Dois pontos de atenção:
 - `forbidden` + `<supervised/>` cobre vários casos (não pode convidar, não pode sair do círculo de origem, não pode virar admin…). **Mostre o `<text>` do servidor**, que já vem em pt-BR e explica o caso; só sem `<text>` use "Esta conta é supervisionada e não pode fazer isso."
 - **Mensagem recusada:** quando a conta supervisionada manda mensagem para fora dos círculos, chega um `<message type='error'>` com `policy-violation` + `<supervised/>`. Marque a mensagem como falha (o `MessageParser` já trata erro de mensagem) e mostre "Esta conta só conversa com as pessoas dos seus círculos." no lugar do texto genérico de erro. Presença e entrada em sala recusadas chegam com o mesmo erro: na entrada em sala, mostre o mesmo texto.
 
@@ -63,19 +65,19 @@ Os textos estão na tabela da seção 13.6 do contrato. Dois pontos de atenção
 
 ### 4.1 Para a dona (quem convida)
 
-- No convite por link do círculo, **só para a dona** e só com a feature: uma opção "Conta supervisionada (para crianças)", desligada por padrão, com a explicação "Esta pessoa só vai conversar com quem está nos seus círculos. Você será a responsável pela conta." Ligada, o `#invite` vai com `supervised = true`.
+- No convite por link do círculo, **só para a dona** e só com a feature: uma opção "Conta supervisionada (para crianças)", desligada por padrão, com a explicação "Esta pessoa só vai conversar com quem está nos seus círculos. Você será a responsável pela conta." Ligada, o `#invite` vai com `supervised = true`. **A escolha vem antes de criar o convite** (visto no iOS): se a tela gera o link ao abrir, para a dona mostre primeiro a opção e um botão "Criar convite", e só então chame o `#invite`; para admin e membro, o fluxo continua igual (gera ao abrir).
 - Admin e membro não veem a opção.
 
 ### 4.2 Para todos do círculo
 
 - Na lista de membros do círculo, o selo **"Supervisionada"** ao lado do nome (pílula discreta, mesmo estilo das etiquetas).
-- Para membro supervisionado, **esconder** "Tornar administrador" e "Transferir o círculo" (o servidor recusa).
-- Para a dona, num membro supervisionado: "Tirar supervisão" (com confirmação: "A conta de {nome} vai poder conversar com qualquer pessoa. Continuar?") e "Passar supervisão" (escolher outra pessoa do círculo; sem confirmação extra).
+- Para membro supervisionado, **esconder** "Tornar administrador", "Remover administrador" e "Transferir o círculo" (o servidor recusa).
+- Para a dona, num membro supervisionado: "Tirar supervisão" (com confirmação: "A conta de {nome} vai poder conversar com qualquer pessoa. Continuar?") e "Passar supervisão" (escolher outra pessoa do círculo; sem confirmação extra). Ofereça só quem **não é supervisionado** e **não é a própria dona**; sem ninguém para oferecer, esconda a ação.
 
 ### 4.3 Para a própria conta supervisionada
 
-- Em Configurações (ou no topo da tela da conta), uma linha fixa: **"Conta supervisionada por {nome ou jid da responsável}"**.
-- **Esconder:** "Adicionar contato", "Criar grupo", "Entrar em canal" e a busca de canais, "Convidar para o isaCloud" (`EasyOnboardingInviteActivity`), "Criar círculo", "Convidar" (círculo e sala) e "Apagar conta".
+- Em Configurações (ou no topo da tela da conta), uma linha fixa: **"Conta supervisionada, responsável: {nome ou jid da responsável}"** (mesmo texto do iOS, que mostra essa linha no topo da lista de círculos; sem `guardian` no cache, só "Conta supervisionada").
+- **Esconder:** "Adicionar contato", "Criar grupo", "Entrar em canal" e a busca de canais, "Convidar para o isaCloud" (`EasyOnboardingInviteActivity`), "Criar círculo" (também no estado de lista vazia), "Convidar" (círculo e sala; na tela do círculo, a seção de convites inteira: link e contato existente) e "Apagar conta". O iOS, por enquanto, só esconde o que está nas telas de círculos; o resto vem depois.
 - **Manter:** conversar, mandar arquivos, ligações com quem é do círculo, trocar a senha, sair de círculos que não são o de origem (o app não sabe qual é a origem; se for, o servidor recusa e o app mostra o texto).
 - Endereço colado ou link `xmpp:` de fora: deixar tentar, o servidor recusa e o app mostra o texto da seção 3.5.
 
@@ -96,7 +98,8 @@ Os textos estão na tabela da seção 13.6 do contrato. Dois pontos de atenção
 | Opção no convite | Conta supervisionada (para crianças) |
 | Explicação da opção | Esta pessoa só vai conversar com quem está nos seus círculos. Você será a responsável pela conta. |
 | Selo | Supervisionada |
-| Linha da conta | Conta supervisionada por {nome} |
+| Linha da conta | Conta supervisionada, responsável: {nome} (sem responsável: "Conta supervisionada") |
+| Botão no convite (só dona) | Criar convite |
 | Ação | Tirar supervisão |
 | Confirmação | A conta de {nome} vai poder conversar com qualquer pessoa. Continuar? |
 | Ação | Passar supervisão |
