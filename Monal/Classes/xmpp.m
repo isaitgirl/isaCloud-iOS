@@ -3998,6 +3998,10 @@ static NSLock* isaCloudTimeoutsLock(void)
 -(void) isaCloudDropResumeIfDiscoIncomplete
 {
     BOOL circlesInfoMissing = [self supportsCircles] && [self isaCloudCirclesRoomsHost] == nil;
+    //isaCloud: a state saved before this build read something new from the server's disco#info (05/12/2026: the supervision feature,
+    //announced by the server after the .dev had saved its session, so the option of a supervised invite never showed)
+    BOOL discoOutdated = self.connectionProperties.isaCloudDiscoGeneration.integerValue < ISACLOUD_DISCO_GENERATION;
+    circlesInfoMissing = circlesInfoMissing || discoOutdated;
     if([HelperTools isAppExtension] || self.streamID == nil || (self.connectionProperties.accountDiscoDone && !circlesInfoMissing) || _isaCloudDroppedResumeForDisco)
         return;
     _isaCloudDroppedResumeForDisco = YES;
@@ -4431,6 +4435,12 @@ static NSLock* isaCloudTimeoutsLock(void)
     return [self.connectionProperties.serverDiscoFeatures containsObject:@"urn:xmpp:isacloud:circle:0"];
 }
 
+//isaCloud supervision: the server announces the feature in the disco#info of the account's domain (contract, section 13.1)
+-(BOOL) supportsSupervision
+{
+    return [self.connectionProperties.serverDiscoFeatures containsObject:@"urn:xmpp:isacloud:circle:0#supervision"];
+}
+
 //isaCloud circles: the domain of the rooms of the circles (contract, section 2), nil when the server does not say it
 -(NSString* _Nullable) isaCloudCirclesRoomsHost
 {
@@ -4486,7 +4496,14 @@ static NSLock* isaCloudTimeoutsLock(void)
                         NSString* memberJid = member.attributes[@"jid"];
                         if(memberJid == nil)
                             continue;
-                        [members addObject:@{@"jid": [memberJid lowercaseString], @"role": member.attributes[@"role"] ?: @"member"}];
+                        NSMutableDictionary* entry = [NSMutableDictionary dictionaryWithDictionary:@{@"jid": [memberJid lowercaseString], @"role": member.attributes[@"role"] ?: @"member"}];
+                        //isaCloud supervision: supervised on every member, guardian only on our own member (contract, section 13.3)
+                        if([member.attributes[@"supervised"] isEqualToString:@"true"])
+                            entry[@"supervised"] = @YES;
+                        NSString* guardian = member.attributes[@"guardian"];
+                        if(guardian.length > 0)
+                            entry[@"guardian"] = [guardian lowercaseString];
+                        [members addObject:entry];
                     }
                     NSMutableArray<NSDictionary*>* pending = [NSMutableArray new];
                     for(MLXMLNode* invite in [circle find:@"{urn:xmpp:isacloud:circle:0}pending"])
@@ -4593,6 +4610,19 @@ static NSLock* isaCloudTimeoutsLock(void)
             return [NSString stringWithFormat:NSLocalizedString(@"You already have %ld invites waiting for an answer. Cancel one or wait for the person to accept.", @"isaCloud circles"), (long)maxPendingInvites.longValue];
         return NSLocalizedString(@"You already have all the invites you can waiting for an answer. Cancel one or wait for the person to accept.", @"isaCloud circles");
     }
+    //isaCloud supervision: the server's text explains these (contract, section 13.6); without a text, the same texts of the app
+    if([specific isEqualToString:@"supervised"])
+        return serverText.length > 0 ? serverText : NSLocalizedString(@"This account is supervised and cannot do this.", @"isaCloud circles");
+    if([specific isEqualToString:@"not-guardian"])
+        return serverText.length > 0 ? serverText : NSLocalizedString(@"Only the current guardian can do this.", @"isaCloud circles");
+    if([specific isEqualToString:@"not-supervised"])
+        return serverText.length > 0 ? serverText : NSLocalizedString(@"This account is not supervised.", @"isaCloud circles");
+    if([specific isEqualToString:@"guardian-not-in-circle"])
+        return serverText.length > 0 ? serverText : NSLocalizedString(@"The new guardian has to be in the origin circle.", @"isaCloud circles");
+    if([specific isEqualToString:@"guardian-supervised"])
+        return serverText.length > 0 ? serverText : NSLocalizedString(@"This account is supervised and cannot be a guardian.", @"isaCloud circles");
+    if([specific isEqualToString:@"same-guardian"])
+        return serverText.length > 0 ? serverText : NSLocalizedString(@"This person is already the guardian.", @"isaCloud circles");
     if([condition isEqualToString:@"forbidden"])
         return NSLocalizedString(@"Only who manages the circle can do this.", @"isaCloud circles");
     if(serverText.length > 0)
@@ -4688,7 +4718,26 @@ static NSLock* isaCloudTimeoutsLock(void)
 
 -(void) isaCloudInviteNewPersonToCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion
 {
-    [self isaCloudCircleCommand:@"invite" fields:@{@"circle": circle} completion:completion];
+    [self isaCloudInviteNewPersonToCircle:circle supervised:NO completion:completion];
+}
+
+//isaCloud supervision: the field goes only when it is asked, so the invite of the others is the same as before
+-(void) isaCloudInviteNewPersonToCircle:(NSString*) circle supervised:(BOOL) supervised completion:(isaCloud_circle_completion_t) completion
+{
+    NSMutableDictionary<NSString*, NSString*>* fields = [NSMutableDictionary dictionaryWithDictionary:@{@"circle": circle}];
+    if(supervised)
+        fields[@"supervised"] = @"true";
+    [self isaCloudCircleCommand:@"invite" fields:fields completion:completion];
+}
+
+-(void) isaCloudUnsupervise:(NSString*) jid completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"unsupervise" fields:@{@"jid": jid.lowercaseString} completion:completion];
+}
+
+-(void) isaCloudTransferSupervisionOf:(NSString*) jid to:(NSString*) guardian completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"transfer-supervision" fields:@{@"jid": jid.lowercaseString, @"guardian": guardian.lowercaseString} completion:completion];
 }
 
 -(void) isaCloudInviteContact:(NSString*) jid toCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion
@@ -5228,6 +5277,7 @@ static NSLock* isaCloudTimeoutsLock(void)
             
             [values setValue:[self.connectionProperties.serverFeatures copy] forKey:@"serverFeatures"];
             [values setValue:[self.connectionProperties.serverDiscoFeatures copy] forKey:@"serverDiscoFeatures"];
+            [values setValue:self.connectionProperties.isaCloudDiscoGeneration forKey:@"isaCloudDiscoGeneration"];       //isaCloud: see isaCloudDropResumeIfDiscoIncomplete
             [values setValue:[self.connectionProperties.isaCloudCircleInfo copy] forKey:@"isaCloudCircleInfo"];       //isaCloud: circles (see the circles section)
             [values setValue:[self.connectionProperties.accountDiscoFeatures copy] forKey:@"accountDiscoFeatures"];
             
@@ -5404,6 +5454,7 @@ static NSLock* isaCloudTimeoutsLock(void)
             
             self.connectionProperties.serverFeatures = [dic objectForKey:@"serverFeatures"];
             self.connectionProperties.serverDiscoFeatures = [dic objectForKey:@"serverDiscoFeatures"];
+            self.connectionProperties.isaCloudDiscoGeneration = [dic objectForKey:@"isaCloudDiscoGeneration"];       //isaCloud: nil for a state saved by an older build
             self.connectionProperties.isaCloudCircleInfo = [dic objectForKey:@"isaCloudCircleInfo"] ?: [NSDictionary new];       //isaCloud: circles (see the circles section)
             self.connectionProperties.accountDiscoFeatures = [dic objectForKey:@"accountDiscoFeatures"];
             
@@ -5668,6 +5719,7 @@ static NSLock* isaCloudTimeoutsLock(void)
     //(smacks state will be reset/cleared later on if appropriate, no need to handle smacks here)
     self.connectionProperties.serverDiscoFeatures = [NSSet new];
     self.connectionProperties.isaCloudCircleInfo = [NSDictionary new];
+    self.connectionProperties.isaCloudDiscoGeneration = nil;
     self.connectionProperties.accountDiscoFeatures = [NSSet new];
     self.connectionProperties.serverContactAddresses = [NSDictionary new];
     self.connectionProperties.discoveredServices = [NSMutableArray new];

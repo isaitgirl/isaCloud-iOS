@@ -152,6 +152,11 @@ typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>*
 -(NSString* _Nullable) isaCloudCirclesRoomsHost;
 //isaCloud: reads our circles from the server and replaces the cache with them (no-op without the feature). Only one read runs at a time.
 -(void) isaCloudRefreshCircles;
+//isaCloud supervision: YES when the server announces urn:xmpp:isacloud:circle:0#supervision in the disco#info of the account's domain (contract, section 13.1)
+-(BOOL) supportsSupervision;
+//isaCloud: raise by one whenever the app starts to read something new from the server's disco#info. A resumable session saved with a
+//lower generation is dropped once (isaCloudDropResumeIfDiscoIncomplete), so the new session does the disco again. 1: supervision.
+#define ISACLOUD_DISCO_GENERATION 1
 
 //isaCloud circles: the commands of section 6.1 of the contract (XEP-0050, one round trip with the form filled in).
 //Every completion runs on the main queue, and on success the cache of the circles is read again.
@@ -159,6 +164,12 @@ typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>*
 -(void) isaCloudCreateCircleNamed:(NSString*) name icon:(NSString*) icon completion:(isaCloud_circle_completion_t) completion;
 //invite (a new person): returns uri, landing-url, expire and invite
 -(void) isaCloudInviteNewPersonToCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
+//isaCloud supervision: the same invite, with supervised YES for a supervised account (only the owner; contract, section 13.2)
+-(void) isaCloudInviteNewPersonToCircle:(NSString*) circle supervised:(BOOL) supervised completion:(isaCloud_circle_completion_t) completion;
+//isaCloud supervision: unsupervise (only the current guardian): returns nothing
+-(void) isaCloudUnsupervise:(NSString*) jid completion:(isaCloud_circle_completion_t) completion;
+//isaCloud supervision: transfer-supervision (only the current guardian) to another member of the origin circle: returns nothing
+-(void) isaCloudTransferSupervisionOf:(NSString*) jid to:(NSString*) guardian completion:(isaCloud_circle_completion_t) completion;
 //invite-existing (an account that already exists): returns invite and expire
 -(void) isaCloudInviteContact:(NSString*) jid toCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
 //cancel-invite: returns nothing

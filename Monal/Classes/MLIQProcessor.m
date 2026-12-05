@@ -713,6 +713,8 @@ $$class_handler(handleServerDiscoInfo, $$ID(xmpp*, account), $$ID(XMPPIQ*, iqNod
     account.connectionProperties.serverDiscoFeatures = features;
     //isaCloud: circles (docs/contrato-circulos.md, section 2); without the form, the dictionary is empty
     account.connectionProperties.isaCloudCircleInfo = isaCloudCircleInfoFromDiscoInfo(iqNode);
+    //isaCloud: this disco is fresh, so the saved state knows everything this build reads from the server
+    account.connectionProperties.isaCloudDiscoGeneration = @(ISACLOUD_DISCO_GENERATION);
     
     if([features containsObject:@"urn:xmpp:carbons:2"])
     {

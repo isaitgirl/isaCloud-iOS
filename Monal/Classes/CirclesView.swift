@@ -11,6 +11,8 @@ import SwiftUI
 struct IsaCloudCircleMember: Hashable {
     let jid: String
     let role: String
+    let supervised: Bool      //isaCloud supervision: a supervised account (for children), seen by everyone of the circle
+    let guardian: String?     //isaCloud supervision: only on our own member, the jid of the guardian (lowercase)
 }
 
 //isaCloud circles: a pending invite of a circle (only the ones that have not expired are read)
@@ -47,7 +49,11 @@ struct IsaCloudCircle: Identifiable, Hashable {
                 guard let jid = member["jid"] as? String, !jid.isEmpty else {
                     continue
                 }
-                members.append(IsaCloudCircleMember(jid: jid.lowercased(), role: member["role"] as? String ?? "member"))
+                members.append(IsaCloudCircleMember(
+                    jid: jid.lowercased(),
+                    role: member["role"] as? String ?? "member",
+                    supervised: (member["supervised"] as? NSNumber)?.boolValue ?? false,
+                    guardian: (member["guardian"] as? String)?.lowercased()))
             }
             var pending: [IsaCloudCirclePending] = []
             for invite in (item["pending"] as? [NSDictionary]) ?? [] {
@@ -91,6 +97,22 @@ struct IsaCloudCircle: Identifiable, Hashable {
     static func circle(forRoom room: String, account: xmpp) -> IsaCloudCircle? {
         let lowerRoom = room.lowercased()
         return load(for: account).first { $0.room.lowercased() == lowerRoom }
+    }
+
+    //isaCloud supervision: the guardian of our own account when it is supervised ("" when the cache has none), nil when it is not
+    static func selfGuardian(for account: xmpp) -> String? {
+        let myJid = account.connectionProperties.identity.jid.lowercased()
+        for circle in load(for: account) {
+            if let me = circle.members.first(where: { $0.jid == myJid && $0.supervised }) {
+                return me.guardian ?? ""
+            }
+        }
+        return nil
+    }
+
+    //isaCloud supervision: our own account is supervised (no circle to create, no invites to make)
+    static func isSelfSupervised(for account: xmpp) -> Bool {
+        return selfGuardian(for: account) != nil
     }
 
     //the role of a person in the circle, as the person reads it
@@ -152,6 +174,7 @@ struct CirclesView: View {
     @State private var accounts: [xmpp]
     @State private var selectedAccount: Int = 0
     @State private var circles: [IsaCloudCircle] = []
+    @State private var selfGuardian: String? = nil     //isaCloud supervision: nil when our account is not supervised, "" or the guardian's jid when it is
     @State private var showingNewCircle = false
 
     init(dismissWithContact: @escaping (MLContact) -> ()) {
@@ -169,8 +192,10 @@ struct CirclesView: View {
     private func reload() {
         if let account = currentAccount {
             circles = IsaCloudCircle.load(for: account)
+            selfGuardian = IsaCloudCircle.selfGuardian(for: account)
         } else {
             circles = []
+            selfGuardian = nil
         }
     }
 
@@ -186,8 +211,14 @@ struct CirclesView: View {
                 }
             }
             if let account = currentAccount {
+                //isaCloud supervision: a supervised account has no circle of its own to create
+                if let guardian = selfGuardian {
+                    supervisedSection(account, guardian: guardian)
+                }
                 if circles.isEmpty {
-                    emptySection
+                    if selfGuardian == nil {
+                        emptySection
+                    }
                 } else {
                     circlesSection(account)
                 }
@@ -206,7 +237,7 @@ struct CirclesView: View {
             ToolbarItem(placement: .principal) {
                 Text("Circles").font(.headline)
             }
-            if currentAccount != nil {
+            if currentAccount != nil && selfGuardian == nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingNewCircle = true
@@ -260,6 +291,23 @@ struct CirclesView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 20)
+        }
+    }
+
+    //isaCloud supervision: the line on top of the list of a supervised account, with its guardian
+    private func supervisedSection(_ account: xmpp, guardian: String) -> some View {
+        Section {
+            Label {
+                if guardian.isEmpty {
+                    Text("Supervised account")
+                } else {
+                    Text("Supervised account, responsible: \(isaCloudCirclePersonName(guardian, account: account))")
+                }
+            } icon: {
+                Image(systemName: "lock.shield")
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -506,6 +554,9 @@ struct CircleDetailView: View {
     @State private var scopeAction: IsaCloudScopeAction? = nil         //remove, leave or delete: asks the scope first
     @State private var commandError: String? = nil
     @State private var joiningGroup = false                            //the group is being joined again: the button waits
+    @State private var selfSupervised = false                          //isaCloud supervision: our account is supervised, so no invites here
+    @State private var supervisionToRemove: IsaCloudCircleMember? = nil   //the owner is asked before the supervision is removed
+    @State private var supervisionToPass: IsaCloudCircleMember? = nil     //the owner picks the new guardian of a supervised member
 
     //isaCloud circles: the group left the list. It is joined like a pending invite (no roster request for the room), then opened.
     private func joinGroup(room: String) {
@@ -534,6 +585,7 @@ struct CircleDetailView: View {
 
     private func reload() {
         circle = IsaCloudCircle.load(for: account).first { $0.circleId == circleId }
+        selfSupervised = IsaCloudCircle.isSelfSupervised(for: account)
         if let left = DataLayer.sharedInstance().isaCloudCirclesInvitesLeft(forAccount: account.accountID) {
             invitesLeft = left.intValue
         } else {
@@ -590,23 +642,56 @@ struct CircleDetailView: View {
         return "Transfer \(circle.name) to \(name)? You will become an admin."
     }
 
+    //the title of the dialog that asks before the supervision of a member is removed
+    private func supervisionRemoveTitle(_ member: IsaCloudCircleMember) -> LocalizedStringKey {
+        let name = isaCloudCirclePersonName(member.jid, account: account)
+        return "\(name)'s account will be able to talk to anyone. Continue?"
+    }
+
+    private func removeSupervision(_ member: IsaCloudCircleMember) {
+        busy = true
+        account.isaCloudUnsupervise(member.jid) { _, failure in
+            commandDone(failure, dismissOnSuccess: false)
+        }
+    }
+
+    private func passSupervision(_ member: IsaCloudCircleMember, to guardian: IsaCloudCircleMember) {
+        busy = true
+        account.isaCloudTransferSupervision(of: member.jid, to: guardian.jid) { _, failure in
+            commandDone(failure, dismissOnSuccess: false)
+        }
+    }
+
     //the actions on a person of the circle, as the table of permissions of the contract (section 3); never on me
     @ViewBuilder
     private func memberActions(_ member: IsaCloudCircleMember, in circle: IsaCloudCircle) -> some View {
         if member.jid != myJid {
             if circle.myRole == "owner" {
-                if member.role == "member" {
+                //isaCloud supervision: a supervised account is never admin nor the owner, and the owner of the circle is its guardian
+                if member.supervised {
+                    Button("Remove supervision") {
+                        supervisionToRemove = member
+                    }
+                    if circle.members.contains(where: { !$0.supervised && $0.jid != myJid }) {
+                        Button("Transfer supervision") {
+                            supervisionToPass = member
+                        }
+                    }
+                }
+                if !member.supervised && member.role == "member" {
                     Button("Make admin") {
                         setRole("admin", of: member)
                     }
                 }
-                if member.role == "admin" {
+                if !member.supervised && member.role == "admin" {
                     Button("Remove admin") {
                         setRole("member", of: member)
                     }
                 }
-                Button("Transfer the circle") {
-                    memberToTransfer = member
+                if !member.supervised {
+                    Button("Transfer the circle") {
+                        memberToTransfer = member
+                    }
                 }
                 Button("Remove from circle", role: .destructive) {
                     scopeAction = .remove(member)
@@ -754,21 +839,23 @@ struct CircleDetailView: View {
                     .disabled(!canOpenGroup)
                 }
             }
-            //the invites: a new person by a link, or an account that already exists
-            Section {
-                NavigationLink {
-                    CircleInvitationView(account: account, circleId: circleId, circleName: circle.name)
-                } label: {
-                    Label("Invite someone new", systemImage: "qrcode")
-                }
-                NavigationLink {
-                    CircleAddContactView(account: account, circle: circle)
-                } label: {
-                    Label("Add an existing contact", systemImage: "person.badge.plus")
-                }
-            } footer: {
-                if let invitesLeft = invitesLeft {
-                    Text("Invites left: \(invitesLeft)")
+            //the invites: a new person by a link, or an account that already exists (not for a supervised account)
+            if !selfSupervised {
+                Section {
+                    NavigationLink {
+                        CircleInvitationView(account: account, circleId: circleId, circleName: circle.name, canSupervise: circle.myRole == "owner" && account.supportsSupervision())
+                    } label: {
+                        Label("Invite someone new", systemImage: "qrcode")
+                    }
+                    NavigationLink {
+                        CircleAddContactView(account: account, circle: circle)
+                    } label: {
+                        Label("Add an existing contact", systemImage: "person.badge.plus")
+                    }
+                } footer: {
+                    if let invitesLeft = invitesLeft {
+                        Text("Invites left: \(invitesLeft)")
+                    }
                 }
             }
             //the people of the circle, owner first; the actions on them follow the table of permissions (contract, section 3)
@@ -776,6 +863,10 @@ struct CircleDetailView: View {
                 ForEach(members, id: \.self) { member in
                     HStack {
                         Text(isaCloudCirclePersonName(member.jid, account: account))
+                        if member.supervised {
+                            Text("Supervised")
+                                .circleTagStyle()
+                        }
                         Spacer()
                         Text(IsaCloudCircle.roleName(member.role))
                             .foregroundStyle(.secondary)
@@ -887,6 +978,31 @@ struct CircleDetailView: View {
                 memberToTransfer = nil
             }
         }
+        .confirmationDialog(supervisionToRemove.map { supervisionRemoveTitle($0) } ?? "", isPresented: Binding(get: { supervisionToRemove != nil }, set: { if !$0 { supervisionToRemove = nil } }), titleVisibility: .visible) {
+            Button("Remove supervision", role: .destructive) {
+                if let member = supervisionToRemove {
+                    supervisionToRemove = nil
+                    removeSupervision(member)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                supervisionToRemove = nil
+            }
+        }
+        .confirmationDialog("Transfer supervision", isPresented: Binding(get: { supervisionToPass != nil }, set: { if !$0 { supervisionToPass = nil } }), titleVisibility: .visible) {
+            if let member = supervisionToPass {
+                //the guardian is a member of this circle who is not supervised (the owner is the guardian now, so not offered)
+                ForEach(circle.members.filter { !$0.supervised && $0.jid != myJid }, id: \.self) { guardian in
+                    Button(isaCloudCirclePersonName(guardian.jid, account: account)) {
+                        supervisionToPass = nil
+                        passSupervision(member, to: guardian)
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                supervisionToPass = nil
+            }
+        }
         .alert("Could not complete", isPresented: Binding(get: { commandError != nil }, set: { if !$0 { commandError = nil } })) {
             Button("OK", role: .cancel) { commandError = nil }
         } message: {
@@ -901,6 +1017,8 @@ struct CircleInvitationView: View {
     let account: xmpp
     let circleId: String
     let circleName: String
+    let canSupervise: Bool              //isaCloud supervision: only the owner, and only where the server has the feature; then the invite waits for the choice
+    @State private var supervised = false
     @State private var started = false
     @State private var loading = true
     @State private var landing: String? = nil
@@ -911,7 +1029,7 @@ struct CircleInvitationView: View {
     private func invite() {
         loading = true
         errorText = nil
-        account.isaCloudInviteNewPerson(toCircle: circleId) { result, failure in
+        account.isaCloudInviteNewPerson(toCircle: circleId, supervised: supervised) { result, failure in
             loading = false
             if let failure = failure {
                 errorText = failure
@@ -934,7 +1052,24 @@ struct CircleInvitationView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                if loading {
+                if !started && canSupervise {
+                    //isaCloud supervision: the choice comes before the invite is made
+                    Toggle("Supervised account (for children)", isOn: $supervised)
+                        .tint(Color("isaCloudPink"))
+                    Text("This person will only talk to the people in your circles. You will be responsible for the account.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button {
+                        started = true
+                        invite()
+                    } label: {
+                        Text("Create invite")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color("isaCloudPink"))
+                } else if loading {
                     ProgressView()
                         .padding(.top, 40)
                 } else if let landing = landing, let url = URL(string: landing) {
@@ -991,7 +1126,8 @@ struct CircleInvitationView: View {
             }
         }
         .onAppear {
-            if !started {
+            //with the choice of a supervised account, the invite waits for the button (see above)
+            if !started && !canSupervise {
                 started = true
                 invite()
             }
