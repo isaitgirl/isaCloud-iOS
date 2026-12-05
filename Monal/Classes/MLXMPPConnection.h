@@ -35,6 +35,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) NSSet* serverDiscoFeatures;
 //isaCloud: the form of the server's disco#info with FORM_TYPE urn:xmpp:isacloud:circle:0 (keys rooms-host, max-owned, max-members, max-pending-invites); empty without it
 @property (nonatomic, strong) NSDictionary* isaCloudCircleInfo;
+//isaCloud: the generation of what the app reads from the server's disco#info when the disco was last done (see ISACLOUD_DISCO_GENERATION in xmpp.h); nil for a state saved by an older build
+@property (nonatomic, strong) NSNumber* _Nullable isaCloudDiscoGeneration;
 @property (nonatomic, strong) NSDictionary<NSString*, NSArray*>* serverContactAddresses;
 
 @property (nonatomic, strong) NSMutableArray* discoveredServices;

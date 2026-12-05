@@ -589,6 +589,23 @@
 "%1$@ stays in the circle %2$@. To leave the circle, use the circle screen." = "%1$@ continua no círculo %2$@. Para sair do círculo, use a tela do círculo.";
 "Circle group %@" = "Grupo do círculo %@";
 
+/* Conta supervisionada (para crianças), docs/guia-supervisao-android.md, seção 6 */
+"Supervised account (for children)" = "Conta supervisionada (para crianças)";
+"This person will only talk to the people in your circles. You will be responsible for the account." = "Esta pessoa só vai conversar com quem está nos seus círculos. Você será a responsável pela conta.";
+"Create invite" = "Criar convite";
+"Supervised" = "Supervisionada";
+"Supervised account, responsible: %@" = "Conta supervisionada, responsável: %@";
+"Supervised account" = "Conta supervisionada";
+"Remove supervision" = "Tirar supervisão";
+"%@'s account will be able to talk to anyone. Continue?" = "A conta de %@ vai poder conversar com qualquer pessoa. Continuar?";
+"Transfer supervision" = "Passar supervisão";
+"This account is supervised and cannot do this." = "Esta conta é supervisionada e não pode fazer isso.";
+"Only the current guardian can do this." = "Só a responsável atual pode fazer isso.";
+"This account is not supervised." = "Essa conta não é supervisionada.";
+"The new guardian has to be in the origin circle." = "A nova responsável tem de estar no círculo de origem.";
+"This account is supervised and cannot be a guardian." = "Esta conta é supervisionada e não pode ser responsável.";
+"This person is already the guardian." = "Essa pessoa já é a responsável.";
+
 /* Círculos: ajustes de interface (01/12/2026) */
 "%@\n\nThey get the invite and join when they tap Join." = "%@\n\nA pessoa recebe o convite e entra no círculo ao tocar em Ingressar.";
 "Edit Group Subject" = "Editar assunto do grupo";
