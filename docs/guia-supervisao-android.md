@@ -21,7 +21,7 @@ A dona de um círculo cria, pelo convite por link, a conta de uma criança; essa
 5. A conta supervisionada **não pode** sair do círculo de origem nem apagar a própria conta. Pode trocar a senha e sair dos outros círculos.
 6. O **selo "Supervisionada"** é visto por todos do círculo.
 7. Fora dos círculos, só fala com a lista fixa do servidor (hoje `reports@isacloud.im`).
-8. Não prometer o que não existe: a responsável **não** lê as conversas (OMEMO continua de ponta a ponta), e links abertos fora do app (conferência Galene, sites) não são controlados.
+8. Não prometer o que não existe: links abertos fora do app (conferência Galene, sites) não são controlados. A responsável **pode** ter acesso à conta (decidido em 06/12/2026): ela gera o link de troca de senha e, com a senha nova, pode entrar na conta; as mensagens antigas cifradas com OMEMO continuam fechadas para um aparelho novo.
 9. Toda mudança no `CHANGELOG.md` vem com a linha no `docs/CHANGELOG-users.md` (tom simpático, um emoji no começo, sem jargão).
 
 ## 3. Protocolo (resumo da seção 13 do contrato)
@@ -50,6 +50,7 @@ No `<member>` da leitura dos círculos:
 |---|---|---|
 | `urn:xmpp:isacloud:circle:0#unsupervise` | a responsável atual | `jid` |
 | `urn:xmpp:isacloud:circle:0#transfer-supervision` | a responsável atual | `jid`, `guardian` |
+| `urn:xmpp:isacloud:circle:0#reset-password` | a responsável atual | `jid` (devolve `reset-url` e `expire`) |
 
 Mesmo caminho dos comandos dos círculos (`AdHocCommandsManager.commandComplete`).
 
@@ -73,6 +74,7 @@ Os textos estão na tabela da seção 13.6 do contrato. Elementos específicos (
 - Na lista de membros do círculo, o selo **"Supervisionada"** ao lado do nome (pílula discreta, mesmo estilo das etiquetas).
 - Para membro supervisionado, **esconder** "Tornar administrador", "Remover administrador" e "Transferir o círculo" (o servidor recusa).
 - Para a dona, num membro supervisionado: "Tirar supervisão" (com confirmação: "A conta de {nome} vai poder conversar com qualquer pessoa. Continuar?") e "Passar supervisão" (escolher outra pessoa do círculo; sem confirmação extra). Ofereça só quem **não é supervisionado** e **não é a própria dona**; sem ninguém para oferecer, esconda a ação.
+- Para a dona, num membro supervisionado, também "Gerar link para trocar a senha": chama `#reset-password` e mostra o link como a tela de convite ("Compartilhar" e "Copiar"), com a validade e o aviso "Ao trocar a senha, a conta sai de todos os aparelhos." Serve para quando ninguém sabe a senha (por exemplo, gerada sozinha no cadastro) ou para entrar em outro aparelho.
 
 ### 4.3 Para a própria conta supervisionada
 
@@ -103,6 +105,8 @@ Os textos estão na tabela da seção 13.6 do contrato. Elementos específicos (
 | Ação | Tirar supervisão |
 | Confirmação | A conta de {nome} vai poder conversar com qualquer pessoa. Continuar? |
 | Ação | Passar supervisão |
+| Ação | Gerar link para trocar a senha |
+| Aviso no link | Ao trocar a senha, a conta sai de todos os aparelhos. |
 | Erro de conversa | Esta conta só conversa com as pessoas dos seus círculos. |
 | Changelog para usuários (sugestão) | 🧒 Contas supervisionadas: crie a conta das crianças e deixe que conversem só com a família. |
 

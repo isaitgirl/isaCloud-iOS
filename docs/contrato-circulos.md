@@ -385,6 +385,7 @@ O app sabe que **a própria conta** é supervisionada quando o seu `<member>`, e
 |---|---|---|---|
 | `#unsupervise` | a responsável atual | `jid` (a conta supervisionada) | a conta fica livre |
 | `#transfer-supervision` | a responsável atual | `jid`, `guardian` (nova responsável) | troca a responsável; a nova tem de estar no círculo de origem, ser deste domínio e não ser supervisionada |
+| `#reset-password` | a responsável atual | `jid` | devolve `reset-url` (página web para definir a senha nova, sem saber a atual) e `expire` (ISO 8601; hoje 24 h). Trocar a senha encerra todas as sessões abertas da conta. Precisa do `mod_password_reset` no domínio; sem ele, `service-unavailable` |
 
 Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda nenhum dos dois.
 
@@ -402,7 +403,7 @@ Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda 
 |---|---|---|---|
 | `forbidden` | `<supervised/>` | Ação proibida para ou sobre conta supervisionada | o `<text>` do servidor (vem em pt-BR e explica o caso); sem `<text>`: "Esta conta é supervisionada e não pode fazer isso." |
 | `conflict` | `<supervised/>` | Responsável saindo, sendo removida ou apagando o círculo de origem | "Antes, tire a supervisão ou passe-a para outra pessoa." |
-| `forbidden` | `<not-guardian/>` | `#unsupervise`/`#transfer-supervision` por quem não é a responsável | "Só a responsável atual pode fazer isso." |
+| `forbidden` | `<not-guardian/>` | `#unsupervise`/`#transfer-supervision`/`#reset-password` por quem não é a responsável | "Só a responsável atual pode fazer isso." |
 | `item-not-found` | `<not-supervised/>` | A conta não é supervisionada | "Essa conta não é supervisionada." |
 | `not-acceptable` | `<guardian-not-in-circle/>` | Nova responsável fora do círculo de origem | "A nova responsável tem de estar no círculo de origem." |
 | `not-acceptable` | `<guardian-supervised/>` | Nova responsável é supervisionada | "Esta conta é supervisionada e não pode ser responsável." |
@@ -420,3 +421,4 @@ Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda 
 22. Responsável tira a supervisão → a conta volta a ter tudo; passa a supervisão para outra pessoa do círculo → a nova responsável vê as ações.
 23. Responsável tenta sair do círculo de origem ou apagá-lo → `conflict` + `<supervised/>`.
 24. Conta supervisionada num app sem suporte (versão antiga ou outro cliente XMPP): as opções aparecem, mas o servidor recusa cada uma e a trava vale do mesmo jeito.
+25. A responsável gera o link de troca de senha (`#reset-password`): o link abre a página, a senha nova vale, a antiga não, e os aparelhos da conta supervisionada são desconectados; outra pessoa recebe `not-guardian`.
