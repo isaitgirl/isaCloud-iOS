@@ -1,6 +1,6 @@
 # Análise pré-implementação: mensagens privadas em canais (MUC-PM)
 
-Status: **análise, sem código** (03/11/2026). Fontes: o código do isaCloud/Monal (esta árvore) e o clone local do Conversations (`~/projects/java/Conversations`, versão 2.21.0-2, commit `a4c980825`). Nada aqui foi testado nos servidores; os pontos marcados com **[confirmar]** dependem de ler o disco#info/formulário da sala em cada servidor.
+Status: **análise, sem código** (03/11/2026); **decidido em 06/12/2026** (§8): Opção A, só canais, começando pelas fases 0 e 1. Fontes: o código do isaCloud/Monal (esta árvore) e o clone local do Conversations (`~/projects/java/Conversations`, versão 2.21.0-2, commit `a4c980825`). Nada aqui foi testado nos servidores; os pontos marcados com **[confirmar]** dependem de ler o disco#info/formulário da sala em cada servidor.
 
 ## 1. O que é
 
@@ -92,9 +92,9 @@ Gajim/Dino/Movim seguem o outro modelo (cada PM abre uma **conversa separada** c
 3. **Acabamento:** carbons/MAM (2, 3), notificação (10, 11), arquivos, reações e respostas.
 Cada fase vira um PR do app para a `isaCloud`, com o doc `docs/decisoes.md` atualizado e o roadmap.
 
-## 8. Perguntas para a Isadora
+## 8. Decisões da Isadora (06/12/2026)
 
-1. Confirma a **Opção A** (PM na linha do tempo da sala, como no Conversations)?
-2. Só **canais** ou também grupos privados? (Sugestão: só canais; em grupo, abrir a conversa 1:1 com OMEMO.)
-3. Começar pela **fase 1 (receber)**, que já resolve o erro que quem usa outro cliente recebe de nós?
-4. Aceitamos divergir do Monal nesse ponto (upstream decidiu não suportar)? Algum aviso/convite ao Jejê antes?
+1. **Opção A** confirmada: PM na linha do tempo da sala, como no Conversations.
+2. **Só canais.** Em grupo privado o gesto abre a conversa 1:1 com o JID real (com OMEMO).
+3. **Começar pelas fases 0 e 1:** verificação nos servidores (`allowpm`, carbons, MAM) e depois receber PMs.
+4. **Divergir do Monal sem aviso prévio:** mudança pequena, comentada com `//isaCloud:`, registrada em `docs/decisoes.md`; PR só para a `isaCloud`.

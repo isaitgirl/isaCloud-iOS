@@ -5,6 +5,14 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - O que está feito, em andamento ou pendente, com datas e resultados de teste, fica no `ROADMAP.md` (toda decisão daqui tem uma linha lá). O histórico de cada build fica no `CHANGELOG.md`.
 - Dados sensíveis ficam em `isaCloud/local/NOTAS-LOCAIS.md`, nunca aqui.
 
+## Mensagens privadas em canais (MUC-PM) (06/12/2026)
+
+- **Contexto:** o Monal descarta PMs de sala de propósito e responde `feature-not-implemented` ("The receiver does not seem to support MUC-PMs") em `MLMessageProcessor.m`, então quem usa outro cliente vê a PM falhar para nós. Análise em `docs/analise-mensagens-privadas-em-canais.md` (roadmap 133).
+- **Decisão (Isadora):** Opção A, a PM aparece na linha do tempo da sala, marcada ("Privada · *nick*"), como no Conversations; nenhum contato novo `sala/nick`. **Só canais** (públicos/anônimos, respeitando `muc#roomconfig_allowpm`); em grupo privado o gesto abre a conversa 1:1 com o JID real, com OMEMO.
+- **Ordem:** fase 0 (verificar `allowpm`, carbons e MAM de PM no Prosody e no ejabberd) e fase 1 (receber); enviar e acabamento depois.
+- **Monal:** divergimos da decisão do upstream sem aviso prévio; mudança pequena, marcada com `//isaCloud:`, PR só para a `isaCloud`.
+- **Descartado:** conversa separada por ocupante (Opção B), porque conflita com o modelo de contatos do Monal (JID bare como chave); PM em grupo privado (sairia sem OMEMO dentro de um grupo "seguro").
+
 ## Chip de resposta e microfone ou enviar (02/12/2026)
 
 - **O quê:** responder mostra um chip dentro da caixa (seta rosa, autor em negrito, até 2 linhas, X) e a caixa fica só com a resposta. O corpo enviado continua `> Autor: texto` + resposta, com `<reply>` e o fallback XEP-0428, então quem não entende respostas vê a citação em texto. O microfone só aparece com a caixa vazia; ao digitar ou anexar, o enviar toma o lugar dele. Igual ao isaCloud Android.
