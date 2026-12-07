@@ -36,6 +36,8 @@ Feature `urn:xmpp:isacloud:circle:0#supervision` no disco#info do domínio da co
 
 No formulário do `#invite`, o campo booleano `supervised` (`true`). O resto do convite é igual (mesmos campos de resposta, mesma tela de QR/link).
 
+**Link do convite supervisionado (desde 07/12/2026):** o servidor acrescenta `;isacloud-supervised=1` ao `uri` (ex.: `xmpp:isacloud.im?register;preauth=TOKEN;isacloud-supervised=1`), no `#invite`, no QR e na página do convite. **Use esse parâmetro para saber, antes do cadastro, que a conta é supervisionada** (seção 4.4). Se o Android hoje detecta isso de outro jeito, troque por este sinal, para os dois apps usarem o mesmo. Contrato: seções 13.2 e 13.8.
+
 ### 3.3 Leitura
 
 No `<member>` da leitura dos círculos:
@@ -83,6 +85,18 @@ Os textos estão na tabela da seção 13.6 do contrato. Elementos específicos (
 - **Manter:** conversar, mandar arquivos, ligações com quem é do círculo, trocar a senha, sair de círculos que não são o de origem (o app não sabe qual é a origem; se for, o servidor recusa e o app mostra o texto).
 - Endereço colado ou link `xmpp:` de fora: deixar tentar, o servidor recusa e o app mostra o texto da seção 3.5.
 
+### 4.4 No cadastro pelo link supervisionado (senha automática)
+
+Com `isacloud-supervised=1` no link (vale para o link aberto pelo navegador, pela página do convite e para o QR lido pelo app; confira todos os caminhos que chegam à tela de cadastro, como o `UriHandlerActivity` e o leitor de QR):
+
+- gere uma senha forte (o iOS usa 24 caracteres de um alfabeto sem `I`, `l`, `O`, `0`, `1`, com `SecureRandom`) e use-a no registro;
+- **não mostre campo de senha**, nem desativado: o Android/Autofill pode oferecer salvar a senha num gerenciador. No lugar, uma linha com cadeado "Senha: ••••••••••" e, embaixo, "Criada automaticamente. Quem cuida da conta pode gerar um link para trocá-la.";
+- antes de registrar, se a senha contiver o nome de usuário escolhido (sem diferenciar maiúsculas), sorteie outra: a política de senha do servidor recusa;
+- confira que nenhuma tela da conta (editar conta, trocar senha) mostra a senha atual dessa conta;
+- sem o parâmetro, o cadastro é o de sempre.
+
+Ninguém sabe a senha; para trocar, a responsável gera o link (`docs/guia-link-senha-supervisao-android.md`).
+
 ## 5. Implementação sugerida (por partes, cada uma testável)
 
 1. **Descoberta:** a feature `#supervision` no `DiscoManager`/`CircleManager`.
@@ -98,6 +112,8 @@ Os textos estão na tabela da seção 13.6 do contrato. Elementos específicos (
 | Onde | Texto |
 |---|---|
 | Opção no convite | Conta supervisionada (para crianças) |
+| Linha no cadastro supervisionado | Senha: •••••••••• |
+| Explicação no cadastro supervisionado | Criada automaticamente. Quem cuida da conta pode gerar um link para trocá-la. |
 | Explicação da opção | Esta pessoa só vai conversar com quem está nos seus círculos. Você será a responsável pela conta. |
 | Selo | Supervisionada |
 | Linha da conta | Conta supervisionada, responsável: {nome} (sem responsável: "Conta supervisionada") |

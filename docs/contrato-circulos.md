@@ -364,7 +364,8 @@ O formulário do `#invite` ganha o campo booleano opcional `supervised`. Com `su
 
 - Só a **dona** (`role='owner'`) pode mandar `supervised = true`; os outros recebem `forbidden` + `<supervised/>`. O app só mostra a opção para a dona.
 - Uma conta que já existe **nunca** vira supervisionada.
-- O resto do convite (link, QR, página, registro com `preauth`) é igual ao da seção 6.3.
+- O resto do convite (QR, página, registro com `preauth`) é igual ao da seção 6.3, com uma diferença no link: o servidor acrescenta `;isacloud-supervised=1` ao `uri` do convite supervisionado (por exemplo `xmpp:isacloud.im?register;preauth=TOKEN;isacloud-supervised=1`). O mesmo link aparece no campo `uri` do `#invite`, no QR e na página do convite. Desde 07/12/2026; convites mais antigos não têm o parâmetro.
+- O parâmetro é **só uma dica de tela** para o app que faz o cadastro: com ele, o app gera a senha sozinho e não a mostra (seção 13.8). Quem decide a supervisão é o servidor, pelo token; um parâmetro forjado não dá nem tira supervisão. Clientes que não o conhecem o ignoram e fazem o cadastro comum.
 
 ### 13.3. Leitura
 
@@ -422,3 +423,15 @@ Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda 
 23. Responsável tenta sair do círculo de origem ou apagá-lo → `conflict` + `<supervised/>`.
 24. Conta supervisionada num app sem suporte (versão antiga ou outro cliente XMPP): as opções aparecem, mas o servidor recusa cada uma e a trava vale do mesmo jeito.
 25. A responsável gera o link de troca de senha (`#reset-password`): o link abre a página, a senha nova vale, a antiga não, e os aparelhos da conta supervisionada são desconectados; outra pessoa recebe `not-guardian`.
+26. Cadastro pelo link supervisionado (com `isacloud-supervised=1`): o app não mostra campo de senha, a conta é criada e entra; ninguém sabe a senha; a responsável troca pelo `#reset-password`. Link sem o parâmetro: cadastro comum.
+
+### 13.8. Senha automática no cadastro
+
+Com `isacloud-supervised=1` no link, o app que faz o cadastro:
+
+- gera uma senha forte (no iOS, 24 caracteres de um alfabeto sem caracteres ambíguos) e a usa no registro;
+- **não mostra campo de senha**, nem desativado (o sistema poderia oferecer "Salvar senha" e guardá-la num gerenciador de senhas): no lugar, uma linha "Senha: ••••••••••" e a explicação "Criada automaticamente. Quem cuida da conta pode gerar um link para trocá-la.";
+- sorteia de novo se a senha contiver o nome de usuário escolhido (a política de senha do servidor recusa);
+- guarda a senha só no armazenamento seguro do app, sem tela que a revele.
+
+Ninguém sabe a senha; para trocar, a responsável usa o `#reset-password` (seção 13.4).
