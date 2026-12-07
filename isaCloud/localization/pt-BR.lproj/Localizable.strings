@@ -606,6 +606,14 @@
 "The new guardian has to be in the origin circle." = "A nova responsável tem de estar no círculo de origem.";
 "This account is supervised and cannot be a guardian." = "Esta conta é supervisionada e não pode ser responsável.";
 "This person is already the guardian." = "Essa pessoa já é a responsável.";
+"Generate password reset link" = "Gerar link para trocar a senha";
+"Password reset for %@" = "Troca de senha de %@";
+"Valid until %@" = "Vale até %@";
+"Share link" = "Compartilhar link";
+"When the password is changed, the account is signed out of all devices." = "Ao trocar a senha, a conta sai de todos os aparelhos.";
+"Open this link on any device to choose a new password." = "Abra este link em qualquer aparelho para escolher a senha nova.";
+"Password: ••••••••••" = "Senha: ••••••••••";
+"Created automatically. Whoever looks after this account can create a link to change it." = "Criada automaticamente. Quem cuida da conta pode gerar um link para trocá-la.";
 
 /* Círculos: ajustes de interface (01/12/2026) */
 "%@\n\nThey get the invite and join when they tap Join." = "%@\n\nA pessoa recebe o convite e entra no círculo ao tocar em Ingressar.";

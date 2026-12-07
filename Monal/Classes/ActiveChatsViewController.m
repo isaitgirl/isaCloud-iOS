@@ -2327,11 +2327,18 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
 //so this makes it compile again
 -(void) showRegisterWithUsername:(NSString*) username onHost:(NSString*) host withToken:(NSString*) token usingCompletion:(monal_id_block_t) callback
 {
+    [self showRegisterWithUsername:username onHost:host withToken:token isaCloudSupervised:NO usingCompletion:callback];
+}
+
+//isaCloud supervision: isaCloudSupervised makes the register screen generate the password itself and never show it
+-(void) showRegisterWithUsername:(NSString*) username onHost:(NSString*) host withToken:(NSString*) token isaCloudSupervised:(BOOL) isaCloudSupervised usingCompletion:(monal_id_block_t) callback
+{
     prependingReplaceOnViewQueue(MLViewIDWelcomeLoginView, MLViewIDRegisterView, (^(PMKResolver resolve) {
         UIViewController* registerViewController = [[SwiftuiInterface new] makeAccountRegistration:@{
             @"host": nilWrapper(host),
             @"username": nilWrapper(username),
             @"token": nilWrapper(token),
+            @"isaCloudSupervised": @(isaCloudSupervised),
             @"completion": nilDefault(callback, (^(id accountID) {
                 DDLogWarn(@"Dummy reg completion called for accountID: %@", accountID);
             })),
