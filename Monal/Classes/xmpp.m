@@ -4735,6 +4735,12 @@ static NSLock* isaCloudTimeoutsLock(void)
     [self isaCloudCircleCommand:@"unsupervise" fields:@{@"jid": jid.lowercaseString} completion:completion];
 }
 
+//isaCloud supervision: the link to choose a new password of a supervised member (only the guardian); the result has reset-url and expire
+-(void) isaCloudResetPasswordFor:(NSString*) jid completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"reset-password" fields:@{@"jid": jid.lowercaseString} completion:completion];
+}
+
 -(void) isaCloudTransferSupervisionOf:(NSString*) jid to:(NSString*) guardian completion:(isaCloud_circle_completion_t) completion
 {
     [self isaCloudCircleCommand:@"transfer-supervision" fields:@{@"jid": jid.lowercaseString, @"guardian": guardian.lowercaseString} completion:completion];

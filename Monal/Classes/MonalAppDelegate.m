@@ -677,6 +677,7 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                 BOOL isRoster = NO;
                 BOOL isMucJoin = NO;
                 BOOL isIbr = NO;
+                BOOL isaCloudSupervised = NO;
                 NSString* preauthToken = nil;
                 NSMutableDictionary<NSNumber*, NSData*>* omemoFingerprints = [NSMutableDictionary new];
                 //someone had the really superior (NOT!) idea to split uri query parts by ';' instead of the standard '&'
@@ -702,6 +703,9 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                         isIbr = YES;
                     if([name isEqualToString:@"preauth"])
                         preauthToken = [value copy];
+                    //isaCloud supervision: the invite link asks for a generated password that is never shown to the user
+                    if([name isEqualToString:@"isacloud-supervised"] && [value isEqualToString:@"1"])
+                        isaCloudSupervised = YES;
                     if([name hasPrefix:@"omemo-sid-"])
                     {
                         NSNumber* sid = [NSNumber numberWithUnsignedInteger:(NSUInteger)[[name substringFromIndex:10] longLongValue]];
@@ -735,7 +739,7 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                         
                     //show register view and, if isRoster, add contact as usual after register (e.g. call this method again)
                     weakify(self);
-                    [self.activeChats showRegisterWithUsername:username onHost:host withToken:preauthToken usingCompletion:^(NSNumber* accountID) {
+                    [self.activeChats showRegisterWithUsername:username onHost:host withToken:preauthToken isaCloudSupervised:isaCloudSupervised usingCompletion:^(NSNumber* accountID) {
                         strongify(self);
                         DDLogVerbose(@"Got accountID for newly registered account: %@", accountID);
                         xmpp* account = [[MLXMPPManager sharedInstance] getEnabledAccountForID:accountID];

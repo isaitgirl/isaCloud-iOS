@@ -557,6 +557,7 @@ struct CircleDetailView: View {
     @State private var selfSupervised = false                          //isaCloud supervision: our account is supervised, so no invites here
     @State private var supervisionToRemove: IsaCloudCircleMember? = nil   //the owner is asked before the supervision is removed
     @State private var supervisionToPass: IsaCloudCircleMember? = nil     //the owner picks the new guardian of a supervised member
+    @State private var passwordResetJid: String? = nil                     //isaCloud supervision: the reset link of a supervised member is shown on a sheet
 
     //isaCloud circles: the group left the list. It is joined like a pending invite (no roster request for the room), then opened.
     private func joinGroup(room: String) {
@@ -675,6 +676,11 @@ struct CircleDetailView: View {
                     if circle.members.contains(where: { !$0.supervised && $0.jid != myJid }) {
                         Button("Transfer supervision") {
                             supervisionToPass = member
+                        }
+                    }
+                    if account.supportsSupervision() {
+                        Button("Generate password reset link") {
+                            passwordResetJid = member.jid
                         }
                     }
                 }
@@ -929,6 +935,14 @@ struct CircleDetailView: View {
                 NewCircleView(account: account, editing: circle)
             }
         }
+        //isaCloud supervision: the link to choose a new password of a supervised member, a sheet so it works inside the menus of the people
+        .sheet(isPresented: Binding(get: { passwordResetJid != nil }, set: { if !$0 { passwordResetJid = nil } })) {
+            if let jid = passwordResetJid {
+                NavigationStack {
+                    CirclePasswordResetView(account: account, jid: jid)
+                }
+            }
+        }
         .confirmationDialog("Cancel this invite?", isPresented: Binding(get: { inviteToCancel != nil }, set: { if !$0 { inviteToCancel = nil } }), titleVisibility: .visible) {
             Button("Cancel invite", role: .destructive) {
                 if let invite = inviteToCancel {
@@ -1130,6 +1144,122 @@ struct CircleInvitationView: View {
             if !started && !canSupervise {
                 started = true
                 invite()
+            }
+        }
+    }
+}
+
+//isaCloud supervision: the guardian gets a link to choose a new password for a supervised member (contract, section 13.4). The link is made once, when the sheet appears.
+struct CirclePasswordResetView: View {
+    let account: xmpp
+    let jid: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var started = false
+    @State private var loading = true
+    @State private var link: String? = nil
+    @State private var expires: Date? = nil
+    @State private var errorText: String? = nil
+    @State private var copied = false
+
+    private func reset() {
+        loading = true
+        errorText = nil
+        account.isaCloudResetPassword(for: jid) { result, failure in
+            loading = false
+            if let failure = failure {
+                errorText = failure
+                return
+            }
+            //the values come back as text; read them as Any so a missing field is just nil
+            let linkValue: Any? = result?["reset-url"]
+            let expireValue: Any? = result?["expire"]
+            if let url = linkValue as? String, !url.isEmpty {
+                link = url
+            } else {
+                errorText = NSLocalizedString("Something went wrong. Try again in a moment.", comment: "isaCloud circles: generic error")
+            }
+            if let expire = expireValue as? String {
+                expires = HelperTools.parseDateTime(expire)
+            }
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                if loading {
+                    ProgressView()
+                        .padding(.top, 40)
+                } else if let link = link, let url = URL(string: link) {
+                    Image(uiImage: createQrCode(value: link))
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 280)
+                    if let expires = expires {
+                        Text("Valid until \(expires.formatted(date: .abbreviated, time: .shortened))")      //the link lasts hours, not days: the time matters
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    ShareLink("Share link", item: url)
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color("isaCloudPink"))
+                    Button {
+                        UIPasteboard.general.string = link
+                        copied = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                            copied = false
+                        }
+                    } label: {
+                        if copied {
+                            Text("Copied")
+                        } else {
+                            Text("Copy link")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(Color("isaCloudPink"))
+                    Text("When the password is changed, the account is signed out of all devices.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Text("Open this link on any device to choose a new password.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                } else if let errorText = errorText {
+                    Text(errorText)
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                    Button("Try again") {
+                        reset()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color("isaCloudPink"))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
+        }
+        .navigationTitle(Text("Password reset for \(isaCloudCirclePersonName(jid, account: account))"))
+        .navigationBarTitleDisplayMode(.inline)
+        //isaCloud: as in the invite, the title is also placed in the bar by hand (iOS 27)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Password reset for \(isaCloudCirclePersonName(jid, account: account))").font(.headline)
+            }
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close") {
+                    dismiss()
+                }
+            }
+        }
+        .onAppear {
+            if !started {
+                started = true
+                reset()
             }
         }
     }
