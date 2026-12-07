@@ -12,6 +12,9 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 
 ## Próximo build
 
+### Melhorias
+- 😍 Reagir ficou com a cara que você já conhece: toque num emoji do topo para entrar na festa, ou no ➕ rosinha para escolher outro.
+
 ### Correções
 - 📶 Saiu do Wi-Fi e foi para o 4G com o app em segundo plano? O isaCloud agora faz essa troca numa boa, sem tropeços.
 
