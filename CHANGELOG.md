@@ -2,6 +2,15 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+### Corrigido
+- **C45: `0xdead10cc` num BGAppRefresh cancelado pelo iOS antes de o app rodar** (`docs/analises-crashes.md`; comparação de caminhos em `docs/analise-caminhos-0xdead10cc.md`). Na troca do Wi-Fi para o celular, o `dasd` cancelou o refresh 0,6 s depois de começar, antes do launch handler; o aviso de expiração se perdeu (ainda não havia `expirationHandler`), o app pegou o `locks/MainApp`, reconectou e foi suspenso menos de 1 s depois.
+  - `handleBackgroundRefreshingTask:` e `handleBackgroundProcessingTask:` abrem também a background task do UIKit (`addBackgroundTask`) antes do `MLProcessLock`. O aviso de expiração dela só chega quando nada mais segura o app, então serve de último aviso antes da suspensão.
+  - Na expiração da task do UIKit, um BGTask ainda registrado é tratado como morto: o app o completa (`setTaskCompletedWithSuccess:NO`) e desliga as contas, em vez de esperar um aviso que não vai chegar ("isaCloud C45: UIKit task expiring with a bg ... task still registered").
+  - Os `expirationHandler` dos BGTasks ignoram a expiração de uma tarefa que já foi completada por esse caminho.
+  - Fora do alcance: a thread principal presa no `unfreeze` dentro do launch handler (05/12 18:25) continua podendo atrasar o desligamento.
+
 ## 0.0.1 (build 144) — 04/12/2026
 
 Enviado ao TestFlight às 14:48 e instalado no `.dev` do iPhone (PRs 112, 113 e 114).

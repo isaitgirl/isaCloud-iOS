@@ -1749,6 +1749,23 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                     //ui background tasks expire at the same time as background processing/refreshing tasks
                     //--> we have to check if a background processing/refreshing task is running and don't disconnect, if so
                     BOOL stopped = NO;
+                    //isaCloud C45: this warning only comes when nothing else keeps us running (BGTasks report an unlimited backgroundTimeRemaining),
+                    //so a BGTask still registered here lost its own expiration warning (cancelled before its launch handler ran):
+                    //complete it and shut down now, otherwise we would be suspended holding the MainApp lock (0xdead10cc)
+                    if(self.bgProcessing != nil)
+                    {
+                        DDLogWarn(@"isaCloud C45: UIKit task expiring with a bg processing task still registered, completing it and shutting down");
+                        BGTask* staleTask = self.bgProcessing;
+                        self.bgProcessing = nil;
+                        [staleTask setTaskCompletedWithSuccess:NO];
+                    }
+                    if(self.bgRefreshing != nil)
+                    {
+                        DDLogWarn(@"isaCloud C45: UIKit task expiring with a bg refreshing task still registered, completing it and shutting down");
+                        BGTask* staleTask = self.bgRefreshing;
+                        self.bgRefreshing = nil;
+                        [staleTask setTaskCompletedWithSuccess:NO];
+                    }
                     if(self.bgProcessing == nil && self.bgRefreshing == nil)
                     {
                         DDLogVerbose(@"Setting _shutdownPending to YES...");
@@ -1812,6 +1829,12 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
             BOOL background = [HelperTools isInBackground];
             DDLogVerbose(@"Waiting for @synchronized(self)...");
             @synchronized(self) {
+                //isaCloud C45: the UIKit task expiration may have completed this task already (see addBackgroundTask)
+                if(task == nil || self.bgProcessing != task)
+                {
+                    DDLogInfo(@"isaCloud C45: bg processing task already finished elsewhere, ignoring its expiration");
+                    return;
+                }
                 DDLogVerbose(@"Now entered @synchronized(self) block...");
                 //ui background tasks expire at the same time as background fetching tasks
                 //--> we have to check if an ui bg task is running and don't disconnect, if so
@@ -1854,6 +1877,11 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
         } withTimeout:1.0];
     };
     
+    //isaCloud C45: the BGTask can be cancelled by the system before this handler even runs (its expiration warning is then lost),
+    //so also hold a UIKit background task: its expiration handler is our last warning before the suspension and releases the MainApp lock
+    DDLogInfo(@"isaCloud C45: starting UIKit background task alongside the bg processing task");
+    [self addBackgroundTask];
+
     //only proceed with our BGTASK if the NotificationServiceExtension is not running
     [MLProcessLock lock];
     [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
@@ -1920,6 +1948,12 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
             BOOL background = [HelperTools isInBackground];
             DDLogVerbose(@"Waiting for @synchronized(self)...");
             @synchronized(self) {
+                //isaCloud C45: the UIKit task expiration may have completed this task already (see addBackgroundTask)
+                if(task == nil || self.bgRefreshing != task)
+                {
+                    DDLogInfo(@"isaCloud C45: bg refreshing task already finished elsewhere, ignoring its expiration");
+                    return;
+                }
                 DDLogVerbose(@"Now entered @synchronized(self) block...");
                 //ui background tasks expire at the same time as background fetching tasks
                 //--> we have to check if an ui bg task is running and don't disconnect, if so
@@ -1962,6 +1996,11 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
         } withTimeout:1.0];
     };
     
+    //isaCloud C45: the BGTask can be cancelled by the system before this handler even runs (its expiration warning is then lost),
+    //so also hold a UIKit background task: its expiration handler is our last warning before the suspension and releases the MainApp lock
+    DDLogInfo(@"isaCloud C45: starting UIKit background task alongside the bg refreshing task");
+    [self addBackgroundTask];
+
     //only proceed with our BGTASK if the NotificationServiceExtension is not running
     [MLProcessLock lock];
     [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
