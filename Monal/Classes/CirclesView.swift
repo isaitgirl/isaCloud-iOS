@@ -153,6 +153,16 @@ func isaCloudCirclePersonName(_ jid: String, account: xmpp) -> String {
     return isaCloudCircleContactName(contact)
 }
 
+//isaCloud supervision: bridge for Objective-C screens (account details banner)
+@objc class IsaCloudSupervisionInfo: NSObject {
+    //nil when the account is not supervised; otherwise the guardian's display name ("" when the guardian is unknown)
+    @objc static func guardianName(for account: xmpp) -> String? {
+        guard let guardian = IsaCloudCircle.selfGuardian(for: account) else { return nil }
+        if guardian.isEmpty { return "" }
+        return isaCloudCirclePersonName(guardian, account: account)
+    }
+}
+
 //isaCloud circles: the icon of a circle, a symbol in white on a filled pink disc (the same look as the circle invite card of the contacts)
 struct IsaCloudCircleIcon: View {
     let icon: String

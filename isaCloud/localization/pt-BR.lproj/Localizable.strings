@@ -596,6 +596,7 @@
 "Create invite" = "Criar convite";
 "Supervised" = "Supervisionada";
 "Supervised account, responsible: %@" = "Conta supervisionada, responsável: %@";
+"Responsible: %@" = "Responsável: %@";
 "Supervised account" = "Conta supervisionada";
 "Remove supervision" = "Tirar supervisão";
 "%@'s account will be able to talk to anyone. Continue?" = "A conta de %@ vai poder conversar com qualquer pessoa. Continuar?";

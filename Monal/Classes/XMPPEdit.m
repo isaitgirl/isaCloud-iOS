@@ -88,6 +88,8 @@ enum DummySettingsRows {
 @property (nonatomic, strong) NSMutableDictionary* sectionDictionary;
 
 @property (nonatomic, assign) BOOL editMode;
+//isaCloud supervision: the guardian's name when the account is supervised (nil when it is not, "" when the guardian is unknown)
+@property (nonatomic, strong) NSString* isaCloudGuardianName;
 // Used for QR-Code scanning
 @property (nonatomic, strong) NSString* jid;
 @property (nonatomic, strong) NSString* password;
@@ -240,7 +242,16 @@ enum DummySettingsRows {
 {
     [super viewWillAppear:animated];
     DDLogVerbose(@"xmpp edit view will appear");
-    
+
+    //isaCloud supervision: the banner under the avatar shows the guardian while our account is supervised
+    self.isaCloudGuardianName = nil;
+    if(self.editMode)
+    {
+        xmpp* supervisedAccount = [[MLXMPPManager sharedInstance] getEnabledAccountForID:self.accountID];
+        if(supervisedAccount != nil)
+            self.isaCloudGuardianName = [IsaCloudSupervisionInfo guardianNameFor:supervisedAccount];
+    }
+
     //isaCloud: the visibility lives on the server (not on this device): show what is set there, unless the user already touched the switch
     xmpp* account = self.editMode ? [[MLXMPPManager sharedInstance] getEnabledAccountForID:self.accountID] : nil;
     if(account != nil && account.accountState >= kStateBound)
@@ -624,7 +635,12 @@ enum DummySettingsRows {
 -(CGFloat) tableView:(UITableView*) tableView heightForHeaderInSection:(NSInteger) section
 {
     if (section == 0)
+    {
+        //isaCloud supervision: room for the banner under the avatar (the avatar ends at y=115, the banner goes from y=122 to the bottom)
+        if(self.isaCloudGuardianName != nil)
+            return 184;
         return 100;
+    }
     else
         return UITableViewAutomaticDimension;
 }
@@ -783,15 +799,97 @@ enum DummySettingsRows {
     return kSettingSectionCount;
 }
 
+//isaCloud supervision: the card of the supervised account (a pink lock, the title and the name of the guardian)
+-(UIView*) supervisionCardWithGuardianName:(NSString*) guardianName
+{
+    UIColor* pink = [UIColor colorNamed:@"isaCloudPink"];
+
+    UIView* card = [[UIView alloc] init];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = [pink colorWithAlphaComponent:0.12];
+    card.layer.cornerRadius = 14;
+    card.layer.cornerCurve = kCACornerCurveContinuous;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [pink colorWithAlphaComponent:0.25].CGColor;
+
+    //the lock: white on a filled pink disc
+    UIView* lockDisc = [[UIView alloc] init];
+    lockDisc.translatesAutoresizingMaskIntoConstraints = NO;
+    lockDisc.backgroundColor = pink;
+    lockDisc.layer.cornerRadius = 18;
+    lockDisc.isAccessibilityElement = NO;
+    UIImageView* lockView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"lock.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightSemibold]]];
+    lockView.translatesAutoresizingMaskIntoConstraints = NO;
+    lockView.tintColor = [UIColor whiteColor];
+    lockView.contentMode = UIViewContentModeCenter;
+    [lockDisc addSubview:lockView];
+    [NSLayoutConstraint activateConstraints:@[
+        [lockDisc.widthAnchor constraintEqualToConstant:36],
+        [lockDisc.heightAnchor constraintEqualToConstant:36],
+        [lockView.centerXAnchor constraintEqualToAnchor:lockDisc.centerXAnchor],
+        [lockView.centerYAnchor constraintEqualToAnchor:lockDisc.centerYAnchor],
+    ]];
+
+    //the title, and the guardian underneath when the name is known
+    NSString* title = NSLocalizedString(@"Supervised account", @"");
+    UILabel* titleLabel = [[UILabel alloc] init];
+    titleLabel.text = title;
+    titleLabel.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleSubheadline] scaledFontForFont:[UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]];
+    titleLabel.adjustsFontForContentSizeCategory = YES;
+    titleLabel.textColor = [UIColor labelColor];
+    titleLabel.numberOfLines = 0;
+
+    NSMutableArray* textViews = [NSMutableArray arrayWithObject:titleLabel];
+    NSString* accessibilityText = title;
+    if(guardianName.length > 0)
+    {
+        NSString* responsible = [NSString stringWithFormat:NSLocalizedString(@"Responsible: %@", @""), guardianName];
+        UILabel* responsibleLabel = [[UILabel alloc] init];
+        responsibleLabel.text = responsible;
+        responsibleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+        responsibleLabel.adjustsFontForContentSizeCategory = YES;
+        responsibleLabel.textColor = [UIColor secondaryLabelColor];
+        responsibleLabel.numberOfLines = 0;
+        [textViews addObject:responsibleLabel];
+        accessibilityText = [NSString stringWithFormat:@"%@, %@", title, responsible];
+    }
+    UIStackView* textStack = [[UIStackView alloc] initWithArrangedSubviews:textViews];
+    textStack.axis = UILayoutConstraintAxisVertical;
+    textStack.alignment = UIStackViewAlignmentLeading;
+    textStack.spacing = 2;
+
+    //the lock and the text side by side, centered in the card
+    UIStackView* row = [[UIStackView alloc] initWithArrangedSubviews:@[lockDisc, textStack]];
+    row.translatesAutoresizingMaskIntoConstraints = NO;
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.alignment = UIStackViewAlignmentCenter;
+    row.spacing = 12;
+    [card addSubview:row];
+    [NSLayoutConstraint activateConstraints:@[
+        [row.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+        [row.trailingAnchor constraintLessThanOrEqualToAnchor:card.trailingAnchor constant:-12],
+        [row.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+        [row.topAnchor constraintGreaterThanOrEqualToAnchor:card.topAnchor constant:6],
+        [row.bottomAnchor constraintLessThanOrEqualToAnchor:card.bottomAnchor constant:-6],
+    ]];
+
+    //one element for VoiceOver: the title and the guardian, read as one sentence
+    card.isAccessibilityElement = YES;
+    card.accessibilityLabel = accessibilityText;
+    return card;
+}
+
 -(UIView*) tableView:(UITableView*) tableView viewForHeaderInSection:(NSInteger) section
 {
     if (section == 0)
     {
-        UIView* avatarView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.tableView.frame.size.width, 100)];
+        UIView* avatarView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.tableView.frame.size.width, [self tableView:tableView heightForHeaderInSection:0])];
         avatarView.backgroundColor = [UIColor clearColor];
         avatarView.userInteractionEnabled = YES;
-        
+        avatarView.autoresizingMask = UIViewAutoresizingFlexibleWidth;  //the supervision banner follows the width of the table
+
         self.userAvatarImageView = [[UIImageView alloc] initWithFrame:CGRectMake((self.tableView.frame.size.width - 90)/2 , 25, 90, 90)];
+        self.userAvatarImageView.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;  //stays centered
         self.userAvatarImageView.layer.cornerRadius =  self.userAvatarImageView.frame.size.height / 2;
         self.userAvatarImageView.layer.borderWidth = 2.0f;
         self.userAvatarImageView.layer.borderColor = ([UIColor clearColor]).CGColor;
@@ -811,7 +909,20 @@ enum DummySettingsRows {
             [self.userAvatarImageView setImage:[MLImageManager circularImage:[UIImage imageNamed:ACImageNameNoicon]]];
         }
         [avatarView addSubview:self.userAvatarImageView];
-        
+
+        //isaCloud supervision: a card under the avatar saying the account is supervised and who is responsible
+        if(self.isaCloudGuardianName != nil)
+        {
+            UIView* supervisionCard = [self supervisionCardWithGuardianName:self.isaCloudGuardianName];
+            [avatarView addSubview:supervisionCard];
+            [NSLayoutConstraint activateConstraints:@[
+                [supervisionCard.topAnchor constraintEqualToAnchor:avatarView.topAnchor constant:122],
+                [supervisionCard.leadingAnchor constraintEqualToAnchor:avatarView.leadingAnchor constant:16],
+                [supervisionCard.trailingAnchor constraintEqualToAnchor:avatarView.trailingAnchor constant:-16],
+                [supervisionCard.bottomAnchor constraintEqualToAnchor:avatarView.bottomAnchor constant:-8],
+            ]];
+        }
+
         return avatarView;
     }
     else
