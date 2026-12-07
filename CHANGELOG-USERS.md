@@ -10,9 +10,10 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - Nada de texto sério ou técnico: sem jargão (OMEMO, SASL, WAL, 0xdead10cc, background task, thread), sem número de crash (C20), sem "passamos a registrar…". Detalhe técnico fica no [CHANGELOG.md](CHANGELOG.md).
 - Se a correção for interna e a pessoa não percebe, escreva algo leve como "🛠️ Mais estabilidade por dentro, para o app ficar redondinho."
 
-## Próximo build
+## Build 145 · 07/12/2026
 
 ### Melhorias
+- 🧒 Contas supervisionadas: crie a conta das crianças pelo convite do círculo e deixe que elas conversem só com a família. A senha nasce sozinha e, se precisar trocar, quem cuida da conta gera um link.
 - 😍 Reagir ficou com a cara que você já conhece: toque num emoji do topo para entrar na festa, ou no ➕ rosinha para escolher outro.
 
 ### Correções

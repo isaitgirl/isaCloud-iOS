@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "build": 145,
+      "date": "07/12/2026",
+      "sections": [
+        {
+          "title": "Melhorias",
+          "items": [
+            "🧒 Contas supervisionadas: crie a conta das crianças pelo convite do círculo e deixe que elas conversem só com a família. A senha nasce sozinha e, se precisar trocar, quem cuida da conta gera um link.",
+            "😍 Reagir ficou com a cara que você já conhece: toque num emoji do topo para entrar na festa, ou no ➕ rosinha para escolher outro."
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "📶 Saiu do Wi-Fi e foi para o 4G com o app em segundo plano? O isaCloud agora faz essa troca numa boa, sem tropeços."
+          ]
+        }
+      ]
+    },
+    {
       "build": 144,
       "date": "04/12/2026",
       "sections": [

@@ -1283,3 +1283,10 @@ O app mede a abertura só até a lista de conversas aparecer (cerca de 0,5 s, em
 - **Contexto:** pedido da Isadora para a modal que abre ao tocar nas reações ficar como a do WhatsApp. Análise em `docs/analise-folha-de-reacoes-whatsapp.md`; código no fork (PR 27, `3102009`).
 - **Decisões (Isadora):** "+" em `isaCloudPink` fixo, com o sinal branco, como 1º item da fileira; chips reagem e, se o emoji já é meu, tiram a minha reação (o XEP-0444 não deixa repetir o emoji, então "reagir de novo" não soma); sem filtro por emoji; chips do mais usado para o menos usado; a linha "Você" só aparece depois que eu reajo, e tirar a reação é só pelos chips (os emojis da linha "Você" não são botões, decidido depois do teste no `.dev`).
 - **Não repetir:** mudar `ReactionGroup.groups(of:)` para ordenar os chips (os balões usam a mesma função).
+
+## Conta supervisionada no iOS (05–07/12/2026, build 145)
+
+- **Geração do disco#info (`ISACLOUD_DISCO_GENERATION`, em `xmpp.h`):** a retomada de sessão não refaz o disco#info, então uma feature nova anunciada pelo servidor (aqui, `#supervision`) não aparecia para quem tinha sessão salva. O estado salvo guarda a geração; um estado de geração menor abre sessão nova uma vez. **Subir o número** sempre que o app passar a ler algo novo do disco#info. Código nosso, fora do Monal: conferir em todo merge do upstream que `isaCloudDropResumeIfDiscoIncomplete` continua chamado.
+- **Senha automática no cadastro supervisionado:** o servidor marca o link (`;isacloud-supervised=1`, dica de tela; a supervisão vem do token). A `RegisterAccount` não renderiza campo de senha nenhum (nem desativado), para o iOS não oferecer "Salvar senha"; a troca é pelo link da responsável (`#reset-password`). Mexe em `MonalAppDelegate.m`, `ActiveChatsViewController` e `RegisterAccount.swift`, que vêm do Monal: atenção em merges.
+- **A responsável pode ter acesso à conta** (regra 8 do guia, mudada em 06/12/2026): é ela quem gera o link de troca de senha.
+

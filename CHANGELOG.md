@@ -2,9 +2,18 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 145) — 07/12/2026
+
+Enviado ao TestFlight às 13:47 e instalado no `.dev` do iPhone (PRs 115, 116, 117 e 118).
 
 ### Melhorias
+- **Conta supervisionada (para crianças) nos círculos** (`docs/analise-menores-circulos.md`; contrato, seção 13; servidor `mod_isacloud_supervision`, em produção desde 04/12/2026; PRs 115 e 118). A conta só conversa com as pessoas e as salas dos seus círculos; a trava é do servidor.
+  - Convite por link do círculo: opção "Conta supervisionada (para crianças)", só para a dona, escolhida antes de criar o convite (`isaCloudInviteNewPersonToCircle:supervised:`).
+  - Lista de membros: selo "Supervisionada"; sem "Tornar admin", "Remover admin" e "Passar o círculo" para supervisionada; para a dona, "Tirar supervisão", "Passar supervisão" e "Gerar link para trocar a senha" (`#unsupervise`, `#transfer-supervision`, `#reset-password`; a folha do link tem QR, compartilhar, copiar e a validade com hora).
+  - A própria conta supervisionada vê "Conta supervisionada, responsável: …" no topo dos círculos e não cria círculo nem convida.
+  - Cadastro pelo link supervisionado (`;isacloud-supervised=1`, lido no `MonalAppDelegate`): a `RegisterAccount` gera uma senha de 24 caracteres e não mostra campo de senha (só "Senha: ••••••••••"), para o iOS não oferecer salvá-la; sorteia de novo se a senha contiver o nome de usuário.
+  - Erros de supervisão mostram o `<text>` do servidor (`isaCloudCircleErrorText:`).
+  - Retomada de sessão: `ISACLOUD_DISCO_GENERATION` (em `xmpp.h`); um estado salvo com geração menor abre sessão nova uma vez, para o disco#info trazer a feature nova (o `.dev` não mostrava a opção do convite). Subir o número sempre que o app passar a ler algo novo do disco#info.
 - **Modal de reações no formato do WhatsApp** (`docs/analise-folha-de-reacoes-whatsapp.md`; PR 27 do fork, `3102009`). No topo, um "+" num círculo rosa (`reactionAddButtonBG: Color("isaCloudPink")` no tema) abre o teclado de emojis, e um chip por emoji com a contagem reage com ele; tocar num chip que já é meu tira a minha reação (XEP-0444: um emoji por pessoa). Chips em ordem de contagem, depois o mais recente. A linha "Você" só aparece depois que eu reajo, sempre primeiro, e os emojis dela são só exibição; as demais pessoas em ordem alfabética. O filtro por emoji e o chip "Todas" saíram. Tradução nova: "Add reaction" (rótulo de acessibilidade do "+").
 
 ### Corrigido
