@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "build": 146,
+      "date": "07/12/2026",
+      "sections": [
+        {
+          "title": "Melhorias",
+          "items": [
+            "🔒 Nas contas das crianças, os detalhes da conta agora mostram um cartãozinho rosa dizendo que a conta é supervisionada e quem cuida dela."
+          ]
+        }
+      ]
+    },
+    {
       "build": 145,
       "date": "07/12/2026",
       "sections": [

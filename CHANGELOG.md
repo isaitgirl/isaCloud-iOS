@@ -2,6 +2,13 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## 0.0.1 (build 146) — 07/12/2026
+
+Enviado ao TestFlight às 14:09 e instalado no `.dev` do iPhone (PR 119).
+
+### Melhorias
+- **Banner de conta supervisionada nos detalhes da conta** (PR 119). Quando a própria conta é supervisionada, o `XMPPEdit` mostra abaixo do avatar um card com cadeado branco num círculo `isaCloudPink`, "Conta supervisionada" e "Responsável: …" (só o título quando o responsável não está no cache dos círculos). Ponte `IsaCloudSupervisionInfo` (Swift, `@objc`) em `CirclesView.swift`; tradução nova "Responsible: %@". Altura do card fixa (54 pt): letras muito grandes podem cortar a segunda linha.
+
 ## 0.0.1 (build 145) — 07/12/2026
 
 Enviado ao TestFlight às 13:47 e instalado no `.dev` do iPhone (PRs 115, 116, 117 e 118).

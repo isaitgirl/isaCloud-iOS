@@ -10,6 +10,11 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - Nada de texto sério ou técnico: sem jargão (OMEMO, SASL, WAL, 0xdead10cc, background task, thread), sem número de crash (C20), sem "passamos a registrar…". Detalhe técnico fica no [CHANGELOG.md](CHANGELOG.md).
 - Se a correção for interna e a pessoa não percebe, escreva algo leve como "🛠️ Mais estabilidade por dentro, para o app ficar redondinho."
 
+## Build 146 · 07/12/2026
+
+### Melhorias
+- 🔒 Nas contas das crianças, os detalhes da conta agora mostram um cartãozinho rosa dizendo que a conta é supervisionada e quem cuida dela.
+
 ## Build 145 · 07/12/2026
 
 ### Melhorias
