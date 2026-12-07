@@ -1277,3 +1277,9 @@ O app mede a abertura só até a lista de conversas aparecer (cerca de 0,5 s, em
 - **C44:** `-[MLMessage handleGlobalRefresh:]` e `-[DataLayer optionalMessageDataForHistoryID:]` ignoram mensagem sem `messageDBId` (o balão pendente vive minutos; antes o app fechava ao voltar do segundo plano).
 - **Merge com o Monal:** trechos com "isaCloud:" em `MLMessage.m`, `DataLayer.m`, `xmpp.m` (`requestHTTPSlotWithParams:`), `SwiftuiHelpers.swift` (`SystemMediaPicker` com `onLoadingStarted` e `PickerLoadFailures`) e `ChatView.swift` (o `uploadAndSendFile` do Monal deixou de existir; quem chama é `enqueueUpload`).
 - **Não repetir:** consultar o banco com `messageDBId` nil; descartar em silêncio um item da galeria que não carregou (vídeo só no iCloud sem rede dá `NSItemProvider -1000 → PHPhotos -1`, não o 3164).
+
+## Modal de reações no formato do WhatsApp (07/12/2026)
+
+- **Contexto:** pedido da Isadora para a modal que abre ao tocar nas reações ficar como a do WhatsApp. Análise em `docs/analise-folha-de-reacoes-whatsapp.md`; código no fork (PR 27, `3102009`).
+- **Decisões (Isadora):** "+" em `isaCloudPink` fixo, com o sinal branco, como 1º item da fileira; chips reagem e, se o emoji já é meu, tiram a minha reação (o XEP-0444 não deixa repetir o emoji, então "reagir de novo" não soma); sem filtro por emoji; chips do mais usado para o menos usado; a linha "Você" só aparece depois que eu reajo, e tirar a reação é só pelos chips (os emojis da linha "Você" não são botões, decidido depois do teste no `.dev`).
+- **Não repetir:** mudar `ReactionGroup.groups(of:)` para ordenar os chips (os balões usam a mesma função).

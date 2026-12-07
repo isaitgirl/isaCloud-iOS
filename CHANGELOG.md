@@ -4,6 +4,9 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ## Próximo build
 
+### Melhorias
+- **Modal de reações no formato do WhatsApp** (`docs/analise-folha-de-reacoes-whatsapp.md`; PR 27 do fork, `3102009`). No topo, um "+" num círculo rosa (`reactionAddButtonBG: Color("isaCloudPink")` no tema) abre o teclado de emojis, e um chip por emoji com a contagem reage com ele; tocar num chip que já é meu tira a minha reação (XEP-0444: um emoji por pessoa). Chips em ordem de contagem, depois o mais recente. A linha "Você" só aparece depois que eu reajo, sempre primeiro, e os emojis dela são só exibição; as demais pessoas em ordem alfabética. O filtro por emoji e o chip "Todas" saíram. Tradução nova: "Add reaction" (rótulo de acessibilidade do "+").
+
 ### Corrigido
 - **C45: `0xdead10cc` num BGAppRefresh cancelado pelo iOS antes de o app rodar** (`docs/analises-crashes.md`; comparação de caminhos em `docs/analise-caminhos-0xdead10cc.md`). Na troca do Wi-Fi para o celular, o `dasd` cancelou o refresh 0,6 s depois de começar, antes do launch handler; o aviso de expiração se perdeu (ainda não havia `expirationHandler`), o app pegou o `locks/MainApp`, reconectou e foi suspenso menos de 1 s depois.
   - `handleBackgroundRefreshingTask:` e `handleBackgroundProcessingTask:` abrem também a background task do UIKit (`addBackgroundTask`) antes do `MLProcessLock`. O aviso de expiração dela só chega quando nada mais segura o app, então serve de último aviso antes da suspensão.

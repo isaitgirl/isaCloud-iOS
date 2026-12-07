@@ -2085,7 +2085,9 @@ struct ChatView: View {
                     messageMyBG: IsaCloudBubbleColors.bubble(chatViewDefaultsDB.ownBubbleColorHex),
                     messageMyText: IsaCloudBubbleColors.text(chatViewDefaultsDB.ownBubbleTextColorHex),
                     messageMyTimeText: IsaCloudBubbleColors.time(chatViewDefaultsDB.ownBubbleTextColorHex),
-                    sendButtonBackground: IsaCloudBubbleColors.bubble(chatViewDefaultsDB.ownBubbleColorHex)
+                    sendButtonBackground: IsaCloudBubbleColors.bubble(chatViewDefaultsDB.ownBubbleColorHex),
+                    // isaCloud: the "+" of the reaction details sheet keeps the isaCloud pink, whatever the colour of the bubbles
+                    reactionAddButtonBG: Color("isaCloudPink")
                 ),
                 //isaCloud: ExyteChat draws nothing for a message that reached the server (its "sent" image is empty), so the
                 //message had no icon between the clock and the delivery confirmation: it gets a dotted check in a circle, while the
