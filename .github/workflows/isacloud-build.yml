@@ -5,6 +5,9 @@ name: isaCloud build (diagnostic)
 # The upstream Monal workflows (test.yml and others) are left untouched.
 
 on:
+  push:
+    branches: [ci/build-diagnostico]
+    paths: ['.github/workflows/isacloud-build.yml']
   workflow_dispatch:
     inputs:
       scheme:
@@ -132,7 +135,7 @@ jobs:
           # but the resolve step only reads the Swift package references.
           xcodebuild -resolvePackageDependencies \
             -project Monal.xcodeproj \
-            -scheme "${{ inputs.scheme }}" \
+            -scheme "${{ inputs.scheme || 'Monal' }}" \
             -clonedSourcePackagesDirPath SourcePackages \
             -verbose
 
@@ -172,7 +175,7 @@ jobs:
           brew list xcbeautify >/dev/null 2>&1 || brew install xcbeautify
           xcodebuild build \
             -workspace Monal.xcworkspace \
-            -scheme "${{ inputs.scheme }}" \
+            -scheme "${{ inputs.scheme || 'Monal' }}" \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
