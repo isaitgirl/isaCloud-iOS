@@ -128,13 +128,18 @@ jobs:
         with:
           path: Monal/SourcePackages
           key: spm-${{ hashFiles('Monal/Monal.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Select newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Resolve packages
         working-directory: Monal
         run: |
           # The Pods and the rust package are not needed to resolve; the workspace lists them
           # but the resolve step only reads the Swift package references.
           xcodebuild -resolvePackageDependencies \
-            -project Monal.xcodeproj \
+            -workspace Monal.xcworkspace \
             -scheme "${{ inputs.scheme || 'Monal' }}" \
             -clonedSourcePackagesDirPath SourcePackages \
             -verbose
