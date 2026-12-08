@@ -52,6 +52,7 @@
 -(void) markDeviceAsDeleted:(SignalAddress* _Nonnull) address;
 -(void) removeDeviceDeletedMark:(SignalAddress* _Nonnull) address;
 -(void) updateLastSuccessfulDecryptTime:(SignalAddress* _Nonnull) address;
+-(void) isaCloudMarkDeviceSeenInDevicelist:(SignalAddress* _Nonnull) address;
 -(NSDate* _Nonnull) getLastSuccessfulDecryptTime:(SignalAddress* _Nonnull) address;
 -(NSDate* _Nullable) getRemovedFromDevicelistTime:(SignalAddress* _Nonnull) address;
 -(void) markSessionAsBroken:(SignalAddress* _Nonnull) address;

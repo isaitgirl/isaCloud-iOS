@@ -508,8 +508,16 @@ $$
     //iterate through all received deviceids and query the corresponding bundle, if we don't know that deviceid yet
     for(NSNumber* deviceId in receivedDevices)
     {
+        SignalAddress* address = [[SignalAddress alloc] initWithName:source deviceId:deviceId.unsignedIntValue];
+        //isaCloud: our own device that was removed from our devicelist and is published again is alive, so refresh its last seen time
+        //(otherwise cleanupOwnOldDevices removes it again and again). Only for our own account, contact devices are not pruned.
+        if([source isEqualToString:self.account.connectionProperties.identity.jid] && deviceId.unsignedIntValue != self.monalSignalStore.deviceid && [self.monalSignalStore getRemovedFromDevicelistTime:address] != nil)
+        {
+            [self.monalSignalStore isaCloudMarkDeviceSeenInDevicelist:address];
+            DDLogInfo(@"isaCloud: own device %@ was published again after being removed from our devicelist, treating it as active (last seen refreshed)", deviceId);
+        }
         //remove mark that the device was not found in the devicelist (if that mark was present)
-        [self.monalSignalStore removeDeviceDeletedMark:[[SignalAddress alloc] initWithName:source deviceId:deviceId.unsignedIntValue]];
+        [self.monalSignalStore removeDeviceDeletedMark:address];
         //fetch bundle of this device if it's a new device or if the session to this device is broken, but only do this for remote devices
         //this will automatically send a key transport element to this device, once the bundle arrives and the session is still broken
         if(![existingDevices containsObject:deviceId] && deviceId.unsignedIntValue != self.monalSignalStore.deviceid)
