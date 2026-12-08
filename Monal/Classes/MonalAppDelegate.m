@@ -1686,11 +1686,14 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                 [HelperTools dispatchAsync:NO reentrantOnQueue:dispatch_get_main_queue() withBlock:^{
                     BOOL stopped = NO;
                     //make sure this will be done only once, even if we have an uikit bgtask and a bg fetch running simultaneously
-                    if(self->_bgTask != UIBackgroundTaskInvalid || self.bgProcessing != nil || self.bgRefreshing != nil)
+                    BOOL willStop = (self->_bgTask != UIBackgroundTaskInvalid || self.bgProcessing != nil || self.bgRefreshing != nil);
+                    if(willStop)
                     {
                         //notify about pending app freeze (don't queue this notification because it should be handled IMMEDIATELY and INLINE)
                         DDLogVerbose(@"Posting kMonalWillBeFreezed notification now...");
                         [[NSNotificationCenter defaultCenter] postNotificationName:kMonalWillBeFreezed object:nil];
+                        //isaCloud C48: suspend the logger before ending the last task: the system may suspend us right away and the file logger flock()s the log file in the app group (0xdead10cc)
+                        [HelperTools signalSuspension];
                     }
                     if(self->_bgTask != UIBackgroundTaskInvalid)
                     {
@@ -1724,8 +1727,6 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                         DDLogError(@"no background tasks running, nothing to stop");
                         [HelperTools flushLogsWithTimeout:0.1];
                     }
-                    else
-                        [HelperTools signalSuspension];
                 }];
             }
         }
@@ -1798,12 +1799,12 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                     
                     DDLogDebug(@"stopping UIKit _bgTask");
                     [HelperTools flushLogsWithTimeout:0.1];
+                    //isaCloud C48: suspend the logger before ending the last task (see checkIfBackgroundTaskIsStillNeeded)
+                    if(stopped)
+                        [HelperTools signalSuspension];
                     UIBackgroundTaskIdentifier task = self->_bgTask;
                     self->_bgTask = UIBackgroundTaskInvalid;
                     [[UIApplication sharedApplication] endBackgroundTask:task];
-                    
-                    if(stopped)
-                        [HelperTools signalSuspension];
                 }
             }];
             //isaCloud: C30, records the stack of every thread if the main thread stops answering while this task runs
@@ -1871,12 +1872,12 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                 
                 DDLogDebug(@"stopping backgroundProcessingTask: %@", task);
                 [HelperTools flushLogsWithTimeout:0.1];
+                //isaCloud C48: suspend the logger before ending the last task (see checkIfBackgroundTaskIsStillNeeded)
+                if(stopped)
+                    [HelperTools signalSuspension];
                 self.bgProcessing = nil;
                 //only signal success, if we are not in background anymore (otherwise we *really* expired without being idle)
                 [task setTaskCompletedWithSuccess:!background];
-                
-                if(stopped)
-                    [HelperTools signalSuspension];
             }
         } withTimeout:1.0];
     };
@@ -1990,12 +1991,12 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                 
                 DDLogDebug(@"stopping backgroundProcessingTask: %@", task);
                 [HelperTools flushLogsWithTimeout:0.1];
+                //isaCloud C48: suspend the logger before ending the last task (see checkIfBackgroundTaskIsStillNeeded)
+                if(stopped)
+                    [HelperTools signalSuspension];
                 self.bgRefreshing = nil;
                 //only signal success, if we are not in background anymore (otherwise we *really* expired without being idle)
                 [task setTaskCompletedWithSuccess:!background];
-                
-                if(stopped)
-                    [HelperTools signalSuspension];
             }
         } withTimeout:1.0];
     };
@@ -2245,10 +2246,10 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                     @synchronized(self) {
                         [self->_wakeupCompletions removeObjectForKey:completionId];
                     }
-                    completionHandler(UIBackgroundFetchResultFailed);
-                    
+                    //isaCloud C48: suspend the logger before the completion handler ends the task (see checkIfBackgroundTaskIsStillNeeded)
                     if(stopped)
                         [HelperTools signalSuspension];
+                    completionHandler(UIBackgroundFetchResultFailed);
                     
                     //trigger disconnect if we are idle and no timer is blocking us now
                     BOOL needsCheck = NO;
@@ -2265,6 +2266,12 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
         DDLogInfo(@"Added timer %@ to wakeup completion list...", completionId);
     }
     
+    //isaCloud C47: iOS does not always give a silent push its ~30 s (on 08/12/2026 dasd ended the push activity at once and we were
+    //suspended 0.35 s later holding the MainApp lock): hold a UIKit background task too, its expiration handler is our last warning
+    //before the suspension and freezes the accounts, releasing the MainApp lock (same idea as C45 for the BGTasks)
+    DDLogInfo(@"isaCloud C47: starting UIKit background task alongside the push wakeup %@", completionId);
+    [self addBackgroundTask];
+
     //only proceed with handling wakeup if the NotificationServiceExtension is not running
     [MLProcessLock lock];
     [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];

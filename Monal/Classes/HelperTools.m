@@ -2894,11 +2894,15 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
     //the app is in the background and can be busy for a long time after a network flap, and the caller here is often the main
     //thread of a background wakeup, which the system kills after 30 s (0x8BADF00D, seen in builds 40 and 42). Wait for the queue
     //to drain, but never forever: if the timeout passes, the few remaining log lines are lost and the caller goes on.
-    dispatch_semaphore_t drained = dispatch_semaphore_create(0);
-    dispatch_async([DDLog loggingQueue], ^{
-        dispatch_semaphore_signal(drained);
-    });
-    dispatch_semaphore_wait(drained, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)));
+    //isaCloud C48: while the logger is suspended the queue does not run, so waiting for it only burns the whole timeout
+    if(!_suspensionHandling_isSuspended)
+    {
+        dispatch_semaphore_t drained = dispatch_semaphore_create(0);
+        dispatch_async([DDLog loggingQueue], ^{
+            dispatch_semaphore_signal(drained);
+        });
+        dispatch_semaphore_wait(drained, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)));
+    }
     [MLUDPLogger flushWithTimeout:timeout];
 }
 
@@ -2930,6 +2934,9 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
     [HelperTools isaCloudDumpDbAfterFreezeRecords];
 }
 
+//isaCloud C48: total time to wait for the loggers to finish a write that the logging queue had already handed to them
+static const double kIsaCloudLoggerDrainTimeout = 0.3;
+
 +(void) signalSuspension
 {
     @synchronized(_suspensionHandling_lock) {
@@ -2938,6 +2945,23 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
             DDLogVerbose(@"Suspending logger queue...");
             [HelperTools flushLogsWithTimeout:0.100];
             dispatch_suspend([DDLog loggingQueue]);
+            //isaCloud C48: the suspended logging queue cannot hand over new lines, but a line it already handed to a logger may still
+            //be in the middle of a write (flock() on the log file in the app group): wait for each logger queue to reach this point,
+            //with one total deadline, so the system does not suspend us (0xdead10cc) while the file is locked. No logging in here.
+            dispatch_time_t drainDeadline = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kIsaCloudLoggerDrainTimeout * NSEC_PER_SEC));
+            for(id<DDLogger> logger in [DDLog allLoggers])
+            {
+                if(![logger isKindOfClass:[DDAbstractLogger class]])
+                    continue;
+                dispatch_queue_t loggerQueue = ((DDAbstractLogger*) logger).loggerQueue;
+                if(loggerQueue == nil)
+                    continue;
+                dispatch_semaphore_t drained = dispatch_semaphore_create(0);
+                dispatch_async(loggerQueue, ^{
+                    dispatch_semaphore_signal(drained);
+                });
+                dispatch_semaphore_wait(drained, drainDeadline);
+            }
             _suspensionHandling_isSuspended = YES;
             //isaCloud: C20, start a new record of database accesses for this suspension
             [HelperTools isaCloudArmDbAccessRecording];
