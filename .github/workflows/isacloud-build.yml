@@ -1,0 +1,192 @@
+name: isaCloud build (diagnostic)
+
+# Build only (iOS Simulator, no signing, no tests), split into small jobs with their own
+# timeouts, so a slow or stuck step shows up by name. Manual trigger only.
+# The upstream Monal workflows (test.yml and others) are left untouched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scheme:
+        description: Xcode scheme
+        default: Monal
+
+permissions:
+  contents: read
+
+env:
+  GIT_TERMINAL_PROMPT: "0"
+  NSUnbufferedIO: "YES"
+
+concurrency:
+  group: isacloud-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 1. What the runner has: Xcode versions and simulator runtimes. Fast; tells if Xcode 27.1 exists.
+  xcode-check:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - name: Xcode and runtimes
+        run: |
+          {
+            echo "## Runner"
+            echo '```'
+            uname -m
+            ls -d /Applications/Xcode*.app
+            xcodebuild -version
+            xcodebuild -showsdks | grep -i simulator
+            xcrun simctl list runtimes
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # 2a. Rust toolchain and swift-bridge-cli, cached.
+  # 2b. Rust bridge for the simulator only (arm64). No Catalyst, no -Z build-std.
+  rust-bridge:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          submodules: false
+      - name: Cache cargo and rust target
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
+      - name: Install swift-bridge-cli (cached)
+        run: |
+          set -x
+          rustup target add aarch64-apple-ios-sim
+          command -v swift-bridge-cli || cargo install swift-bridge-cli --locked --color always
+          swift-bridge-cli --version || true
+      - name: Build rust (simulator)
+        working-directory: rust
+        run: cargo build --target aarch64-apple-ios-sim --color always
+      - name: Create swift package
+        working-directory: rust
+        run: |
+          set -ex
+          LIB=libmonal_rust_swift_bridge.a
+          swift-bridge-cli create-package \
+            --bridges-dir ./monal-rust-swift-bridge/generated \
+            --out-dir LibMonalRustSwiftBridge \
+            --simulator target/aarch64-apple-ios-sim/debug/$LIB \
+            --name LibMonalRustSwiftBridge
+          cp -av ./monal-rust-swift-bridge/swift/* LibMonalRustSwiftBridge/Sources/LibMonalRustSwiftBridge/
+          sed -i '' 's/^func/public func/g' LibMonalRustSwiftBridge/Sources/LibMonalRustSwiftBridge/*.swift
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LibMonalRustSwiftBridge
+          path: rust/LibMonalRustSwiftBridge
+          retention-days: 7
+
+  # 3. CocoaPods, no --repo-update (Podfile.lock pins the versions).
+  pods:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          submodules: false
+      - name: Cache Pods
+        uses: actions/cache@v5
+        with:
+          path: Monal/Pods
+          key: pods-${{ hashFiles('Monal/Podfile.lock') }}
+      - name: pod install
+        working-directory: Monal
+        run: pod install --verbose
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Pods
+          path: Monal/Pods
+          retention-days: 7
+
+  # 4. Swift packages (WebRTC, ExyteChat fork, sqlite3-package, ...), cached by Package.resolved.
+  spm-resolve:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          submodules: false
+      - name: Cache SourcePackages
+        uses: actions/cache@v5
+        with:
+          path: Monal/SourcePackages
+          key: spm-${{ hashFiles('Monal/Monal.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Resolve packages
+        working-directory: Monal
+        run: |
+          # The Pods and the rust package are not needed to resolve; the workspace lists them
+          # but the resolve step only reads the Swift package references.
+          xcodebuild -resolvePackageDependencies \
+            -project Monal.xcodeproj \
+            -scheme "${{ inputs.scheme }}" \
+            -clonedSourcePackagesDirPath SourcePackages \
+            -verbose
+
+  # 5. The app: simulator, arm64, Debug, unsigned, no tests. Fresh DerivedData on purpose
+  # (a reused one has shipped the app without FTS5 before, see docs/build-e-branches.md).
+  app-build:
+    needs: [xcode-check, rust-bridge, pods, spm-resolve]
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          submodules: true
+      - name: Restore SourcePackages
+        uses: actions/cache/restore@v5
+        with:
+          path: Monal/SourcePackages
+          key: spm-${{ hashFiles('Monal/Monal.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: LibMonalRustSwiftBridge
+          path: rust/LibMonalRustSwiftBridge
+      - uses: actions/download-artifact@v7
+        with:
+          name: Pods
+          path: Monal/Pods
+      - name: Select newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build
+        working-directory: Monal
+        run: |
+          set -o pipefail
+          brew list xcbeautify >/dev/null 2>&1 || brew install xcbeautify
+          xcodebuild build \
+            -workspace Monal.xcworkspace \
+            -scheme "${{ inputs.scheme }}" \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -clonedSourcePackagesDirPath SourcePackages \
+            -disableAutomaticPackageResolution \
+            ONLY_ACTIVE_ARCH=YES ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify --renderer github-actions
+      - name: Upload log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          retention-days: 7
+          if-no-files-found: ignore
