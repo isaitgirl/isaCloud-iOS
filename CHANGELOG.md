@@ -2,6 +2,13 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+### Corrigido
+- **`0xdead10cc` com o logger gravando no `.rawlog` depois de encerrar as tasks (C48).** O `DDFileLogger` trava o arquivo de log (`flock`) no grupo de apps a cada gravação, e o app encerrava a última task (UIKit, BGTask ou o wakeup do push) antes de suspender a fila do logger, então o iOS podia suspender o app no meio de uma gravação. Agora `signalSuspension` vem antes em `checkIfBackgroundTaskIsStillNeeded`, nas expirações (UIKit, processing e refreshing) e no fim do wakeup do push, e espera as filas dos loggers terminarem a gravação em andamento (até 0,3 s). `flushLogsWithTimeout:` também não espera mais a fila do DDLog com o logger suspenso.
+- **`0xdead10cc` no push silencioso sem tempo do iOS (C47).** Em 08/12 o `dasd` encerrou a atividade do push na hora e o iOS suspendeu o app 0,35 s depois, com o `MainApp` preso (log do sistema: "Found locked file lock: .../locks/MainApp"). `incomingWakeupWithCompletionHandler:` agora abre a background task do UIKit (`addBackgroundTask`) antes do `MLProcessLock`, como o C45 nos BGTasks; o aviso de expiração dela congela as contas e solta a trava.
+- **`0xdead10cc` com o checkpoint do WAL ou uma gravação adiada em andamento no congelamento (C46 e C41).** O checkpoint automático do WAL não é mais enfileirado nem roda com o app congelando, e o congelamento cancela o que estiver na fila e espera o checkpoint em andamento (até 1 s). Antes de soltar as tasks, o congelamento também espera por até 1 s cada gravação em andamento no banco, para o iOS não suspender o app no meio de uma escrita.
+
 ## 0.0.1 (build 147) — 08/12/2026
 
 Enviado ao TestFlight às 15:15 e instalado no `.dev` do iPhone (PR 120).
