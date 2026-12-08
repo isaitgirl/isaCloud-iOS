@@ -2,9 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 147) — 08/12/2026
 
-Ainda não enviado ao TestFlight: branch `fix/omemo-aparelho-republicado`, a ser mesclada na `isaCloud`.
+Enviado ao TestFlight às 15:15 e instalado no `.dev` do iPhone (PR 120).
 
 ### Corrigido
 - **Aparelho OMEMO próprio que se publica de novo não é mais removido em laço.** A limpeza de aparelhos antigos da própria conta (`cleanupOwnOldDevices`, `MLOMEMO.m`) tira o aparelho marcado como não visto há mais de 90 dias, e o `lastReceivedMsg` (`MLSignalStore.m`) só é atualizado ao decifrar uma mensagem. Um aparelho que fica meses sem mandar mensagem cifrada que decifremos (caso relatado por um usuário do Monal com o Dino, que republica a lista e volta a ser removido) era removido de novo a cada ciclo. Agora, em `processOMEMODevices:from:`, quando um aparelho da própria conta marcado como removido da lista volta a ser publicado, o `lastReceivedMsg` é renovado por `isaCloudMarkDeviceSeenInDevicelist:` e o log registra a volta. O método não mexe em `brokenSession`, porque `updateLastSuccessfulDecryptTime:` zera essa flag e não deve ser reaproveitado aqui. Vale também como correção para o Monal. Testado no `.dev` em 08/12/2026 com "Limpar outros aparelhos OMEMO…" em poli e poli2: os aparelhos em uso voltaram em segundos, cada um com a linha do log, e nenhum foi removido de novo. As repetições da linha nos primeiros 2 s eram os outros clientes publicando a lista ao mesmo tempo, não o isaCloud.

@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "build": 147,
+      "date": "08/12/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "🤝 Seus outros aplicativos de conversa conectados na mesma conta convivem em paz com o isaCloud."
+          ]
+        }
+      ]
+    },
+    {
       "build": 146,
       "date": "07/12/2026",
       "sections": [
