@@ -533,6 +533,16 @@
     }];
 }
 
+//isaCloud: a device that was removed from our devicelist and is published again is alive.
+//Only lastReceivedMsg is refreshed here (not brokenSession, which updateLastSuccessfulDecryptTime resets),
+//otherwise cleanupOwnOldDevices removes the device again after 90 days without a decrypted message.
+-(void) isaCloudMarkDeviceSeenInDevicelist:(SignalAddress*) address
+{
+    [self.sqliteDatabase voidWriteTransaction:^{
+        [self.sqliteDatabase executeNonQuery:@"UPDATE signalContactIdentity SET lastReceivedMsg=CURRENT_TIMESTAMP WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[self.accountID, @(address.deviceId), address.name]];
+    }];
+}
+
 /*
  * update lastReceivedMsg to CURRENT_TIMESTAMP
  * reset brokenSession to false

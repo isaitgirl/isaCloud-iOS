@@ -5,6 +5,13 @@ Registro do **porquê** das escolhas feitas no fork: decisões de produto, de c�
 - O que está feito, em andamento ou pendente, com datas e resultados de teste, fica no `ROADMAP.md` (toda decisão daqui tem uma linha lá). O histórico de cada build fica no `CHANGELOG.md`.
 - Dados sensíveis ficam em `isaCloud/local/NOTAS-LOCAIS.md`, nunca aqui.
 
+## Republicação de aparelho próprio conta como sinal de vida (08/12/2026)
+
+- **Contexto:** a limpeza de aparelhos da própria conta (`cleanupOwnOldDevices`) tira quem não mandou mensagem decifrada há 90 dias. Um usuário do Monal com o Dino viu o aparelho ser removido, o Dino republicar a lista e o aparelho ser removido de novo, sem fim.
+- **Decisão:** a republicação conta como sinal de vida só para a própria conta e só quando o aparelho estava marcado como removido da lista (`processOMEMODevices:from:`, método `isaCloudMarkDeviceSeenInDevicelist:`). Aparelho de contato não é podado, então não muda nada para ele.
+- **Risco aceito:** uma corrida entre clientes que publicam listas diferentes pode manter um aparelho morto por mais 90 dias.
+- **Descartado:** reaproveitar `updateLastSuccessfulDecryptTime:`, porque ele também zera `brokenSession`; `brokenSession` fica intocado de propósito.
+
 ## Mensagens privadas em canais (MUC-PM) (06/12/2026)
 
 - **Contexto:** o Monal descarta PMs de sala de propósito e responde `feature-not-implemented` ("The receiver does not seem to support MUC-PMs") em `MLMessageProcessor.m`, então quem usa outro cliente vê a PM falhar para nós. Análise em `docs/analise-mensagens-privadas-em-canais.md` (roadmap 133).
