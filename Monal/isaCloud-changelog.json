@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "build": 148,
+      "date": "08/12/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "🛠️ Mais estabilidade por dentro: o isaCloud descansa em segundo plano sem tropeços.",
+            "🔔 Quando chega mensagem com o app em segundo plano, o isaCloud acorda e volta a dormir sem sustos.",
+            "💤 O isaCloud guarda tudo direitinho antes de ir descansar em segundo plano."
+          ]
+        }
+      ]
+    },
+    {
       "build": 147,
       "date": "08/12/2026",
       "sections": [
