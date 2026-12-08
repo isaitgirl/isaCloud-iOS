@@ -28,7 +28,7 @@ concurrency:
 jobs:
   # 1. What the runner has: Xcode versions and simulator runtimes. Fast; tells if Xcode 27.1 exists.
   xcode-check:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 5
     steps:
       - name: Xcode and runtimes
@@ -45,9 +45,9 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # 2a. Rust toolchain and swift-bridge-cli, cached.
-  # 2b. Rust bridge for the simulator only (arm64). No Catalyst, no -Z build-std.
+  # 2b. Rust bridge for the simulator only (x86_64, Intel runner). No Catalyst, no -Z build-std.
   rust-bridge:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -67,12 +67,12 @@ jobs:
       - name: Install swift-bridge-cli (cached)
         run: |
           set -x
-          rustup target add aarch64-apple-ios-sim
+          rustup target add x86_64-apple-ios
           command -v swift-bridge-cli || cargo install swift-bridge-cli --locked --color always
           swift-bridge-cli --version || true
       - name: Build rust (simulator)
         working-directory: rust
-        run: cargo build --target aarch64-apple-ios-sim --color always
+        run: cargo build --target x86_64-apple-ios --color always
       - name: Create swift package
         working-directory: rust
         run: |
@@ -81,7 +81,7 @@ jobs:
           swift-bridge-cli create-package \
             --bridges-dir ./monal-rust-swift-bridge/generated \
             --out-dir LibMonalRustSwiftBridge \
-            --simulator target/aarch64-apple-ios-sim/debug/$LIB \
+            --simulator target/x86_64-apple-ios/debug/$LIB \
             --name LibMonalRustSwiftBridge
           cp -av ./monal-rust-swift-bridge/swift/* LibMonalRustSwiftBridge/Sources/LibMonalRustSwiftBridge/
           sed -i '' 's/^func/public func/g' LibMonalRustSwiftBridge/Sources/LibMonalRustSwiftBridge/*.swift
@@ -93,7 +93,7 @@ jobs:
 
   # 3. CocoaPods, no --repo-update (Podfile.lock pins the versions).
   pods:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -116,7 +116,7 @@ jobs:
 
   # 4. Swift packages (WebRTC, ExyteChat fork, sqlite3-package, ...), cached by Package.resolved.
   spm-resolve:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -139,11 +139,11 @@ jobs:
             -clonedSourcePackagesDirPath SourcePackages \
             -verbose
 
-  # 5. The app: simulator, arm64, Debug, unsigned, no tests. Fresh DerivedData on purpose
+  # 5. The app: simulator, x86_64, Debug, unsigned, no tests. Fresh DerivedData on purpose
   # (a reused one has shipped the app without FTS5 before, see docs/build-e-branches.md).
   app-build:
     needs: [xcode-check, rust-bridge, pods, spm-resolve]
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
@@ -182,7 +182,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -clonedSourcePackagesDirPath SourcePackages \
             -disableAutomaticPackageResolution \
-            ONLY_ACTIVE_ARCH=YES ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES ARCHS=x86_64 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcbeautify --renderer github-actions
       - name: Upload log
