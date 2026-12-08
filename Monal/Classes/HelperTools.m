@@ -2944,12 +2944,15 @@ static const double kIsaCloudLoggerDrainTimeout = 0.3;
         {
             DDLogVerbose(@"Suspending logger queue...");
             [HelperTools flushLogsWithTimeout:0.100];
+            //isaCloud C48: read the loggers BEFORE suspending the logging queue: allLoggers does a dispatch_sync on that queue
+            //and would block forever once it is suspended (main thread stuck, killed with 0x2182BAD2 when the task expires)
+            NSArray<id<DDLogger>>* isaCloudLoggers = [DDLog allLoggers];
             dispatch_suspend([DDLog loggingQueue]);
             //isaCloud C48: the suspended logging queue cannot hand over new lines, but a line it already handed to a logger may still
             //be in the middle of a write (flock() on the log file in the app group): wait for each logger queue to reach this point,
             //with one total deadline, so the system does not suspend us (0xdead10cc) while the file is locked. No logging in here.
             dispatch_time_t drainDeadline = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kIsaCloudLoggerDrainTimeout * NSEC_PER_SEC));
-            for(id<DDLogger> logger in [DDLog allLoggers])
+            for(id<DDLogger> logger in isaCloudLoggers)
             {
                 if(![logger isKindOfClass:[DDAbstractLogger class]])
                     continue;

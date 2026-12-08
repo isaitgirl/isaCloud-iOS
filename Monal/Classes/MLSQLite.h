@@ -32,6 +32,10 @@ typedef BOOL (^monal_sqlite_bool_operations_t)(void);
 -(BOOL) boolWriteTransaction:(monal_sqlite_bool_operations_t) operations;
 -(id) idWriteTransaction:(monal_sqlite_operations_t) operations;
 
+/// isaCloud C46/C41: called by prepareForFreeze after the accounts are frozen. Cancels the WAL checkpoint and waits (1.0 s at most)
+/// for the running one, then waits (1 s per database at most) for writes in progress in other threads.
++(void) isaCloudQuiesceForFreeze;
+
 -(id _Nullable) executeScalar:(NSString*) query;
 -(id _Nullable) executeScalar:(NSString*) query andArguments:(NSArray*) args;
 

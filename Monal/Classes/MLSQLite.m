@@ -27,6 +27,7 @@
 }
 -(void) beginWriteTransaction;
 -(void) endWriteTransaction;
+-(void) isaCloudWriteBarrier;
 @end
 
 static NSMutableDictionary* currentTransactions;
@@ -39,10 +40,20 @@ static int wal_hook(void* arg, sqlite3* database, const char* dbname, int number
     if(numberOfPages < 1024)
         return SQLITE_OK;
     
+    //isaCloud C46: no new checkpoint while the app is freezing or frozen (a skipped one is fine, the next big write triggers another)
+    if([HelperTools isaCloudSuspendedFast] || [HelperTools isaCloudShuttingDown])
+        return SQLITE_OK;
+    
     NSString* dbFile = (__bridge NSString*)arg;
     DDLogVerbose(@"Triggering db checkpoint at %d for: %@", numberOfPages, dbFile);
     [walCheckpointingQueue addOperationWithBlock:^{
         MLSQLite* db = [MLSQLite sharedInstanceForFile:dbFile];
+        //isaCloud C46: the freeze may have started after the check above, so check again before the checkpoint runs
+        if([HelperTools isaCloudSuspendedFast] || [HelperTools isaCloudShuttingDown])
+        {
+            DDLogDebug(@"isaCloud C46: skipping checkpoint of %@, app is freezing", dbFile);
+            return;
+        }
         DDLogDebug(@"Checkpointing database: %@", dbFile);
         NSDictionary* checkpointResult = [db executeReader:@"PRAGMA wal_checkpoint(PASSIVE);"][0];
         DDLogDebug(@"Chekpointing returned: %@", checkpointResult);
@@ -260,7 +271,8 @@ static dispatch_queue_t _isaCloudLockStatsQueue(void);
     sqlite3_stmt* statement;
 
     //isaCloud: C20, every statement (BEGIN included) goes through here: record the ones that run while the app is frozen
-    if([HelperTools isaCloudSuspendedFast])
+    //(the write barrier of the freeze itself is not recorded, see isaCloudWriteBarrier)
+    if([HelperTools isaCloudSuspendedFast] && ![[[NSThread currentThread] threadDictionary][@"isaCloudInWriteBarrier"] boolValue])
         [HelperTools isaCloudRecordDbAccessAfterFreeze:query];
 
     if(sqlite3_prepare_v2(self->_database, [query cStringUsingEncoding:NSUTF8StringEncoding], -1, &statement, NULL) != SQLITE_OK)
@@ -655,6 +667,69 @@ static dispatch_queue_t _isaCloudLockStatsQueue(void);
         }
     }
     threadData[kSQLiteTransactionsRunning][_dbFile] = [NSNumber numberWithInt:[threadData[kSQLiteTransactionsRunning][_dbFile] intValue] - 1];
+}
+
+//isaCloud C46/C41: the freeze ends the background tasks right after this, so no checkpoint or write may still be running then (0xdead10cc)
+//nothing here holds a @synchronized lock while waiting: the waits are bounded and the lock is only taken to copy the list of files
++(void) isaCloudQuiesceForFreeze
+{
+    CFAbsoluteTime startTime = CFAbsoluteTimeGetCurrent();
+
+    //checkpoint: drop the queued ones and wait (1.0 s at most) for the running one
+    [walCheckpointingQueue cancelAllOperations];
+    dispatch_semaphore_t checkpointSemaphore = dispatch_semaphore_create(0);
+    [walCheckpointingQueue addBarrierBlock:^{
+        dispatch_semaphore_signal(checkpointSemaphore);
+    }];
+    if(dispatch_semaphore_wait(checkpointSemaphore, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC))) != 0)
+        DDLogWarn(@"isaCloud C46/C41: checkpoint still running after 1.0 s while freezing");
+
+    //writes in progress: one write barrier per database file
+    NSArray* files;
+    @synchronized(dbFilesList) {
+        files = [dbFilesList copy];
+    }
+    for(NSString* dbFile in files)
+    {
+        MLSQLite* db = [MLSQLite sharedInstanceForFile:dbFile];
+        [db isaCloudWriteBarrier];
+    }
+
+    DDLogInfo(@"isaCloud C46/C41: database quiesced for freeze in %.0f ms", (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0);
+}
+
+//isaCloud C46/C41: BEGIN IMMEDIATE waits up to the busy timeout (1000 ms) for a write running in another thread; COMMIT right away
+//does not use beginWriteTransaction/endWriteTransaction on purpose (no deadline, and they fire the end transaction triggers)
+-(void) isaCloudWriteBarrier
+{
+    NSMutableDictionary* threadData = [[NSThread currentThread] threadDictionary];
+    //this thread already holds a transaction or read on this file (e.g. the freeze runs inside one): waiting would deadlock on ourselves
+    if([threadData[kSQLiteTransactionsRunning][_dbFile] intValue] > 0)
+    {
+        DDLogWarn(@"isaCloud C46/C41: write barrier skipped for %@, transaction open in this thread", _dbFile);
+        return;
+    }
+    if([threadData[kSQLiteStartedReadStransaction][_dbFile] boolValue])
+    {
+        DDLogWarn(@"isaCloud C46/C41: write barrier skipped for %@, read transaction open in this thread", _dbFile);
+        return;
+    }
+    CFAbsoluteTime startTime = CFAbsoluteTimeGetCurrent();
+    //these two statements are the barrier, not accesses after the freeze: keep them out of the C20 records
+    threadData[@"isaCloudInWriteBarrier"] = @YES;
+    if([self executeNonQuery:@"BEGIN IMMEDIATE TRANSACTION;" andArguments:@[] withException:NO])
+    {
+        //an empty transaction: if the COMMIT fails anyway, roll it back, a transaction left open here is exactly what we must avoid
+        if(![self executeNonQuery:@"COMMIT;" andArguments:@[] withException:NO])
+            [self executeNonQuery:@"ROLLBACK;" andArguments:@[] withException:NO];
+        threadData[@"isaCloudInWriteBarrier"] = nil;
+        DDLogDebug(@"isaCloud C46/C41: write barrier passed for %@ in %.0f ms", _dbFile, (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0);
+    }
+    else
+    {
+        threadData[@"isaCloudInWriteBarrier"] = nil;
+        DDLogWarn(@"isaCloud C46/C41: write barrier for %@ still busy after %.0f ms, continuing the freeze", _dbFile, (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0);
+    }
 }
 
 -(void) voidReadTransaction:(monal_void_block_t) operations

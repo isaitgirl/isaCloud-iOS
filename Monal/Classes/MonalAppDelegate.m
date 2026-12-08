@@ -20,6 +20,7 @@
 #import "ActiveChatsViewController.h"
 #import <monalxmpp/IPC.h>
 #import <monalxmpp/MLProcessLock.h>
+#import <monalxmpp/MLSQLite.h>
 #import <monalxmpp/MLFileTransfer.h>
 #import <monalxmpp/xmpp.h>
 #import <monalxmpp/MLNotificationQueue.h>
@@ -1208,6 +1209,8 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     [HelperTools isaCloudArmDbAccessRecording];
     for(xmpp* account in [MLXMPPManager sharedInstance].connectedXMPP)
         [account freeze];
+    //isaCloud C46/C41: no write or checkpoint may still be running when the tasks end; isaCloudSuspendedFast is already set above, so the timers and the wal hook start nothing new after this barrier
+    [MLSQLite isaCloudQuiesceForFreeze];
     [MLProcessLock unlock];
     _wasFrozen = YES;
 }

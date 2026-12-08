@@ -15,6 +15,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 ### Correções
 - 🛠️ Mais estabilidade por dentro: o isaCloud descansa em segundo plano sem tropeços.
 - 🔔 Quando chega mensagem com o app em segundo plano, o isaCloud acorda e volta a dormir sem sustos.
+- 💤 O isaCloud guarda tudo direitinho antes de ir descansar em segundo plano.
 
 ## Build 147 · 08/12/2026
 
