@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "build": 149,
+      "date": "09/12/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "📜 Abrir um canal cheio de mensagens novas ficou tranquilo: a conversa carrega inteirinha, sem sustos."
+          ]
+        }
+      ]
+    },
+    {
       "build": 148,
       "date": "08/12/2026",
       "sections": [

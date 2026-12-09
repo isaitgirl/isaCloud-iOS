@@ -2,6 +2,13 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## 0.0.1 (build 149) — 09/12/2026
+
+Enviado ao TestFlight às 15:45 e instalado no `.dev` do iPhone (PR 28 do fork, `a14ca1b`).
+
+### Corrigido
+- **Crash ao abrir um canal com muitas mensagens não lidas de vários dias (C49, relatório de 09/12 no build 148).** A lista de mensagens do ExyteChat (`SplitInfo.operationsSplit`, `UIList+OperationsSplit.swift`) mandava inserir linhas na seção de dia errada quando surgia um dia novo acima de outro que também ganhava linhas (`NSInternalInconsistencyException`: "attempt to insert row 50 into section 0, but there are only 3 rows in section 0 after the update"). As inserções de linha agora usam a posição do dia na lista final, e as remoções, a posição na lista inicial, como o `performBatchUpdates` espera; trocas e edições não mudaram. Testes em `Tests/ExyteChatTests/OperationsSplitTests.swift` do fork. Mudança nº 29 do fork (PR 28).
+
 ## 0.0.1 (build 148) — 08/12/2026
 
 Enviado ao TestFlight às 16:35 e instalado no `.dev` do iPhone (PR 121).
