@@ -15,6 +15,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 ### Melhorias
 - 🌈 A lista de conversas ganhou faixinhas coloridas: rosa para canais, azul para grupos e cinza para conversas a dois. Dá para saber quem é quem num relance, e as fotos dos grupos e canais ficam livres, sem nada por cima!
 - 💗 O contador de mensagens novas foi para a direita e ficou rosinha quando é para você dar uma olhada.
+- ✅ Agora a lista de conversas mostra se a sua última mensagem já foi enviada, entregue ou lida, sem precisar abrir a conversa!
 
 ## Build 149 · 09/12/2026
 

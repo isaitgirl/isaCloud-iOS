@@ -839,3 +839,37 @@ enum IsaCloudStatusIcons {
         return image.withRenderingMode(.alwaysOriginal)
     }()
 }
+
+/// isaCloud: the status icon of my last message in the chats list (ActiveChatsViewController / MLContactCell), with the same
+/// icons and the same order of rules as the chat (ChatView, the status of a message). Called from Objective-C.
+@objc class IsaCloudListStatusIcons: NSObject {
+    @objc static func image(for message: MLMessage) -> UIImage? {
+        //isaCloud: incoming messages, retracted ones and drafts have no status
+        if message.inbound || message.retracted || message.messageType == kMessageTypeMessageDraft {
+            return nil
+        }
+        let errorType: String? = message.errorType as String?
+        let isError = errorType != nil && !errorType!.isEmpty
+        let config = UIImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        let bubbleColor = UIColor(IsaCloudBubbleColors.mine)
+
+        if isError && !message.hasBeenReceived {
+            return UIImage(systemName: "exclamationmark.circle.fill", withConfiguration: config)?
+                .withTintColor(UIColor.systemRed, renderingMode: .alwaysOriginal)
+        }
+        if message.hasBeenDisplayed {
+            return UIImage(systemName: "checkmark.circle.fill", withConfiguration: config)?
+                .withTintColor(bubbleColor, renderingMode: .alwaysOriginal)
+        }
+        if message.hasBeenReceived {
+            return UIImage(systemName: "checkmark.circle", withConfiguration: config)?
+                .withTintColor(bubbleColor, renderingMode: .alwaysOriginal)
+        }
+        if message.hasBeenSent {
+            return IsaCloudStatusIcons.sentToServer
+        }
+        //isaCloud: still sending; the list shows a clock here (the chat shows a spinner)
+        return UIImage(systemName: "clock", withConfiguration: config)?
+            .withTintColor(UIColor.systemGray, renderingMode: .alwaysOriginal)
+    }
+}

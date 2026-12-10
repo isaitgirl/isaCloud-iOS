@@ -18,6 +18,7 @@
 #import <monalxmpp/MLImageManager.h>
 #import <monalxmpp/MLFiletransferInfo.h>
 #import <QuartzCore/QuartzCore.h>
+#import <Monal-Swift.h>
 
 @interface MLContactCell()
 
@@ -31,6 +32,8 @@
     UIImageView* _accountIcon;
     //isaCloud: the "@" shown before the notification-type bell when the chat has unread notifications/mentions
     UILabel* _atMark;
+    //isaCloud: the status icon of my last message (sent, delivered, read...), first in the row at the right of the preview line
+    UIImageView* _sendStatus;
     //isaCloud: cached result of the pink/gray badge rule, computed once per cell update (it queries the database for mentions)
     BOOL _badgeIsGray;
     //isaCloud: whether the next preview text should be highlighted (pink counter: notification or mention)
@@ -91,6 +94,16 @@
     _atMark.textColor = [UIColor colorNamed:@"isaCloudPink"] ?: [UIColor systemPinkColor];
     _atMark.hidden = YES;
 
+    //isaCloud: the status icon of my last message, 15 pt square; it is hidden when the last message has no status
+    _sendStatus = [UIImageView new];
+    _sendStatus.contentMode = UIViewContentModeScaleAspectFit;
+    _sendStatus.hidden = YES;
+    _sendStatus.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [_sendStatus.widthAnchor constraintEqualToConstant:15],
+        [_sendStatus.heightAnchor constraintEqualToConstant:15],
+    ]];
+
     //isaCloud: the colored strip on the left edge of the row, drawn with a layer so the cell selection does not hide it
     //(a subview would lose its background color when the cell is highlighted)
     _typeStripe = [CALayer layer];
@@ -138,6 +151,8 @@
     _trailingAccessories.alignment = UIStackViewAlignmentCenter;
     _trailingAccessories.spacing = 4;
     [self.contentView addSubview:_trailingAccessories];
+    //isaCloud: the status icon is the first item of the row, before the "@"
+    [_trailingAccessories addArrangedSubview:_sendStatus];
     [_trailingAccessories addArrangedSubview:_atMark];
     //isaCloud: the bells are gray (the same gray as a counter that does not notify), not the pink accent of the app
     self.mentionBadge.tintColor = UIColor.systemGrayColor;
@@ -146,7 +161,7 @@
     [_trailingAccessories addArrangedSubview:self.muteBadge];
     [_trailingAccessories addArrangedSubview:self.badge];
     //each item keeps its own width: with the default hugging (250, lower than the preview's 251) the counter took all the free space
-    for(UIView* view in @[_atMark, self.mentionBadge, self.muteBadge, self.badge])
+    for(UIView* view in @[_sendStatus, _atMark, self.mentionBadge, self.muteBadge, self.badge])
     {
         [view setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [view setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
@@ -292,6 +307,11 @@
 
 -(void) displayLastMessage:(MLMessage* _Nullable) lastMessage forContact:(MLContact*) contact
 {
+    //isaCloud: the status icon of my last message; it is reset here too, because the cell is reused (lastMessage nil)
+    UIImage* statusImage = lastMessage != nil ? [IsaCloudListStatusIcons imageFor:lastMessage] : nil;
+    _sendStatus.image = statusImage;
+    _sendStatus.hidden = statusImage == nil;
+
     if(lastMessage)
     {
         if(lastMessage.timestamp)
