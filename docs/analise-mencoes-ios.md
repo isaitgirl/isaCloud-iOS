@@ -3,6 +3,8 @@
 Relatório pedido em `docs/xep-0513-mencoes-analise.md`, só a parte do iOS. Nenhum código foi alterado.
 Caminhos relativos a `Monal/Classes/`, salvo indicação. Linhas conferidas em 23/11/2026 (build 129).
 
+> **Revisado em 08/12/2026 para a XEP-0513 0.1.1.** O mapa do código e o comportamento atual (seções 1 e 2) não mudam. Mudam o formato lido e enviado (agora `<markup><span><mention type target/>` da XEP-0394), o fim da menção por JID e do `<noping/>`, e por isso as lacunas, os passos 2, 6 e 7 do plano, alguns casos de teste e as decisões 6, 8 e 9. Linhas do código **não** foram reconferidas nesta revisão: conferir antes de implementar.
+
 ---
 
 ## 1. Mapa do código
@@ -48,12 +50,12 @@ Caminhos relativos a `Monal/Classes/`, salvo indicação. Linhas conferidas em 2
 
 | Desejado | Situação |
 |---|---|
-| Ler `<mention/>` | Não lido em lugar nenhum |
+| Ler `<markup>` (XEP-0394) e o `<mention/>` dentro dele | Nenhum dos dois é lido em lugar nenhum |
 | Persistir "é menção a mim" | Não existe; a decisão é refeita a partir do texto em três lugares |
-| `<noping/>`, `<active/>` | Não existem |
+| Atributo `active` | Não existe (o `<noping/>` saiu da spec na 0.1.1) |
 | Ignorar citação | Não ignora |
 | Modos `all` / `called` / `explicit` | Só existe o equivalente a `all` (e com mais nomes que o nick) |
-| Enviar `<mention/>` | O autocomplete só insere texto e não sabe o occupant-id do escolhido |
+| Enviar `<markup>` com `<mention/>` | O autocomplete só insere texto e não sabe o occupant-id do escolhido |
 | Remover menção se o `@nick` for apagado | Não há estado de menção no campo de texto |
 | Menções na correção | A correção usa um id novo que não está no banco, então o padrão "extras guardados pelo messageId" não funciona nela |
 | Anunciar `urn:xmpp:mentions:0` | Uma linha em `getOwnFeatureSet` |
@@ -62,16 +64,16 @@ Caminhos relativos a `Monal/Classes/`, salvo indicação. Linhas conferidas em 2
 
 Ordem pensada para que cada passo seja um build testável no .dev.
 
-1. **Função pura de decisão (P).** `MentionRules.swift` (Swift, sem UI, como `MucHatRules.swift`): recebe body, lista de `<mention/>` já parseados, meu occupant-id, meu JID, meu nick, modo, e devolve `notify` / `silent`. Inclui o corte das citações (linhas `>` e o intervalo do fallback, quando vier) e as regras do `called` (`@nick` em qualquer lugar; `nick:` / `nick,` no início). Testes Swift Testing cobrindo os 13 casos. *Arquivos:* novo `MentionRules.swift`, novo `MentionRulesTests.swift`.
-2. **Parse e persistência no recebimento (M).** Migração: `message_history.mentions_me` (0/1/NULL) e `message_history.has_explicit_mentions`. Em `MLMessageProcessor.m`, logo depois de `addMessageToChatBuddy:` (`:779`), ler `{urn:xmpp:mentions:0}mention` (ignorar os que têm `mentions=`, sem erro), chamar a função do passo 1 com o modo da sala e gravar. Na correção (`:766`), recalcular. Como o NSE roda o mesmo `MLMessageProcessor`, o MAM e a extensão saem iguais ao ao vivo (casos 11 e 12). *Arquivos:* `DataLayerMigrations.m`, `DataLayer.m/.h`, `MLMessageProcessor.m`, `MLMessage.m/.h` (propriedade `mentionsMe`). Lembrar a regra do C18: coluna nova com padrão.
+1. **Função pura de decisão (P).** `MentionRules.swift` (Swift, sem UI, como `MucHatRules.swift`): recebe body, lista de menções já parseadas (`type`, `target`, `active`), se a mensagem trouxe alguma menção explícita, meu occupant-id, meu nick, modo e se o app está ativo, e devolve `notify` / `silent`. Meu JID sai da entrada: não há mais menção por JID. Inclui o corte das citações (linhas `>` e o intervalo do fallback, quando vier) e as regras do `called` (`@nick` em qualquer lugar; `nick:` / `nick,` no início). Testes Swift Testing cobrindo os 13 casos. *Arquivos:* novo `MentionRules.swift`, novo `MentionRulesTests.swift`.
+2. **Parse e persistência no recebimento (M).** Migração: `message_history.mentions_me` (0/1/NULL) e `message_history.has_explicit_mentions`. Em `MLMessageProcessor.m`, logo depois de `addMessageToChatBuddy:` (`:779`), ler `{urn:xmpp:markup:0}markup/span/{urn:xmpp:mentions:0}mention` (o `<mention/>` solto, formato da 0.1.0, é ignorado; `type` desconhecido é ignorado sem erro, mas marca `has_explicit_mentions`), chamar a função do passo 1 com o modo da sala e gravar. Na correção (`:766`), recalcular. Como o NSE roda o mesmo `MLMessageProcessor`, o MAM e a extensão saem iguais ao ao vivo (casos 11 e 12). *Arquivos:* `DataLayerMigrations.m`, `DataLayer.m/.h`, `MLMessageProcessor.m`, `MLMessage.m/.h` (propriedade `mentionsMe`). Lembrar a regra do C18: coluna nova com padrão.
 3. **Usar a flag nos três lugares (M).** `MLNotificationManager.m:344-361` passa a ler `message.mentionsMe`; `hasUnreadMentionInMuc:` vira `EXISTS(... mentions_me=1)`; `countUnreadMessages` troca os `LIKE` por `M.mentions_me = 1`. Mensagens antigas (NULL) caem no critério de texto atual, para não mudar o histórico. Ganho extra: acaba a releitura de 500 mensagens por célula. *Arquivos:* `MLNotificationManager.m`, `DataLayer.m`, `MLContactCell.m`.
 4. **Configuração dos modos (M).** Chave global `mentionNotificationMode` (padrão `called`) em `defaultsDB` com migração (regra do C18). Picker em `GeneralSettings.swift` com os textos da tabela; sobrescrita por sala em `buddylist.mention_mode` (NULL = segue o global) e um item em `ContactDetails.swift` visível só quando a sala está em "só menções". Traduções pt-BR no override. *Arquivos:* `GeneralSettings.swift`, `ContactDetails.swift`, `DataLayerMigrations.m`, `HelperTools.m` (padrão), `Localizable.strings` do isaCloud.
 5. **Anunciar a feature (P).** `@"urn:xmpp:mentions:0"` em `getOwnFeatureSet`. Só depois do passo 2 estar no ar, para não anunciar sem saber ler.
-6. **Estado de menção no campo de texto (M).** `ChatInputModel` guarda `[(nick, occupantId?, jid?)]` escolhidos no autocomplete e no toque no avatar. `mentionNicks()` (`ChatView.swift:1325`) passa a devolver também `occupant_id` e `participant_jid` de `getMembersAndParticipantsOfMuc`. Ao enviar, cada menção só vale se o nick ainda estiver no texto como palavra; as posições `begin`/`end` são recalculadas no texto final e convertidas para code points (utilitário em Swift com `unicodeScalars`, testado com "👋 @perdido", caso 13).
-7. **Anexar `<mention/>` na stanza (M).** Duas opções:
+6. **Estado de menção no campo de texto (M).** `ChatInputModel` guarda `[(nick, occupantId)]` escolhidos no autocomplete e no toque no avatar; quem não tem occupant-id conhecido entra só como texto. `mentionNicks()` (`ChatView.swift:1325`) passa a devolver também o `occupant_id` de `getMembersAndParticipantsOfMuc`. Ao enviar, cada menção só vale se o nick ainda estiver no texto como palavra; as posições `start`/`end` do `<span>` são recalculadas no texto final e convertidas para code points (utilitário em Swift com `unicodeScalars`, testado com "👋 @perdido", caso 13). Em 1:1 o autocomplete não existe, então nada muda ali.
+7. **Anexar `<markup>` na stanza (M).** Um `<markup xmlns='urn:xmpp:markup:0'>` com um `<span start end>` por menção e, dentro, `<mention xmlns='urn:xmpp:mentions:0' type='urn:xmpp:mentions:0#occupant' target='<occupant-id>'/>`. Duas opções de onde tirar as menções:
    - (a) guardar as menções por `messageId` no banco, como reply e enquete, e ler em `xmpp.m` antes de `setStoreHint`;
    - (b) passar as menções como parâmetro novo de `sendMessage:` (sobrecarga), e também guardá-las.
-   **Recomendo (b) + guardar**: a correção (`ChatView.swift:1822`) usa um id novo que nunca vai para o banco, então só o parâmetro cobre o caso; guardar cobre os reenvios. Escolha do atributo: `occupantid` se `_roomFeatures` da sala tem `urn:xmpp:occupant-id:0`; senão `jid` se conhecido; senão nada. Em sala OMEMO (grupo privado), o `<mention/>` fica fora do payload, como reply e enquete já fazem, e leva só ids e posições. *Arquivos:* `xmpp.m/.h`, `ChatView.swift`, `ChatInputModel.swift`, `DataLayer.m`.
+   **Recomendo (b) + guardar**: a correção (`ChatView.swift:1822`) usa um id novo que nunca vai para o banco, então só o parâmetro cobre o caso; guardar cobre os reenvios. Só se anexa o markup se `_roomFeatures` da sala tem `urn:xmpp:occupant-id:0`; sem isso, nada (não há mais a alternativa por `jid`). Em sala OMEMO (grupo privado), o OMEMO do Monal (legado) cifra só o body, então o markup ficaria fora do payload, como reply e enquete já fazem: o servidor veria o occupant-id de quem foi mencionado e as posições. A spec avisa exatamente desse vazamento; ver a decisão 8. *Arquivos:* `xmpp.m/.h`, `ChatView.swift`, `ChatInputModel.swift`, `DataLayer.m`.
 8. **Correção recalcula (P).** No `.edit`, carregar no modelo de entrada as menções da mensagem original (pelo passo 7) e reaplicar o passo 6 no texto editado.
 9. **Teste cruzado (M).** Com o Android (quando tiver a parte dele) e com algum cliente que já envie XEP-0513, se houver. Atualizar `CHANGELOG.md` e `CHANGELOG-USERS.md` (ex.: "🔔 Chega de alarme falso: o app só te chama quando alguém te chamar de verdade.").
 
@@ -87,15 +89,17 @@ Considerando sala em "só menções" e nick `perdido` (em sala "todas as mensage
 | 2 "@perdido vem cá" | `all`, `called` | notifica | só em `explicit` |
 | 3 "perdido: vem cá" | `all`, `called` | notifica | só em `explicit` |
 | 4 "vem cá perdido" | só `all` | notifica | sim |
-| 5 nick no texto + `<mention/>` para outro | nunca | notifica | sim |
+| 5 nick no texto + `<mention>` para outro | nunca | notifica | sim |
 | 6 `<mention>` meu, sem nick no texto | sempre | **não** notifica | sim |
-| 7 `<mention>` meu com `<noping/>` | nunca | notifica se o nick estiver no texto | sim |
+| 7 `<mention>` meu com `active='true'`, app em segundo plano | conforme a decisão 6 | notifica se o nick estiver no texto | sim |
 | 8 reply citando meu nick | não notifica | notifica (linha `>` está no body) | sim |
 | 9 mensagem minha | não | não | igual |
-| 10 `mentions='…#channel'` | ignorado | ignorado (não lido) | igual, mas precisa continuar assim depois |
+| 10 `type='…#channel'` ou desconhecido | ignorado, mas o nick no texto não dispara | notifica se o nick estiver no texto | sim |
 | 11 MAM com `<mention/>` | igual ao vivo | igual ao vivo (texto) | igual depois do passo 2 |
 | 12 NSE × primeiro plano | igual | igual (mesmo código) | igual, se a flag for gravada no `MLMessageProcessor` |
-| 13 "👋 @perdido" | `begin=2 end=10` | nada é enviado | novo |
+| 13 "👋 @perdido" | `<span start='2' end='10'>` | nada é enviado | novo |
+| 14 `<mention>` solto, formato 0.1.0 | ignorado | ignorado (não lido) | igual, precisa continuar assim |
+| 15 1:1 com `@nick` | sem markup; notifica como 1:1 | notifica | igual |
 
 Detalhe do caso 13: em UTF-16 o `@` está na posição 3, em code points na 2.
 
@@ -105,18 +109,30 @@ Detalhe do caso 13: em UTF-16 o `@` está na posição 3, em code points na 2.
 
 - **Merge com o upstream:** `MLNotificationManager.m:344-361`, `countUnreadMessages` e `sendMessage:` já têm muito código isaCloud. A lógica nova deve ficar em arquivo próprio (`MentionRules.swift`) e entrar nesses pontos com poucas linhas marcadas `//isaCloud`.
 - **Desempenho na NSE:** o parse de alguns atributos é barato. O ganho é maior do que o custo: os passos 2 e 3 tiram a releitura de 500 mensagens por célula e o `LIKE` em toda a tabela.
-- **Occupant-id ausente:** a self-presence sem occupant-id (C37) já é tratada; se mesmo assim faltar o meu, cair na comparação por JID e depois pelo nick. Se uma mensagem tem `<mention/>` mas eu não sei meu occupant-id, ela não é menção a mim: aceitar esse falso negativo e registrar em log.
+- **Occupant-id ausente:** a self-presence sem occupant-id (C37) já é tratada. Como a 0.1.1 só aceita occupant-id, não há mais alternativa por JID: se uma mensagem tem `<mention/>` mas eu não sei meu occupant-id, ela não é menção a mim. Aceitar esse falso negativo e registrar em log.
+- **Salas sem occupant-id:** nelas não há menção explícita nenhuma, nem para enviar nem para receber; só a detecção pelo texto. O Prosody 13 traz a XEP-0421 no MUC, mas vale conferir no disco de um grupo privado e de um canal de cada domínio antes de contar com isso.
+- **Spec ainda instável:** mudou o formato inteiro entre a 0.1.0 e a 0.1.1 (abril → novembro de 2026). O parse deve ficar isolado (passo 2 + `MentionRules.swift`) para a próxima mudança custar pouco.
 - **Comparações por string de nick** que poderiam passar ao occupant-id: o heurístico de "mais de 5 nicks" (`:346-353`) e `mentionNicks()`. O `inbound` já usa occupant-id.
 - **Modo `explicit` hoje** quase não notificaria: pouca gente envia XEP-0513 ainda (o Android também ainda não envia).
 
 **Decisões para a Isadora**
+
+O que a revisão para a 0.1.1 mudou nas decisões:
+
+| # | Situação |
+|---|---|
+| 1, 2, 3, 4, 5, 7 | Continuam valendo como estavam (a 3 agora só trata de menções individuais, já que as de grupo estão fora do escopo) |
+| 6 | Reescrita: o `<active/>` virou o atributo `active`, que é o "@here" |
+| 8, 9 | Novas |
 
 1. **Nomes testados na detecção pelo texto:** hoje são nick, nome de exibição, parte local do JID e JID. A spec e o pedido falam só do nick. Manter os quatro em `all` e só o nick em `called`?
 2. **Autocomplete:** hoje insere `nick, `. Passar a inserir `@nick ` (casa com o exemplo da spec e com o modo `called` para quem não lê XEP-0513) ou manter o estilo do Conversations?
 3. **Menção em massa:** manter o corte de "mais de 5 nicks" também para `<mention/>` explícitos (ex.: mais de 5 elementos silencia)?
 4. **Sobrescrita por sala:** fica só local, ou entra no bookmark? `notification-settings:0` só conhece `always`/`on-mention`/`never`; um valor novo quebraria a compatibilidade com outros clientes. Sugestão: só local.
 5. **Grupos em "todas as mensagens":** continuam notificando tudo (os modos só valem em "só menções")? É o que o Monal e o Conversations fazem hoje.
-6. **`<active/>`:** sem o conceito de "ativo" no iOS (o app em segundo plano é sempre "inativo"), tratar como `<noping/>` quando em segundo plano, ou ignorar o modificador?
+6. **`active='true'` (o "@here"):** a spec diz que quem não estava ativo SHOULD NOT ser notificado. O iOS não tem o conceito de "ativo" e o app em segundo plano é sempre "inativo". Três caminhos: não notificar quando em segundo plano (segue a spec, mas na prática o "@here" quase nunca toca no iPhone), ignorar o atributo e notificar sempre, ou considerar "ativo" quem abriu o app há pouco tempo. Como não vamos *enviar* `active`, isso só afeta mensagens de outros clientes.
 7. **Mensagens antigas (NULL):** manter o critério de texto atual ou aplicar o modo novo a elas também?
+8. **(nova) Grupo privado com OMEMO:** o OMEMO do Monal cifra só o body, então o markup iria em claro e mostraria ao servidor quem foi mencionado (occupant-id) e onde. A spec avisa desse vazamento e diz que menção não deve funcionar como esperado com E2EE. Opções: (a) mandar mesmo assim, já que o servidor é nosso e o occupant-id já aparece nas presenças; (b) não mandar markup em sala cifrada, e lá vale só a detecção pelo texto; (c) esperar o OMEMO 2 (com SCE), que cifra elementos além do body.
+9. **(nova) Sem menção explícita em 1:1 e em sala sem occupant-id:** a 0.1.1 tirou a menção por JID. Aceitar (1:1 notifica tudo mesmo, e as salas do isaCloud devem ter occupant-id) ou manter um `<mention>` por JID só entre apps isaCloud? Recomendo aceitar: uma extensão própria deixaria de conversar com outros clientes.
 
 O relatório do Android (`analise-mencoes-android.md`) fica para a sessão do repositório do Android.

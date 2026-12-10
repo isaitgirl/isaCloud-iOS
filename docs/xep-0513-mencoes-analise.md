@@ -20,26 +20,41 @@ Queremos:
 
 ## Resumo da XEP-0513 (só o que importa aqui)
 
-Spec: https://xmpp.org/extensions/xep-0513.html (versão 0.1.0, Experimental, de 2026-04-01). Leia a spec se precisar de detalhe; o resumo abaixo é o recorte que vamos implementar.
+Spec: https://xmpp.org/extensions/xep-0513.html, agora com o título "Intentional Mention Markup", **versão 0.1.1** (Experimental, de 2026-11-03). Ela depende da **XEP-0394 (Message Markup)**. Leia a spec se precisar de detalhe; o resumo abaixo é o recorte que vamos implementar.
 
-- Namespace: `urn:xmpp:mentions:0`. Anunciar no disco (caps/XEP-0115) **somente** essa feature.
-- As menções individuais são o mínimo obrigatório. Os tipos de grupo (`#channel`, `#space`, `#server`, `#associations`, hats) são OPTIONAL e **ficam fora do escopo**. Não anunciar as features deles.
-- A menção individual é um `<mention/>` filho de `<message/>`, **sem** o atributo `mentions`:
-  - em MUC com suporte a XEP-0421 (occupant-id): atributo `occupantid`
-  - em MUC sem XEP-0421, ou fora de MUC: atributo `jid`
-  - `begin` / `end` (opcionais): dica do trecho do body que contém a menção, em code points Unicode, `begin` inclusivo e `end` exclusivo
-- Modificadores (filhos do `<mention/>`, mesmo namespace), opcionais, mas baratos:
-  - `<noping/>`: cita a pessoa sem notificar
-  - `<active/>`: só notifica se o usuário estiver ativo
-- Quem recebe tem a palavra final sobre notificar ou não. A spec diz que as implementações SHOULD permitir desligar as menções implícitas (por nick no texto).
-- Um `<mention/>` com tipo/URI desconhecido é válido pelo schema: **ignorar sem erro**, nunca quebrar o parser.
+> **Atualizado em 08/12/2026 para a 0.1.1.** A primeira versão deste documento e o relatório do iOS foram escritos sobre a 0.1.0, que tinha outro formato. Na 0.1.1:
+> - o `<mention/>` saiu de filho direto de `<message/>` e passou a ficar dentro de `<markup><span>` (XEP-0394);
+> - os atributos `occupantid`/`jid`/`begin`/`end` viraram `type` + `target`, e o trecho do texto passou para o `<span start end>`;
+> - a menção por JID deixou de existir: só há menção individual em sala com occupant-id (XEP-0421), nada em 1:1;
+> - o `<noping/>` foi removido e o `<active/>` virou atributo;
+> - o formulário de permissões da sala foi removido.
+
+- Namespace: `urn:xmpp:mentions:0`. Anunciar no disco (caps/XEP-0115) **somente** essa feature. Os tipos de grupo têm features próprias (`#channel`, `#associations`, `#hats`); não anunciar nenhuma delas.
+- As menções individuais são o mínimo obrigatório. Os tipos de grupo (`#channel`, os de role/affiliation `#moderators`, `#participants`, `#visitors`, `#owners`, `#admins`, `#members`, `#none`, e `#hats`) **ficam fora do escopo**.
+- **Formato:** o `<mention/>` fica dentro de um `<span/>` de `<markup xmlns='urn:xmpp:markup:0'/>` (XEP-0394):
+  - `type` (obrigatório): para menção individual, `urn:xmpp:mentions:0#occupant`
+  - `target`: o **occupant-id** (XEP-0421) da pessoa mencionada
+  - `active` (atributo booleano, opcional): "@here"; quem não estava ativo SHOULD NOT ser notificado
+  - o trecho vem no `<span start end>`: **code points** Unicode do `<body/>`, `start` inclusivo, `end` exclusivo. Sem `<body/>` não pode haver `<markup/>`.
+- **Sem menção por JID:** em 1:1 e em MUC sem XEP-0421 a menção explícita "não é suportada aqui" (a spec deixa para outra XEP). Em sala não anônima também se usa o occupant-id, para não vazar JID.
+- **Sem `noping`:** para falar de alguém sem notificar, basta escrever o nome sem markup. A spec pede (SHOULD) que o app permita isso.
+- Quem recebe tem a palavra final sobre a menção ser para ele e sobre notificar. A spec define menção implícita (nick no texto) como "não intencional", mas não manda desligá-la nem ignorá-la quando há menção explícita: as regras de notificação ficam para uma spec futura. As regras abaixo são **decisão nossa**.
+- Elemento ou atributo desconhecido dentro de `<markup/>`: **ignorar sem erro, em qualquer profundidade** (regra da XEP-0394). Vale para `type` desconhecido.
+- A spec não fala de correção (XEP-0308), reply (XEP-0461), fallback (XEP-0428) nem MAM. Sobre criptografia: avisa que o markup deixado fora da criptografia (como no OMEMO legado) vaza metadados de quem foi mencionado, e que a spec não deve funcionar como esperado em conversa com E2EE.
+- Se a mensagem tiver `<body/>` em vários idiomas (`xml:lang`), mandar markup para cada um. Os apps não fazem isso hoje; pode ignorar.
 
 Exemplo de envio em MUC com occupant-id:
 
 ```xml
 <message type='groupchat' to='sala@chat.isacloud.im' id='...'>
   <body>@perdido olha isso</body>
-  <mention xmlns='urn:xmpp:mentions:0' occupantid='dd72603deec90a38ba552f7c68cbcc61bca202cd' begin='0' end='8'/>
+  <markup xmlns='urn:xmpp:markup:0'>
+    <span start='0' end='8'>
+      <mention xmlns='urn:xmpp:mentions:0'
+               type='urn:xmpp:mentions:0#occupant'
+               target='dd72603deec90a38ba552f7c68cbcc61bca202cd'/>
+    </span>
+  </markup>
 </message>
 ```
 
@@ -49,19 +64,22 @@ Exemplo de envio em MUC com occupant-id:
 
 ### Envio
 
-- Quando o usuário escolhe um ocupante no autocomplete de `@` (já existe ou está sendo feito nos dois apps), inserir `@nick` no body **e** anexar um `<mention/>`:
-  - `occupantid` do ocupante, se a sala anuncia `urn:xmpp:occupant-id:0`
-  - senão, o `jid` real se conhecido (sala não anônima); senão, só o body (sem `<mention/>`)
-  - `begin`/`end` apontando para o `@nick` inserido. Atenção: **code points**, não UTF-16 (Java `String` e `NSString` são UTF-16; emojis quebram a conta).
-- Se o usuário editar o texto e apagar o `@nick`, remover o `<mention/>` correspondente.
-- Correções (XEP-0308) devem recalcular as menções da mensagem corrigida.
+- Quando o usuário escolhe um ocupante no autocomplete de `@` (já existe ou está sendo feito nos dois apps), inserir `@nick` no body **e** anexar o `<markup>` com um `<span>` + `<mention type='…#occupant' target='<occupant-id>'/>`:
+  - só se a sala anuncia `urn:xmpp:occupant-id:0` **e** o occupant-id do escolhido é conhecido; senão, só o body (sem markup). Não há mais alternativa por JID.
+  - em 1:1 nunca há markup de menção.
+  - `start`/`end` do `<span>` apontando para o `@nick` inserido. Atenção: **code points**, não UTF-16 (Java `String` e `NSString` são UTF-16; emojis quebram a conta).
+  - várias menções na mesma mensagem: um `<span>` por menção, todos no mesmo `<markup>`.
+- Se o usuário editar o texto e apagar o `@nick`, remover o `<span>`/`<mention/>` correspondente.
+- Correções (XEP-0308) devem recalcular as menções da mensagem corrigida (a spec não fala disso; é decisão nossa).
+- Em grupo privado com OMEMO, ver a decisão sobre criptografia no relatório de cada app: o markup ficaria fora da criptografia e mostraria ao servidor quem foi mencionado.
 
 ### Recebimento: decidir se a mensagem é uma menção a mim
 
 Regra principal, igual nos três modos:
 
-- **A mensagem tem ao menos um `<mention xmlns='urn:xmpp:mentions:0'>`:** confiar só nos elementos explícitos. É menção se existir um `<mention/>` sem atributo `mentions` cujo `occupantid` é o meu occupant-id nessa sala (ou cujo `jid` é o meu bare JID) e que não tenha `<noping/>`. O nick no texto é **ignorado** nesse caso.
-- **A mensagem não tem nenhum `<mention/>`:** aplicar a detecção implícita conforme o modo escolhido (tabela abaixo).
+- **A mensagem tem ao menos um `<mention xmlns='urn:xmpp:mentions:0'>` dentro de `<markup>`, de qualquer tipo:** confiar só nos elementos explícitos. É menção se existir um `<mention type='urn:xmpp:mentions:0#occupant'/>` cujo `target` é o meu occupant-id nessa sala. O nick no texto é **ignorado** nesse caso. Se tiver `active='true'`, ver a decisão sobre "ativo" no relatório de cada app.
+- **A mensagem não tem nenhum `<mention/>`:** aplicar a detecção implícita conforme o modo escolhido (tabela abaixo). Em 1:1 isso não se aplica: conversa 1:1 notifica tudo, como hoje.
+- Tipos de grupo (`#channel`, role/affiliation, `#hats`) e tipos desconhecidos não contam como menção a mim, mas **contam como "a mensagem tem menção explícita"**: quem marcou alguém pelo app não deve disparar o nick no texto de outra pessoa.
 
 Sempre:
 
@@ -132,21 +150,24 @@ Para cada caso, diga onde o comportamento atual ficaria diferente do desejado:
 2. "@perdido vem cá", sem `<mention/>`: notifica em `all` e `called`.
 3. "perdido: vem cá", sem `<mention/>`: notifica em `all` e `called`.
 4. "vem cá perdido", sem `<mention/>`: notifica só em `all`.
-5. Body com "perdido" e `<mention/>` apontando para **outro** ocupante: não notifica em nenhum modo.
-6. `<mention occupantid='<meu>'/>` e body sem meu nick: notifica em todos os modos.
-7. `<mention occupantid='<meu>'><noping/></mention>`: não notifica.
+5. Body com "perdido" e `<mention type='…#occupant'/>` com `target` de **outro** ocupante: não notifica em nenhum modo.
+6. `<mention type='…#occupant' target='<meu occupant-id>'/>` e body sem meu nick: notifica em todos os modos.
+7. ~~`<noping/>`~~ (removido na 0.1.1). No lugar: `<mention type='…#occupant' target='<meu>' active='true'/>` com o app em segundo plano: segue a decisão sobre "ativo".
 8. Reply (XEP-0461) cujo trecho citado contém meu nick, sem `<mention/>`: não notifica por causa da citação.
 9. Mensagem minha que contém meu nick: não notifica.
-10. `<mention mentions='urn:xmpp:mentions:0#channel'/>`: ignorado sem erro, sem notificação por causa dele.
+10. `<mention type='urn:xmpp:mentions:0#channel'/>` (e qualquer `type` desconhecido): ignorado sem erro, sem notificação por causa dele, mas a mensagem conta como "tem menção explícita" (o nick no texto não dispara).
 11. Mensagem antiga recuperada via MAM com `<mention/>` para mim: mesmo resultado que ao vivo.
 12. iOS: o mesmo resultado na Notification Service Extension e no app em primeiro plano.
-13. Envio com emoji antes do `@nick` (ex.: "👋 @perdido"): `begin`/`end` em code points corretos.
+13. Envio com emoji antes do `@nick` (ex.: "👋 @perdido"): `<span start='2' end='10'>` (code points corretos).
+14. `<mention/>` fora de `<markup><span>` (formato da 0.1.0): ignorado sem erro.
+15. 1:1 com `@nick` no texto: sem markup no envio; no recebimento, notifica como qualquer mensagem 1:1.
 
 ---
 
 ## Fora do escopo
 
-- Menções de grupo (`#channel`, `#space`, `#server`, `#associations`, hats) e o formulário de permissões de menção da sala.
+- Menções de grupo (`#channel`, role/affiliation, `#hats`). O formulário de permissões de menção da sala saiu da spec na 0.1.1.
+- Menção em 1:1 ou por JID (a spec não define).
 - XEP-0452 (notificação de menção em salas onde o usuário não está).
 - Qualquer mudança no servidor Prosody.
 
