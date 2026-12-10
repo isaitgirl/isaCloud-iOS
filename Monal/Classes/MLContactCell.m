@@ -31,11 +31,20 @@
     UIImageView* _accountIcon;
     //isaCloud: the "@" shown before the notification-type bell when the chat has unread notifications/mentions
     UILabel* _atMark;
-    //isaCloud: cached result of the red/gray badge rule, computed once per cell update (it queries the database for mentions)
+    //isaCloud: cached result of the pink/gray badge rule, computed once per cell update (it queries the database for mentions)
     BOOL _badgeIsGray;
-    //isaCloud: whether the next preview text should be highlighted (red counter: notification or mention)
+    //isaCloud: whether the next preview text should be highlighted (pink counter: notification or mention)
     BOOL _previewHighlight;
     NSLayoutConstraint* _statusTopConstraint;
+    //isaCloud: the colored strip on the left edge that tells the type of chat (1:1, group, channel)
+    CALayer* _typeStripe;
+    UIColor* _typeStripeColor;
+    //isaCloud: the "@" and the bell icons and the unread counter, in a row at the right of the preview line
+    UIStackView* _trailingAccessories;
+    //isaCloud: the xib constraint that ties the preview to the right margin, deactivated for the row above
+    NSLayoutConstraint* _statusTrailingMarginConstraint;
+    //isaCloud: the counter's width, from the width of its number (see setCount:)
+    NSLayoutConstraint* _badgeWidthConstraint;
 }
 
 -(void) awakeFromNib
@@ -81,10 +90,92 @@
     //isaCloud: the same pink as the notification-type bell
     _atMark.textColor = [UIColor colorNamed:@"isaCloudPink"] ?: [UIColor systemPinkColor];
     _atMark.hidden = YES;
-    [self.contentView addSubview:_atMark];
+
+    //isaCloud: the colored strip on the left edge of the row, drawn with a layer so the cell selection does not hide it
+    //(a subview would lose its background color when the cell is highlighted)
+    _typeStripe = [CALayer layer];
+    [self.contentView.layer addSublayer:_typeStripe];
+
+    //isaCloud: the strip and the pink counter are resolved colors, so they are set again when light/dark changes
+    //(registered, not overridden: traitCollectionDidChange: is deprecated since iOS 17)
+    __weak typeof(self) weakSelf = self;
+    [self registerForTraitChanges:@[UITraitUserInterfaceStyle.class] withHandler:^(id<UITraitEnvironment> environment, UITraitCollection* previousTraitCollection) {
+        [weakSelf updateTypeStripe];
+        [weakSelf updateBadgeBubble];
+    }];
+
+    //isaCloud: the avatar and the pin move 4 pt to the right, to leave room for the strip (the text moves with the avatar)
+    for(NSLayoutConstraint* constraint in self.contentView.constraints)
+    {
+        if(constraint.firstItem == self.userImage && constraint.firstAttribute == NSLayoutAttributeLeading)
+            constraint.constant += 4;
+        if(constraint.firstItem == self.pinBadge && constraint.firstAttribute == NSLayoutAttributeLeading)
+            constraint.constant += 4;
+        if(constraint.firstAttribute == NSLayoutAttributeTrailingMargin && constraint.secondItem == self.statusText)
+            _statusTrailingMarginConstraint = constraint;
+    }
+
+    //isaCloud: the xib constraints of the counter and the bells (counter at the avatar corner, bells centered at the right, the
+    //centered name after the counter) stay alive inside the row below, because the content view is still their ancestor:
+    //they are removed first, or they fight the row and Auto Layout breaks other constraints (the name disappeared)
+    NSMutableArray<NSLayoutConstraint*>* oldAccessoryConstraints = [NSMutableArray new];
+    for(NSLayoutConstraint* constraint in self.contentView.constraints)
+    {
+        for(UIView* view in @[self.badge, self.muteBadge, self.mentionBadge])
+            if(constraint.firstItem == view || constraint.secondItem == view)
+            {
+                [oldAccessoryConstraints addObject:constraint];
+                break;
+            }
+    }
+    [NSLayoutConstraint deactivateConstraints:oldAccessoryConstraints];
+
+    //isaCloud: the "@", the bell icons and the unread counter sit in one row at the right of the preview line,
+    //so the preview never runs under them; the row hides the views that are hidden, as before
+    _trailingAccessories = [UIStackView new];
+    _trailingAccessories.translatesAutoresizingMaskIntoConstraints = NO;
+    _trailingAccessories.axis = UILayoutConstraintAxisHorizontal;
+    _trailingAccessories.alignment = UIStackViewAlignmentCenter;
+    _trailingAccessories.spacing = 4;
+    [self.contentView addSubview:_trailingAccessories];
+    [_trailingAccessories addArrangedSubview:_atMark];
+    [_trailingAccessories addArrangedSubview:self.mentionBadge];
+    [_trailingAccessories addArrangedSubview:self.muteBadge];
+    [_trailingAccessories addArrangedSubview:self.badge];
+    //each item keeps its own width: with the default hugging (250, lower than the preview's 251) the counter took all the free space
+    for(UIView* view in @[_atMark, self.mentionBadge, self.muteBadge, self.badge])
+    {
+        [view setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [view setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    }
+    [_trailingAccessories setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [_trailingAccessories setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [self.statusText setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+
+    //isaCloud: the preview's old trailing constraint (to the right margin) is replaced by the ones to the row
+    _statusTrailingMarginConstraint.active = NO;
+    NSLayoutConstraint* statusTrailingPreferred = [self.statusText.trailingAnchor constraintEqualToAnchor:_trailingAccessories.leadingAnchor constant:-6];
+    statusTrailingPreferred.priority = UILayoutPriorityDefaultHigh;
+    //the row is as narrow as its visible items: without this an empty row (no counter, no bell) had no width of its own and
+    //grew to the left, cutting the preview short
+    NSLayoutConstraint* accessoriesNarrow = [_trailingAccessories.widthAnchor constraintEqualToConstant:0];
+    accessoriesNarrow.priority = 500;
+    //the bubble image is 22 pt: the counter keeps that height, and its width comes from its number (see setCount:).
+    //Not required, so they do not fight the zero width the row gives to a hidden counter
+    NSLayoutConstraint* badgeHeight = [self.badge.heightAnchor constraintEqualToConstant:22];
+    badgeHeight.priority = 999;
+    _badgeWidthConstraint = [self.badge.widthAnchor constraintEqualToConstant:22];
+    _badgeWidthConstraint.priority = 999;
     [NSLayoutConstraint activateConstraints:@[
-        [_atMark.trailingAnchor constraintEqualToAnchor:self.mentionBadge.leadingAnchor constant:-3],
-        [_atMark.centerYAnchor constraintEqualToAnchor:self.mentionBadge.centerYAnchor],
+        [_trailingAccessories.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor],
+        [_trailingAccessories.centerYAnchor constraintEqualToAnchor:self.statusText.centerYAnchor],
+        accessoriesNarrow,
+        badgeHeight,
+        _badgeWidthConstraint,
+        //the preview ends 6 pt before the row (and never past the right edge), so the icons do not cover it
+        [self.statusText.trailingAnchor constraintLessThanOrEqualToAnchor:_trailingAccessories.leadingAnchor constant:-6],
+        [self.statusText.trailingAnchor constraintLessThanOrEqualToAnchor:self.contentView.trailingAnchor],
+        statusTrailingPreferred,
     ]];
 }
 
@@ -107,8 +198,37 @@
     self.displayName.hidden = NO;
 }
 
+//isaCloud: the strip color follows the type of chat: 1:1 chats gray, channels pink, any other room blue
+-(void) setTypeStripeForContact:(MLContact*) contact
+{
+    if(!contact.isMuc)
+        _typeStripeColor = [UIColor colorNamed:@"isaCloudStripeChat"];
+    else if([kMucTypeChannel isEqualToString:contact.mucType])
+        _typeStripeColor = [UIColor colorNamed:@"isaCloudStripeChannel"];
+    else
+        _typeStripeColor = [UIColor colorNamed:@"isaCloudStripeGroup"];
+    [self updateTypeStripe];
+}
+
+//isaCloud: the layer keeps no dynamic colors, so the color is resolved again for the current light/dark style
+-(void) updateTypeStripe
+{
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _typeStripe.frame = CGRectMake(0, 0, 4, self.contentView.bounds.size.height);
+    _typeStripe.backgroundColor = [_typeStripeColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+    [CATransaction commit];
+}
+
+-(void) layoutSubviews
+{
+    [super layoutSubviews];
+    [self updateTypeStripe];
+}
+
 -(void) initCell:(MLContact*) contact withLastMessage:(MLMessage* _Nullable) lastMessage
 {
+    [self setTypeStripeForContact:contact];
     [self showDisplayName:contact.contactDisplayName];
     [self setPinned:contact.isPinned];
     [self setCount:(long)contact.unreadCount];
@@ -138,11 +258,11 @@
         self.mentionBadge.hidden = YES;
     }
     
-    //isaCloud: a red unread counter (notification or mention) makes the preview bold and puts a "@" before the bell
+    //isaCloud: a pink unread counter (notification or mention) makes the preview bold and puts a "@" before the bell
     [self applyUnreadHighlightForContact:contact];
 }
 
-//isaCloud: bold preview + "@" for chats with unread notifications/mentions (the red counter, not the gray one)
+//isaCloud: bold preview + "@" for chats with unread notifications/mentions (the pink counter, not the gray one)
 -(void) applyUnreadHighlightForContact:(MLContact*) contact
 {
     BOOL highlight = contact.unreadCount > 0 && !_badgeIsGray;
@@ -152,7 +272,7 @@
     _atMark.hidden = !(highlight && (!self.muteBadge.hidden || !self.mentionBadge.hidden));
 }
 
-//isaCloud: bold and near black (not pure black, so it does not look like the chat name) for a preview of a chat with a red counter
+//isaCloud: bold and near black (not pure black, so it does not look like the chat name) for a preview of a chat with a pink counter
 //isaCloud: the color of a highlighted preview (Isadora's #373736): near black, but not the same as the chat name
 +(UIColor*) previewHighlightColor
 {
@@ -317,7 +437,11 @@
     if(count > 0)
     {
         // show number of unread messages
-        [self.badge setTitle:[NSString stringWithFormat:@"%ld", (long)count] forState:UIControlStateNormal];
+        NSString* title = [NSString stringWithFormat:@"%ld", (long)count];
+        [self.badge setTitle:title forState:UIControlStateNormal];
+        //isaCloud: a circle for one digit, a pill with 6 pt on each side of the number for more digits
+        CGFloat textWidth = ceil([title sizeWithAttributes:@{NSFontAttributeName: self.badge.titleLabel.font}].width);
+        _badgeWidthConstraint.constant = MAX(22, textWidth + 12);
         self.badge.hidden = NO;
     }
     else
@@ -334,7 +458,7 @@
     //a muted chat is always gray, even when one of its unread messages mentions us
     if(contact.isMuted)
         return YES;
-    //one to one chats and groups with all notifications are red
+    //one to one chats and groups with all notifications are pink
     if(!(contact.isMuc && contact.isMentionOnly))
         return NO;
     //a mention-only group without unread messages has no visible counter anyway
@@ -356,13 +480,22 @@
     return !mentioned;
 }
 
-//isaCloud: cells are reused, so the image is always set again to avoid a gray counter staying in a red one
+//isaCloud: cells are reused, so the image is always set again to avoid a gray counter staying in a pink one
 -(void) setBadgeColorForContact:(MLContact*) contact
 {
-    UIImage* bubble = [UIImage imageNamed:@"NotificationBubble"];
     _badgeIsGray = [self shouldShowGrayBadgeForContact:contact];
-    if(_badgeIsGray)
-        bubble = [bubble imageWithTintColor:UIColor.systemGrayColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+    [self updateBadgeBubble];
+}
+
+//isaCloud: the counter is gray (muted, or a group without a mention for us) or pink (notification). The pink color is resolved
+//for the current light/dark style, because a tinted image does not follow the dynamic color by itself
+-(void) updateBadgeBubble
+{
+    UIImage* bubble = [UIImage imageNamed:@"NotificationBubble"];
+    UIColor* tint = _badgeIsGray ? UIColor.systemGrayColor : [[UIColor colorNamed:@"isaCloudBadgeNotify"] resolvedColorWithTraitCollection:self.traitCollection];
+    bubble = [bubble imageWithTintColor:tint renderingMode:UIImageRenderingModeAlwaysOriginal];
+    //fixed round ends, so a wider counter is a pill and not an ellipse
+    bubble = [bubble resizableImageWithCapInsets:UIEdgeInsetsMake(11, 11, 11, 11) resizingMode:UIImageResizingModeStretch];
     [self.badge setBackgroundImage:bubble forState:UIControlStateNormal];
 }
 

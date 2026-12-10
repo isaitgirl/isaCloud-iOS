@@ -244,6 +244,7 @@ typedef void (^view_queue_block_t)(PMKResolver _Nonnull);
     UILabel* _preview;
     UIButton* _archive;
     UIView* _separator;
+    UIView* _stripe;
 }
 
 -(instancetype) initWithFrame:(CGRect) frame
@@ -252,6 +253,11 @@ typedef void (^view_queue_block_t)(PMKResolver _Nonnull);
     if(self)
     {
         self.backgroundColor = [UIColor clearColor];
+
+        //isaCloud: the strip on the left edge, the same gray as the one of a 1:1 chat row (the color follows light/dark mode)
+        _stripe = [UIView new];
+        _stripe.backgroundColor = [UIColor colorNamed:@"isaCloudStripeChat"];
+        [self addSubview:_stripe];
 
         _icon = [UIImageView new];
         //the 3D balloon of isaCloud (isaCloud/branding/logo-isacloud-im-balao-3d-1024.png), without the background of the app icon
@@ -326,14 +332,15 @@ typedef void (^view_queue_block_t)(PMKResolver _Nonnull);
     [super layoutSubviews];
     CGFloat width = self.bounds.size.width;
     CGFloat height = self.bounds.size.height;
-    //where the name of a chat row starts (the avatar is 48 pt at x 8)
-    CGFloat textX = 71;
+    //where the name of a chat row starts (the avatar is 48 pt at x 12, after the 4 pt strip)
+    CGFloat textX = 75;
     CGFloat rightMargin = 16;
     //the two text lines (title, preview) are centered in the row
     CGFloat titleTop = (height - 41) / 2;
     CGFloat previewTop = titleTop + 22;
 
-    _icon.frame = CGRectMake(8, (height - 48) / 2, 48, 48);
+    _stripe.frame = CGRectMake(0, 0, 4, height);
+    _icon.frame = CGRectMake(12, (height - 48) / 2, 48, 48);
     _separator.frame = CGRectMake(textX, height - 1.0 / self.traitCollection.displayScale, width - textX, 1.0 / self.traitCollection.displayScale);
 
     CGFloat dateLeft = width - rightMargin;

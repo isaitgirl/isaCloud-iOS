@@ -542,9 +542,11 @@
                 toreturn = [self generateDummyIconForContact:contact];
         }
     }
-    else if(contact.isMuc)        //add group indicator overlay for non-default muc avatar
+    else if(contact.isMuc && [self circleIconForRoom:contact] != nil)
     {
-        //isaCloud circles: the badge of a circle's group is the circle's avatar (see defaultIconForMucContact:)
+        //isaCloud: only the room of a circle keeps the badge over its own avatar (the circle's avatar, see defaultIconForMucContact:).
+        //The "#" of a channel and the people of a private group left the avatar: the colored strip of the chats list tells the
+        //type now (the same decision as on Android, isaCloudMessenger/docs/decisoes-faixa-tipo-sala.md)
         UIImage* overlay = [self defaultIconForMucContact:contact];
         if(overlay)
             toreturn = [MLImageManager image:toreturn withMucOverlay:overlay];
