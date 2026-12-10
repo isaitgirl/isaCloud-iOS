@@ -2,6 +2,14 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Em breve (próxima versão)
+
+Branch `feature/faixa-tipo-sala`; instalado no `.dev` do iPhone em 10/12/2026.
+
+### Melhorias
+- **Faixa de tipo na lista de conversas e contador de não lidas à direita** (como no Android, `isaCloudMessenger/docs/decisoes-faixa-tipo-sala.md`). Cada linha ganha uma faixa de 4 pt na borda esquerda: rosa para canal, azul para grupo e sala de círculo, cinza para 1:1 e para o item de Novidades (colorsets `isaCloudStripe*`, com variante escura). A faixa é um `CALayer` no `contentView`, para não sumir quando a linha é destacada. O avatar e o pino andam 4 pt para a direita. O contador sai do canto do avatar e vai para a direita da linha da prévia, com o "@" e o sininho à esquerda dele (`UIStackView` montada em `awakeFromNib`, sem mexer no `.xib`). O contador que notifica passa de vermelho para rosa (`isaCloudBadgeNotify`, `#FF006F` / `#FF4D93` no escuro); o cinza não mudou. A largura do contador vem do número (círculo de 22 pt para um dígito, pílula com 6 pt de cada lado para mais), com a imagem do balão em `resizableImageWithCapInsets:`.
+- **Badge de tipo só na sala de círculo.** O `#` de canal e o ícone de pessoas de grupo privado saíram de cima do avatar com foto própria (`loadIconForContact:cacheKey:`, `MLImageManager.m`); a sala de um círculo mantém o avatar do círculo como badge. Como a imagem do avatar é a mesma em todas as telas, o badge sai também do cabeçalho da conversa e da lista de contatos.
+
 ## 0.0.1 (build 149) — 09/12/2026
 
 Enviado ao TestFlight às 15:45 e instalado no `.dev` do iPhone (PR 28 do fork, `a14ca1b`).
