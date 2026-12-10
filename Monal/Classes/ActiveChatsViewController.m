@@ -938,6 +938,11 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
     [nc addObserver:self selector:@selector(isaCloudPendingInvitesUpdated) name:kMonalIsaCloudPendingInvitesUpdated object:nil];
     //isaCloud: the news were read, archived or unarchived (the item follows it)
     [nc addObserver:self selector:@selector(isaCloudUpdateNewsHeader) name:[IsaCloudChangelog changedNotification] object:nil];
+    //isaCloud: the status icon of the last message (sent, delivered, read, error) follows these notices
+    [nc addObserver:self selector:@selector(isaCloudMessageStatusChanged:) name:kMonalSentMessageNotice object:nil];
+    [nc addObserver:self selector:@selector(isaCloudMessageStatusChanged:) name:kMonalMessageReceivedNotice object:nil];
+    [nc addObserver:self selector:@selector(isaCloudMessageStatusChanged:) name:kMonalMessageDisplayedNotice object:nil];
+    [nc addObserver:self selector:@selector(isaCloudMessageStatusChanged:) name:kMonalMessageErrorNotice object:nil];
 
     [_chatListTable registerNib:[UINib nibWithNibName:@"MLContactCell" bundle:[NSBundle mainBundle]] forCellReuseIdentifier:@"ContactCell"];
     
@@ -1332,6 +1337,25 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
     if(!contact)
         unreachable();
     [self insertOrMoveContact:contact completion:nil];
+}
+
+//isaCloud: a message changed its status (sent, received, displayed or error): the visible rows are reloaded, so their status icon follows.
+//The notices can come from background threads, so the work is done on the main queue, and a burst of notices reloads the rows once
+-(void) isaCloudMessageStatusChanged:(NSNotification*) notification
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(isaCloudReloadVisibleChatRows) object:nil];
+        [self performSelector:@selector(isaCloudReloadVisibleChatRows) withObject:nil afterDelay:0.3];
+    });
+}
+
+//isaCloud: refreshes the rows on screen in place (reconfigure keeps the cells, no flicker); cellForRow reads the last message
+//of each chat again from the database
+-(void) isaCloudReloadVisibleChatRows
+{
+    NSArray<NSIndexPath*>* visibleRows = [_chatListTable indexPathsForVisibleRows];
+    if(visibleRows.count > 0)
+        [_chatListTable reconfigureRowsAtIndexPaths:visibleRows];
 }
 
 -(void) handleNewMessage:(NSNotification*) notification
