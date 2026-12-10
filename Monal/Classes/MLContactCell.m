@@ -139,6 +139,9 @@
     _trailingAccessories.spacing = 4;
     [self.contentView addSubview:_trailingAccessories];
     [_trailingAccessories addArrangedSubview:_atMark];
+    //isaCloud: the bells are gray (the same gray as a counter that does not notify), not the pink accent of the app
+    self.mentionBadge.tintColor = UIColor.systemGrayColor;
+    self.muteBadge.tintColor = UIColor.systemGrayColor;
     [_trailingAccessories addArrangedSubview:self.mentionBadge];
     [_trailingAccessories addArrangedSubview:self.muteBadge];
     [_trailingAccessories addArrangedSubview:self.badge];
