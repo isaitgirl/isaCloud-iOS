@@ -236,7 +236,8 @@ struct MemberList: View {
     var body: some View {
         List {
             Section(header: Text("\(self.muc.contactDisplayName as String) (affiliation: \(mucAffiliationToString(ownAffiliation, ownRole)))")) {
-                if ownAffiliation == kMucAffiliationOwner || ownAffiliation == kMucAffiliationAdmin {
+                //isaCloud supervision: a supervised account does not add or invite members (the row is hidden for its rooms)
+                if (ownAffiliation == kMucAffiliationOwner || ownAffiliation == kMucAffiliationAdmin) && !IsaCloudSupervision.isSupervised(accountID: account.accountID) {
                     //isaCloud: a free JID for ordinary private groups and for channels; circle rooms get their members from the circle screen
                     NavigationLink(destination: LazyClosureView(ContactPicker(account, initializeFrom: memberList, allowRemoval: false, allowsFreeJid: DataLayer.sharedInstance().isaCloudCircle(forRoom: self.muc.contactJid, andAccount: self.muc.accountID) == nil) { newMemberList in
                         for member in newMemberList {

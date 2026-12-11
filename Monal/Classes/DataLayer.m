@@ -22,9 +22,8 @@
 #import <monalxmpp/MLXMPPManager.h>
 #import <monalxmpp/MLReactionsEntry.h>
 
-#ifdef SNIKKET_MIGRATION
+//isaCloud supervision: IsaCloudSupervisionRules (the barrier of addAccountWithDictionary:); not only under SNIKKET_MIGRATION, which isaCloud does not define
 #import <monalxmpp/monalxmpp-Swift.h>
-#endif
 
 @interface MLMessage ()
 +(MLMessage* _Nullable) createDraftMessageFromDatabaseWithJid:(NSString*) jid andAccountID:(NSNumber*) accountID;
@@ -47,6 +46,7 @@ NSString *const kDomain = @"domain";
 NSString *const kEnabled = @"enabled";
 NSString *const kNeedsPasswordMigration = @"needs_password_migration";
 NSString *const kPlainActivated = @"plain_activated";
+NSString *const kIsaCloudSupervised = @"isacloud_supervised";
 
 NSString *const kServer = @"server";
 NSString *const kPort = @"other_port";
@@ -497,7 +497,18 @@ static NSDateFormatter* dbFormatter;
 -(NSNumber*) addAccountWithDictionary:(NSDictionary*) dictionary
 {
     return [self.db idWriteTransaction:^{
-        NSString* query = @"INSERT INTO account (server, other_port, resource, domain, enabled, directTLS, username, rosterName, statusMessage, plain_activated) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
+        //isaCloud supervision: the last barrier of rules A and B (the screens check before, with IsaCloudSupervision canAddAccount:).
+        //It counts the markers in the table, because the circles cache can not be read inside this write transaction
+        BOOL newSupervised = [[dictionary objectForKey:kIsaCloudSupervised] boolValue];
+        NSNumber* accountCount = (NSNumber*)[self.db executeScalar:@"SELECT COUNT(*) FROM account;"];
+        NSNumber* supervisedCount = (NSNumber*)[self.db executeScalar:@"SELECT COUNT(*) FROM account WHERE isacloud_supervised=1;"];
+        IsaCloudSupervisionRefusal refusal = [IsaCloudSupervisionRules refusalWithAccountCount:accountCount.integerValue hasSupervised:supervisedCount.integerValue > 0 newIsSupervised:newSupervised];
+        if(refusal != IsaCloudSupervisionRefusalAllowed)
+        {
+            DDLogWarn(@"isaCloud supervision: refused to add an account (refusal %ld)", (long)refusal);
+            return (NSNumber*)nil;
+        }
+        NSString* query = @"INSERT INTO account (server, other_port, resource, domain, enabled, directTLS, username, rosterName, statusMessage, plain_activated, isacloud_supervised) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
         NSString* server = (NSString*) [dictionary objectForKey:kServer];
         NSString* port = (NSString*)[dictionary objectForKey:kPort];
         if ([port isEqual:@""])
@@ -513,6 +524,7 @@ static NSDateFormatter* dbFormatter;
             [dictionary objectForKey:kRosterName] ? ((NSString*)[dictionary objectForKey:kRosterName]) : @"",
             [dictionary objectForKey:@"statusMessage"] ? ((NSString*)[dictionary objectForKey:@"statusMessage"]) : @"",
             [dictionary objectForKey:kPlainActivated] != nil ? [dictionary objectForKey:kPlainActivated] : [NSNumber numberWithBool:NO],
+            @(newSupervised),
         ];
         BOOL result = [self.db executeNonQuery:query andArguments:params];
         // return the accountID
@@ -524,6 +536,36 @@ static NSDateFormatter* dbFormatter;
         } else {
             return (NSNumber*)nil;
         }
+    }];
+}
+
+//isaCloud supervision: see DataLayer.h
+-(BOOL) isaCloudIsSupervisedForAccount:(NSNumber*) accountID
+{
+    return [self.db boolReadTransaction:^{
+        return [[self.db executeScalar:@"SELECT isacloud_supervised FROM account WHERE account_id=?;" andArguments:@[accountID]] boolValue];
+    }];
+}
+
+-(void) isaCloudSetSupervised:(BOOL) supervised forAccount:(NSNumber*) accountID
+{
+    [self.db voidWriteTransaction:^{
+        [self.db executeNonQuery:@"UPDATE account SET isacloud_supervised=? WHERE account_id=?;" andArguments:@[@(supervised), accountID]];
+    }];
+}
+
+//isaCloud supervision: see DataLayer.h
+-(BOOL) isaCloudSafetyTipsSeenForAccount:(NSNumber*) accountID
+{
+    return [self.db boolReadTransaction:^{
+        return [[self.db executeScalar:@"SELECT isacloud_safety_tips_seen FROM account WHERE account_id=?;" andArguments:@[accountID]] boolValue];
+    }];
+}
+
+-(void) isaCloudSetSafetyTipsSeen:(BOOL) seen forAccount:(NSNumber*) accountID
+{
+    [self.db voidWriteTransaction:^{
+        [self.db executeNonQuery:@"UPDATE account SET isacloud_safety_tips_seen=? WHERE account_id=?;" andArguments:@[@(seen), accountID]];
     }];
 }
 

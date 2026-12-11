@@ -131,6 +131,10 @@
 		A1C0FFEE0000000000000405 /* IsaCloudBubbleColorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000404 /* IsaCloudBubbleColorsTests.swift */; };
 		A1C0FFEE0000000000000B03 /* MucNickTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000B02 /* MucNickTests.swift */; };
 		A1C0FFEE00000000000001F3 /* MucHatRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001F1 /* MucHatRules.swift */; };
+		A1C0FFEE00000000005A0011 /* IsaCloudSupervisionRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000005A0001 /* IsaCloudSupervisionRules.swift */; };
+		A1C0FFEE00000000005A0012 /* IsaCloudSupervision.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000005A0002 /* IsaCloudSupervision.swift */; };
+		A1C0FFEE00000000005A0013 /* IsaCloudSupervisionRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000005A0001 /* IsaCloudSupervisionRules.swift */; };
+		A1C0FFEE00000000005A0014 /* IsaCloudSupervisionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000005A0003 /* IsaCloudSupervisionTests.swift */; };
 		A1C0FFEE0000000000000213 /* MessageForward.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000210 /* MessageForward.swift */; };
 		A1C0FFEE0000000000000214 /* MessageForwardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000211 /* MessageForwardTests.swift */; };
 		A1C0FFEE0000000000000209 /* MessageSearchSnippet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000207 /* MessageSearchSnippet.swift */; };
@@ -643,6 +647,7 @@
 		A1C0FFEE0000000000001F34 /* PollViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PollViews.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000001F36 /* PollCardRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PollCardRulesTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000404 /* IsaCloudBubbleColorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudBubbleColorsTests.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000005A0003 /* IsaCloudSupervisionTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IsaCloudSupervisionTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000B02 /* MucNickTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MucNickTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001E6 /* ChatLocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatLocationTests.swift; sourceTree = "<group>"; };
 		34E58B4A2C68E7BC009A1634 /* ContactsView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ContactsView.swift; sourceTree = "<group>"; };
@@ -672,6 +677,8 @@
 		A1C0FFEE00000000000001E1 /* ChatLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatLocation.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000002A1 /* QuoteFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteFormatting.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001F1 /* MucHatRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MucHatRules.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000005A0001 /* IsaCloudSupervisionRules.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IsaCloudSupervisionRules.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000005A0002 /* IsaCloudSupervision.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IsaCloudSupervision.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000215 /* MessageForwardPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageForwardPicker.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000210 /* MessageForward.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageForward.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000211 /* MessageForwardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageForwardTests.swift; sourceTree = "<group>"; };
@@ -1316,6 +1323,8 @@
 				A1C0FFEE00000000000001E1 /* ChatLocation.swift */,
 				A1C0FFEE00000000000002A1 /* QuoteFormatting.swift */,
 				A1C0FFEE00000000000001F1 /* MucHatRules.swift */,
+				A1C0FFEE00000000005A0001 /* IsaCloudSupervisionRules.swift */,
+				A1C0FFEE00000000005A0002 /* IsaCloudSupervision.swift */,
 				A1C0FFEE0000000000000215 /* MessageForwardPicker.swift */,
 				A1C0FFEE0000000000000210 /* MessageForward.swift */,
 				A1C0FFEE0000000000000207 /* MessageSearchSnippet.swift */,
@@ -1704,6 +1713,7 @@
 				A1C0FFEE0000000000001012 /* PollsTests.swift */,
 				A1C0FFEE0000000000001F36 /* PollCardRulesTests.swift */,
 				A1C0FFEE0000000000000404 /* IsaCloudBubbleColorsTests.swift */,
+				A1C0FFEE00000000005A0003 /* IsaCloudSupervisionTests.swift */,
 				A1C0FFEE0000000000000B02 /* MucNickTests.swift */,
 				A1C0FFEE00000000000001E6 /* ChatLocationTests.swift */,
 				C1049198261301710054AC9E /* MLCryptoTest.swift */,
@@ -2655,6 +2665,8 @@
 				38720923251EDE07001837EB /* MLXEPSlashMeHandler.m in Sources */,
 				844921EA2C29F9A000B99A9C /* MLDelayableTimer.m in Sources */,
 				544656BB2534910D006B2953 /* XMPPDataForm.m in Sources */,
+				A1C0FFEE00000000005A0011 /* IsaCloudSupervisionRules.swift in Sources */,
+				A1C0FFEE00000000005A0012 /* IsaCloudSupervision.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2694,6 +2706,8 @@
 				C1B940EA26144AF500E9D290 /* AESGCMTest.m in Sources */,
 				84C6F6052D597FD10015575E /* SDPTest.m in Sources */,
 				C1049199261301710054AC9E /* MLCryptoTest.swift in Sources */,
+				A1C0FFEE00000000005A0013 /* IsaCloudSupervisionRules.swift in Sources */,
+				A1C0FFEE00000000005A0014 /* IsaCloudSupervisionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

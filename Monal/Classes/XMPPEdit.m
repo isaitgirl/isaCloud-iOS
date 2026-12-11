@@ -18,6 +18,7 @@
 #import "ActiveChatsViewController.h"
 #import "MLNotificationManager.h"
 #import "Monal-Swift.h"
+#import <monalxmpp/monalxmpp-Swift.h>
 #import "GeneratedAssetSymbols.h"
 
 @import MobileCoreServices;
@@ -90,6 +91,8 @@ enum DummySettingsRows {
 @property (nonatomic, assign) BOOL editMode;
 //isaCloud supervision: the guardian's name when the account is supervised (nil when it is not, "" when the guardian is unknown)
 @property (nonatomic, strong) NSString* isaCloudGuardianName;
+//isaCloud supervision: the edit rows as numberOfRowsInSection: computed them (cells and taps read this, never a fresh list: the account can connect meanwhile)
+@property (nonatomic, strong) NSArray<NSNumber*>* isaCloudEditRowsShown;
 // Used for QR-Code scanning
 @property (nonatomic, strong) NSString* jid;
 @property (nonatomic, strong) NSString* password;
@@ -387,6 +390,14 @@ enum DummySettingsRows {
             BOOL accountExists = [[DataLayer sharedInstance] doesAccountExistUser:user andDomain:domain];
             if(!accountExists)
             {
+                //isaCloud supervision: rule B, a device with a supervised account takes no other account (nothing is saved)
+                NSString* supervisionRefusal = [IsaCloudSupervision canAddAccountWithSupervised:NO];
+                if(supervisionRefusal != nil)
+                {
+                    DDLogWarn(@"isaCloud supervision: new account refused");
+                    [self alertWithTitle:NSLocalizedString(@"Could not add the account", @"") andMsg:supervisionRefusal];
+                    return;
+                }
                 DDLogVerbose(@"Creating account: %@", dic);
                 NSNumber* accountID = [[DataLayer sharedInstance] addAccountWithDictionary:dic];
                 if(accountID != nil)
@@ -492,7 +503,11 @@ enum DummySettingsRows {
 
 - (IBAction) removeAccountClicked: (id) sender
 {
-    UIAlertController* questionAlert =[UIAlertController alertControllerWithTitle:NSLocalizedString(@"Delete Account", @"") message:NSLocalizedString(@"This will remove this account and the associated data from this device.", @"") preferredStyle:UIAlertControllerStyleActionSheet];
+    //isaCloud supervision: removing a supervised account frees the device for other accounts, and the person has to be told so
+    NSString* removeMessage = NSLocalizedString(@"This will remove this account and the associated data from this device.", @"");
+    if(self.accountID != nil && [IsaCloudSupervision isSupervisedWithAccountID:self.accountID])
+        removeMessage = NSLocalizedString(@"Removing this account frees the device for other accounts. The messages and keys of this account are deleted.", @"");
+    UIAlertController* questionAlert =[UIAlertController alertControllerWithTitle:NSLocalizedString(@"Delete Account", @"") message:removeMessage preferredStyle:UIAlertControllerStyleActionSheet];
     UIAlertAction* noAction = [UIAlertAction actionWithTitle:NSLocalizedString(@"No", @"") style:UIAlertActionStyleCancel handler:^(UIAlertAction* action __unused) {
         //do nothing when "no" was pressed
     }];
@@ -638,7 +653,7 @@ enum DummySettingsRows {
     {
         //isaCloud supervision: room for the banner under the avatar (the avatar ends at y=115, the banner goes from y=122 to the bottom)
         if(self.isaCloudGuardianName != nil)
-            return 184;
+            return 216;
         return 100;
     }
     else
@@ -758,7 +773,7 @@ enum DummySettingsRows {
     }
     else if (indexPath.section == kSettingSectionEdit && self.editMode == YES)
     {
-        switch (indexPath.row) {
+        switch ((NSUInteger)indexPath.row < self.isaCloudEditRowsShown.count ? [self.isaCloudEditRowsShown[indexPath.row] intValue] : -1) {
             case SettingsClearHistoryRow:
             {
                 MLButtonCell* buttonCell = (MLButtonCell*)[tableView dequeueReusableCellWithIdentifier:@"ButtonCell"];
@@ -840,7 +855,6 @@ enum DummySettingsRows {
     titleLabel.numberOfLines = 0;
 
     NSMutableArray* textViews = [NSMutableArray arrayWithObject:titleLabel];
-    NSString* accessibilityText = title;
     if(guardianName.length > 0)
     {
         NSString* responsible = [NSString stringWithFormat:NSLocalizedString(@"Responsible: %@", @""), guardianName];
@@ -851,8 +865,17 @@ enum DummySettingsRows {
         responsibleLabel.textColor = [UIColor secondaryLabelColor];
         responsibleLabel.numberOfLines = 0;
         [textViews addObject:responsibleLabel];
-        accessibilityText = [NSString stringWithFormat:@"%@, %@", title, responsible];
     }
+
+    //isaCloud supervision: "Safety tips" shows the reminder again (it does not change the "Understood" state)
+    UIButton* safetyTipsButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [safetyTipsButton setTitle:NSLocalizedString(@"Safety tips", @"") forState:UIControlStateNormal];
+    safetyTipsButton.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    safetyTipsButton.titleLabel.adjustsFontForContentSizeCategory = YES;
+    safetyTipsButton.tintColor = pink;
+    safetyTipsButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
+    [safetyTipsButton addTarget:self action:@selector(isaCloudShowSafetyTips:) forControlEvents:UIControlEventTouchUpInside];
+    [textViews addObject:safetyTipsButton];
     UIStackView* textStack = [[UIStackView alloc] initWithArrangedSubviews:textViews];
     textStack.axis = UILayoutConstraintAxisVertical;
     textStack.alignment = UIStackViewAlignmentLeading;
@@ -873,10 +896,16 @@ enum DummySettingsRows {
         [row.bottomAnchor constraintLessThanOrEqualToAnchor:card.bottomAnchor constant:-6],
     ]];
 
-    //one element for VoiceOver: the title and the guardian, read as one sentence
-    card.isAccessibilityElement = YES;
-    card.accessibilityLabel = accessibilityText;
     return card;
+}
+
+//isaCloud supervision: the reminder "Before you chat" again, from the banner. Only "Understood" closes it; nothing is saved.
+-(void) isaCloudShowSafetyTips:(id) sender
+{
+    UIAlertController* alert = [UIAlertController alertControllerWithTitle:[IsaCloudSupervision safetyTipsTitle] message:[IsaCloudSupervision safetyTipsMessage] preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:[IsaCloudSupervision understoodTitle] style:UIAlertActionStyleDefault handler:^(UIAlertAction* action __unused) {
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 -(UIView*) tableView:(UITableView*) tableView viewForHeaderInSection:(NSInteger) section
@@ -937,6 +966,25 @@ enum DummySettingsRows {
     return self.sectionDictionary[@(section)];
 }
 
+//isaCloud supervision: the rows of the edit section that are shown. A supervised account has no "Delete Account on Server", and
+//"Remove Account from this Device" is only shown while it is not online (an account that can not connect can always be removed).
+-(NSArray<NSNumber*>*) isaCloudEditRows
+{
+    NSMutableArray<NSNumber*>* rows = [NSMutableArray arrayWithObject:@(SettingsClearHistoryRow)];
+    if(self.editMode && self.accountID != nil && [IsaCloudSupervision isSupervisedWithAccountID:self.accountID])
+    {
+        xmpp* account = [[MLXMPPManager sharedInstance] getEnabledAccountForID:self.accountID];
+        if(account == nil || account.accountState < kStateBound)
+            [rows addObject:@(SettingsRemoveAccountRow)];
+    }
+    else
+    {
+        [rows addObject:@(SettingsRemoveAccountRow)];
+        [rows addObject:@(SettingsDeleteAccountRow)];
+    }
+    return rows;
+}
+
 -(NSInteger) tableView:(UITableView*) tableView numberOfRowsInSection:(NSInteger) section
 {
     if(section == kSettingSectionAvatar)
@@ -948,7 +996,10 @@ enum DummySettingsRows {
     else if(section == kSettingSectionAdvanced)
         return SettingsAdvancedRowsCnt;
     else if(section == kSettingSectionEdit && self.editMode)
-        return SettingsEditRowsCnt;
+    {
+        self.isaCloudEditRowsShown = [self isaCloudEditRows];
+        return self.isaCloudEditRowsShown.count;
+    }
     else
         return 0;
 }
@@ -1007,7 +1058,7 @@ enum DummySettingsRows {
     }
     else if(newIndexPath.section == kSettingSectionEdit)
     {
-        switch(newIndexPath.row)
+        switch((NSUInteger)newIndexPath.row < self.isaCloudEditRowsShown.count ? [self.isaCloudEditRowsShown[newIndexPath.row] intValue] : -1)
         {
             case SettingsClearHistoryRow:
                 [self clearHistoryClicked:[tableView cellForRowAtIndexPath:newIndexPath]];

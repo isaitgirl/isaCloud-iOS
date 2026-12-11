@@ -1409,6 +1409,16 @@
             [db executeNonQuery:@"ALTER TABLE isacloud_pending_invites ADD COLUMN circle_expires INTEGER;"];
     }];
 
+    //isaCloud supervision (docs/plano-restricoes-conta-supervisionada-ios.md, sections 0 and 2): isacloud_supervised is the marker of a supervised
+    //account (set at the registration through the invite link, or by the circles cache), isacloud_safety_tips_seen says the person understood the
+    //"Before you chat" reminder of the account. Both on the account row, default false. Harmless to run again: each column is only added if it is missing.
+    [self updateISACloudDB:db toVersion:13 withBlock:^{
+        if(![[db executeScalar:@"SELECT count(*) FROM pragma_table_info('account') WHERE name='isacloud_supervised';"] boolValue])
+            [db executeNonQuery:@"ALTER TABLE account ADD COLUMN isacloud_supervised BOOL DEFAULT false;"];
+        if(![[db executeScalar:@"SELECT count(*) FROM pragma_table_info('account') WHERE name='isacloud_safety_tips_seen';"] boolValue])
+            [db executeNonQuery:@"ALTER TABLE account ADD COLUMN isacloud_safety_tips_seen BOOL DEFAULT false;"];
+    }];
+
     //...and at every start it indexes what the hooks of the DataLayer did not see (messages written by an older build, for example)
     [MLMessageSearch catchUpIndexInDatabase:db];
 }

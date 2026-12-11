@@ -267,7 +267,10 @@ struct StickerPickerView: View {
     @State private var showCreateChoice = false
     @State private var pendingDelete: Sticker?
     /// isaCloud: the GIF choice is offered only when the build has a GIF provider key
-    private let canCreateWithGif = GifKeys.fromBundle(Bundle.main.infoDictionary).resolved(stored: nil) != nil
+    //isaCloud supervision: the sticker gallery is not tied to one account; a device with a supervised account has no other one, so "all enabled supervised" is the check
+    private var canCreateWithGif: Bool {
+        return GifKeys.fromBundle(Bundle.main.infoDictionary).resolved(stored: nil) != nil && !IsaCloudSupervision.allEnabledSupervised()
+    }
     /// isaCloud: the sheet closes and the chat opens the GIF picker with the Sticker switch on
     var onCreateWithGif: () -> Void
 

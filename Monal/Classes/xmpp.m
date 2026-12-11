@@ -4539,6 +4539,8 @@ static NSLock* isaCloudTimeoutsLock(void)
                     invitesLeft = [NSNumber numberWithInteger:[invitesLeftText integerValue]];
                 [[DataLayer sharedInstance] isaCloudReplaceCircles:circles invitesLeft:invitesLeft forAccount:self.accountID];
                 DDLogInfo(@"isaCloud circles: %lu circles cached", (unsigned long)circles.count);
+                //isaCloud supervision: after a good read the marker follows the server (on when the cache says supervised, off when it does not; a link without the parameter is covered too)
+                [IsaCloudSupervision syncSupervisionMarkerWithAccountID:self.accountID serverSupportsSupervision:[self supportsSupervision]];
                 [[MLNotificationQueue currentQueue] postNotificationName:kMonalIsaCloudCirclesUpdated object:self userInfo:nil];
                 [self isaCloudCirclesReadFinished];
             }];

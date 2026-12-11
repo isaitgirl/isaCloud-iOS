@@ -803,7 +803,8 @@ struct AttachmentSettings: View {
 #endif
 
             //isaCloud: the GIF section only shows when the build has more than one GIF provider key
-            if GifKeys.fromBundle(Bundle.main.infoDictionary).available.count >= 2 {
+            //isaCloud supervision: the GIF provider and its key are hidden when every enabled account is supervised (see IsaCloudSupervision.swift)
+            if GifKeys.fromBundle(Bundle.main.infoDictionary).available.count >= 2 && !IsaCloudSupervision.allEnabledSupervised() {
                 Section(header: Text("GIFs")) {
                     Picker(selection: $generalSettingsDefaultsDB.gifProvider, label: Text("GIF provider")) {
                         ForEach(GifKeys.fromBundle(Bundle.main.infoDictionary).available) { provider in

@@ -23,6 +23,7 @@
 #import <monalxmpp/MLVoIPProcessor.h>
 #import <monalxmpp/MLCall.h>      //for MLCallType
 #import <Monal-Swift.h>
+#import <monalxmpp/monalxmpp-Swift.h>
 #import "chatViewController.h"
 #import "GeneratedAssetSymbols.h"
 
@@ -449,6 +450,8 @@ typedef NS_ENUM(NSUInteger, MLViewID) {
 static NSMutableSet* _mamWarningDisplayed;
 static NSMutableSet* _smacksWarningDisplayed;
 static NSMutableSet* _pushWarningDisplayed;
+//isaCloud supervision: the accounts whose "Before you chat" alert is waiting in the view queue or on screen
+static NSMutableSet<NSNumber*>* _isaCloudSafetyTipsQueued;
 static BOOL _dnssecWarningDisplayed;
 static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only in memory on purpose (see the header)
 
@@ -806,6 +809,37 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
     });
 }
 
+//isaCloud supervision: the circles were read again, so a supervised account may need its "Before you chat" alert now
+-(void) isaCloudSafetyTipsCirclesUpdated
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self isaCloudShowSafetyTipsIfNeeded];
+    });
+}
+
+//isaCloud supervision: "Before you chat" for each enabled supervised account that has not understood it yet (per account, and again when the account is added again).
+//One alert at a time: they go through the view queue, and an account is queued only once until its alert is answered with "Understood".
+-(void) isaCloudShowSafetyTipsIfNeeded
+{
+    if(!_isaCloudSafetyTipsQueued)
+        _isaCloudSafetyTipsQueued = [NSMutableSet new];
+    for(NSNumber* accountID in [IsaCloudSupervision enabledSupervisedAccountIDsWithPendingTips])
+    {
+        if([_isaCloudSafetyTipsQueued containsObject:accountID])
+            continue;
+        [_isaCloudSafetyTipsQueued addObject:accountID];
+        appendToViewQueue((^(PMKResolver resolve) {
+            UIAlertController* alert = [UIAlertController alertControllerWithTitle:[IsaCloudSupervision safetyTipsTitle] message:[IsaCloudSupervision safetyTipsMessage] preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:[IsaCloudSupervision understoodTitle] style:UIAlertActionStyleDefault handler:^(UIAlertAction* action __unused) {
+                [IsaCloudSupervision markSafetyTipsSeenWithAccountID:accountID];
+                [_isaCloudSafetyTipsQueued removeObject:accountID];
+                resolve(nil);
+            }]];
+            [self presentViewController:alert animated:YES completion:nil];
+        }));
+    }
+}
+
 -(void) configureComposeButton
 {
     //don't replace an existing customView: this makes UIKit rebuild all bar button items
@@ -936,6 +970,8 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
     [nc addObserver:self selector:@selector(isaCloudUpdateAccountAvatarAfterUnfreeze) name:kIsaCloudFreezeEndedWithoutSuspension object:nil];
     //isaCloud: a pending group or channel invite came, was accepted or declined: the badge of the contacts button follows it
     [nc addObserver:self selector:@selector(isaCloudPendingInvitesUpdated) name:kMonalIsaCloudPendingInvitesUpdated object:nil];
+    //isaCloud supervision: the circles are read again (the supervision of the account may have come with them)
+    [nc addObserver:self selector:@selector(isaCloudSafetyTipsCirclesUpdated) name:kMonalIsaCloudCirclesUpdated object:nil];
     //isaCloud: the news were read, archived or unarchived (the item follows it)
     [nc addObserver:self selector:@selector(isaCloudUpdateNewsHeader) name:[IsaCloudChangelog changedNotification] object:nil];
     //isaCloud: the status icon of the last message (sent, delivered, read, error) follows these notices
@@ -1492,6 +1528,8 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
     DDLogDebug(@"active chats view did appear");
     [super viewDidAppear:animated];
     [self refresh];
+    //isaCloud supervision: the reminder of a supervised account, once per account until it is understood
+    [self isaCloudShowSafetyTipsIfNeeded];
 }
 
 -(void) sheetDismissed
@@ -1525,6 +1563,18 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
         }
     }
     
+    //isaCloud supervision: a supervised account does not add contacts (a contact already in the roster still opens its chat above), neither with the account chosen nor without one
+    if((account != nil && [IsaCloudSupervision isSupervisedWithAccountID:account.accountID]) || (account == nil && [IsaCloudSupervision allEnabledSupervised]))
+    {
+        appendToViewQueue((^(PMKResolver resolve) {
+            UIAlertController* alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"This account is supervised and cannot do this.", @"") message:nil preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"Close", @"") style:UIAlertActionStyleCancel handler:^(UIAlertAction* action __unused) {
+                resolve(nil);
+            }]];
+            [self presentViewController:alert animated:YES completion:nil];
+        }));
+        return;
+    }
     appendToViewQueue((^(PMKResolver resolve) {
         UIViewController* addContactMenuView = [[SwiftuiInterface new] makeAddContactViewForJid:jid preauthToken:preauthToken prefillAccount:account andOmemoFingerprints:fingerprints withDismisser:^(MLContact* _Nonnull newContact) {
             [self presentChatWithContact:newContact];
