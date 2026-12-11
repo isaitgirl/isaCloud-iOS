@@ -387,8 +387,9 @@ O app sabe que **a própria conta** é supervisionada quando o seu `<member>`, e
 | `#unsupervise` | a responsável atual | `jid` (a conta supervisionada) | a conta fica livre |
 | `#transfer-supervision` | a responsável atual | `jid`, `guardian` (nova responsável) | troca a responsável; a nova tem de estar no círculo de origem, ser deste domínio e não ser supervisionada |
 | `#reset-password` | a responsável atual | `jid` | devolve `reset-url` (página web para definir a senha nova, sem saber a atual) e `expire` (ISO 8601; hoje 24 h). Trocar a senha encerra todas as sessões abertas da conta. Precisa do `mod_password_reset` no domínio; sem ele, `service-unavailable` |
+| `#delete-supervised` | a responsável atual | `jid` | **exclui a conta supervisionada de vez** (seção 13.9): derruba as sessões, tira a conta dos círculos e apaga a conta e os dados dela no servidor. Não tem volta |
 
-Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda nenhum dos dois.
+Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda nenhum deles.
 
 ### 13.5. O que o servidor recusa
 
@@ -404,7 +405,7 @@ Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda 
 |---|---|---|---|
 | `forbidden` | `<supervised/>` | Ação proibida para ou sobre conta supervisionada | o `<text>` do servidor (vem em pt-BR e explica o caso); sem `<text>`: "Esta conta é supervisionada e não pode fazer isso." |
 | `conflict` | `<supervised/>` | Responsável saindo, sendo removida ou apagando o círculo de origem | "Antes, tire a supervisão ou passe-a para outra pessoa." |
-| `forbidden` | `<not-guardian/>` | `#unsupervise`/`#transfer-supervision`/`#reset-password` por quem não é a responsável | "Só a responsável atual pode fazer isso." |
+| `forbidden` | `<not-guardian/>` | `#unsupervise`/`#transfer-supervision`/`#reset-password`/`#delete-supervised` por quem não é a responsável | "Só a responsável atual pode fazer isso." |
 | `item-not-found` | `<not-supervised/>` | A conta não é supervisionada | "Essa conta não é supervisionada." |
 | `not-acceptable` | `<guardian-not-in-circle/>` | Nova responsável fora do círculo de origem | "A nova responsável tem de estar no círculo de origem." |
 | `not-acceptable` | `<guardian-supervised/>` | Nova responsável é supervisionada | "Esta conta é supervisionada e não pode ser responsável." |
@@ -424,6 +425,7 @@ Mesmo formato dos outros comandos (seção 6). A conta supervisionada não roda 
 24. Conta supervisionada num app sem suporte (versão antiga ou outro cliente XMPP): as opções aparecem, mas o servidor recusa cada uma e a trava vale do mesmo jeito.
 25. A responsável gera o link de troca de senha (`#reset-password`): o link abre a página, a senha nova vale, a antiga não, e os aparelhos da conta supervisionada são desconectados; outra pessoa recebe `not-guardian`.
 26. Cadastro pelo link supervisionado (com `isacloud-supervised=1`): o app não mostra campo de senha, a conta é criada e entra; ninguém sabe a senha; a responsável troca pelo `#reset-password`. Link sem o parâmetro: cadastro comum.
+27. A responsável exclui a conta supervisionada (`#delete-supervised`), confirmando com o nome de usuário: a conta some dos círculos para todos, o aparelho da supervisionada é desconectado e não entra mais (a tela da conta oferece "Remover do aparelho"), o mesmo nome de usuário fica livre para um cadastro novo; admin, membro ou outra pessoa recebem `not-guardian` (o app só mostra a ação para a dona do círculo); a conta supervisionada não roda o comando.
 
 ### 13.8. Senha automática no cadastro
 
@@ -435,3 +437,26 @@ Com `isacloud-supervised=1` no link, o app que faz o cadastro:
 - guarda a senha só no armazenamento seguro do app, sem tela que a revele.
 
 Ninguém sabe a senha; para trocar, a responsável usa o `#reset-password` (seção 13.4).
+
+### 13.9. Exclusão pela responsável (`#delete-supervised`)
+
+Escrita em 11/12/2026. A conta supervisionada não pode se apagar (seção 13.5), e antes disso o único caminho era tirar a supervisão e esperar a conta, já livre, se apagar no próprio aparelho. Com este comando a responsável encerra a conta direto do app dela, inclusive quando não tem acesso ao aparelho (perdido, trocado, conta abandonada), sem a janela em que a conta fica livre.
+
+```xml
+<x xmlns='jabber:x:data' type='submit'>
+  <field var='FORM_TYPE'><value>urn:xmpp:isacloud:circle:0</value></field>
+  <field var='jid'><value>bia@isacloud.im</value></field>
+</x>
+```
+
+- **Quem:** só a responsável atual (`not-guardian` para os outros; `not-supervised` se a conta não for supervisionada; `forbidden` + `<supervised/>` se quem pede for supervisionada). Só contas do mesmo domínio.
+- **Ordem no servidor:**
+  1. confere a responsável;
+  2. derruba todas as sessões da conta, com o texto "Esta conta foi excluída pela responsável.";
+  3. apaga a conta (`usermanager.delete_user`): o `user-deleted` tira a supervisão (`by = "guardian-deleted"`) e a conta sai dos círculos;
+  4. apaga os dados que ficam no servidor: arquivo de mensagens, vCard/avatar, roster, PEP/OMEMO e, se possível, os arquivos enviados.
+- **Resposta:** `status = "completed"`, com o texto "Conta excluída.". O círculo avisa os membros pelo fluxo normal de saída de membro (seção 5).
+- **Sem prazo de carência:** a exclusão é imediata. A proteção contra engano é a confirmação forte no app (digitar o nome de usuário).
+- **No aparelho da conta excluída:** a conexão cai e o login passa a falhar com erro de autenticação; o app trata como conta que não conecta (no iOS, "Remover do aparelho" aparece com a conta fora do ar).
+- **Disco:** sem feature nova. Quem tem `#supervision` e o comando registrado oferece a ação; servidor antigo responde `item-not-found`/`feature-not-implemented` ao nó desconhecido, e o app mostra "A exclusão pela responsável não está disponível neste servidor."
+
