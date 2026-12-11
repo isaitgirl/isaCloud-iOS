@@ -571,6 +571,9 @@ struct CircleDetailView: View {
     @State private var supervisionToRemove: IsaCloudCircleMember? = nil   //the owner is asked before the supervision is removed
     @State private var supervisionToPass: IsaCloudCircleMember? = nil     //the owner picks the new guardian of a supervised member
     @State private var passwordResetJid: String? = nil                     //isaCloud supervision: the reset link of a supervised member is shown on a sheet
+    @State private var accountToDelete: IsaCloudCircleMember? = nil       //isaCloud supervision: the guardian types the username before the account is deleted
+    @State private var deleteTyped = ""                                    //isaCloud supervision: the text typed in the delete alert, cleared on open and close
+    @State private var accountDeleted = false                              //isaCloud supervision: the notice after the account was deleted
 
     //isaCloud circles: the group left the list. It is joined like a pending invite (no roster request for the room), then opened.
     private func joinGroup(room: String) {
@@ -676,6 +679,47 @@ struct CircleDetailView: View {
         }
     }
 
+    //isaCloud supervision: the Delete button of the alert works only with the username typed
+    private var deleteEnabled: Bool {
+        guard let member = accountToDelete else {
+            return false
+        }
+        return IsaCloudSupervisionRules.deleteConfirmationMatches(typed: deleteTyped, username: deleteUsername(member))
+    }
+
+    //isaCloud supervision: the username is the part of the jid before the @
+    private func deleteUsername(_ member: IsaCloudCircleMember) -> String {
+        member.jid.components(separatedBy: "@").first ?? member.jid
+    }
+
+    private func deleteTitle(_ member: IsaCloudCircleMember?) -> LocalizedStringKey {
+        guard let member = member else {
+            return ""
+        }
+        let name = isaCloudCirclePersonName(member.jid, account: account)
+        return "Delete \(name)'s account?"
+    }
+
+    private func closeDelete() {
+        accountToDelete = nil
+        deleteTyped = ""
+    }
+
+    //isaCloud supervision: the guardian deletes the account for good (contract section 13.9); the typed name is checked again here, not only by the disabled button
+    private func deleteAccount(_ member: IsaCloudCircleMember) {
+        guard IsaCloudSupervisionRules.deleteConfirmationMatches(typed: deleteTyped, username: deleteUsername(member)) else {
+            return
+        }
+        closeDelete()
+        busy = true
+        account.isaCloudDeleteSupervised(member.jid) { _, failure in
+            commandDone(failure, dismissOnSuccess: false)
+            if failure == nil {
+                accountDeleted = true
+            }
+        }
+    }
+
     //the actions on a person of the circle, as the table of permissions of the contract (section 3); never on me
     @ViewBuilder
     private func memberActions(_ member: IsaCloudCircleMember, in circle: IsaCloudCircle) -> some View {
@@ -694,6 +738,11 @@ struct CircleDetailView: View {
                     if account.supportsSupervision() {
                         Button("Generate password reset link") {
                             passwordResetJid = member.jid
+                        }
+                        //isaCloud supervision: the guardian deletes the account, after typing its username in the alert of the people section
+                        Button("Delete account", role: .destructive) {
+                            deleteTyped = ""
+                            accountToDelete = member
                         }
                     }
                 }
@@ -858,6 +907,10 @@ struct CircleDetailView: View {
                     .disabled(!canOpenGroup)
                 }
             }
+            //isaCloud supervision: the notice after a deletion (the member is gone from the list when the circles are read again)
+            .alert("Account deleted.", isPresented: $accountDeleted) {
+                Button("OK", role: .cancel) { accountDeleted = false }
+            }
             //the invites: a new person by a link, or an account that already exists (not for a supervised account)
             if !selfSupervised {
                 Section {
@@ -899,6 +952,23 @@ struct CircleDetailView: View {
                 }
             } header: {
                 Text("People")
+            }
+            //isaCloud supervision: the alert of the deletion sits on this section, where the actions of the members are (one alert per view)
+            .alert(deleteTitle(accountToDelete), isPresented: Binding(get: { accountToDelete != nil }, set: { if !$0 { closeDelete() } })) {
+                TextField("Username", text: $deleteTyped)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Cancel", role: .cancel) {
+                    closeDelete()
+                }
+                Button("Delete", role: .destructive) {
+                    if let member = accountToDelete {
+                        deleteAccount(member)
+                    }
+                }
+                .disabled(!deleteEnabled)
+            } message: {
+                Text("The account, its messages and files will be deleted for good, and it leaves every circle. This cannot be undone. To confirm, type \(accountToDelete.map { deleteUsername($0) } ?? "").")
             }
             //the invites waiting for an answer, only the ones not expired
             if !circle.pending.isEmpty {

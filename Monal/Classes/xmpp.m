@@ -4636,6 +4636,12 @@ static NSLock* isaCloudTimeoutsLock(void)
 //The completion always runs on the main queue. On success the cache of the circles is read again (the fields the command returns come in result).
 -(void) isaCloudCircleCommand:(NSString*) command fields:(NSDictionary<NSString*, NSString*>*) fields completion:(void (^)(NSDictionary<NSString*, NSString*>* _Nullable result, NSString* _Nullable errorText)) completion
 {
+    [self isaCloudCircleCommand:command fields:fields unknownNodeText:nil completion:completion];
+}
+
+//isaCloud supervision: unknownNodeText (may be nil) replaces the error text when the server does not know the command at all (item-not-found or feature-not-implemented without an element of the circles namespace)
+-(void) isaCloudCircleCommand:(NSString*) command fields:(NSDictionary<NSString*, NSString*>*) fields unknownNodeText:(NSString* _Nullable) unknownNodeText completion:(void (^)(NSDictionary<NSString*, NSString*>* _Nullable result, NSString* _Nullable errorText)) completion
+{
     void (^finish)(NSDictionary<NSString*, NSString*>* _Nullable, NSString* _Nullable) = ^(NSDictionary<NSString*, NSString*>* _Nullable result, NSString* _Nullable errorText) {
         dispatch_async(dispatch_get_main_queue(), ^{
             completion(result, errorText);
@@ -4705,10 +4711,22 @@ static NSLock* isaCloudTimeoutsLock(void)
             }
             NSMutableArray<NSString*>* names = [NSMutableArray new];
             MLXMLNode* errorNode = [error findFirst:@"error"];
+            BOOL hasCircleElement = NO;
+            BOOL unknownNode = NO;
             for(MLXMLNode* child in errorNode.children)
+            {
                 [names addObject:child.element];
+                if([child.attributes[@"xmlns"] isEqualToString:@"urn:xmpp:isacloud:circle:0"])
+                    hasCircleElement = YES;
+                if([child.element isEqualToString:@"item-not-found"] || [child.element isEqualToString:@"feature-not-implemented"])
+                    unknownNode = YES;
+            }
             DDLogWarn(@"isaCloud circles: command %@ failed: %@", command, [names componentsJoinedByString:@" "]);
-            finish(nil, [self isaCloudCircleErrorText:error]);
+            //isaCloud supervision: a server without this command answers the node as unknown, and the action says so
+            if(unknownNodeText != nil && unknownNode && !hasCircleElement)
+                finish(nil, unknownNodeText);
+            else
+                finish(nil, [self isaCloudCircleErrorText:error]);
         }];
     }];
 }
@@ -4735,6 +4753,12 @@ static NSLock* isaCloudTimeoutsLock(void)
 -(void) isaCloudUnsupervise:(NSString*) jid completion:(isaCloud_circle_completion_t) completion
 {
     [self isaCloudCircleCommand:@"unsupervise" fields:@{@"jid": jid.lowercaseString} completion:completion];
+}
+
+//isaCloud supervision: the guardian deletes the supervised account for good (contract section 13.9); the circles are read again on success
+-(void) isaCloudDeleteSupervised:(NSString*) jid completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"delete-supervised" fields:@{@"jid": jid.lowercaseString} unknownNodeText:NSLocalizedString(@"Deleting by the guardian is not available on this server.", @"isaCloud circles") completion:completion];
 }
 
 //isaCloud supervision: the link to choose a new password of a supervised member (only the guardian); the result has reset-url and expire

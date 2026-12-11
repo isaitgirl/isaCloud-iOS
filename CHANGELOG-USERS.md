@@ -16,6 +16,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - 🛡️ Conta supervisionada mais protegida: sem GIFs, localização, conferências e prévias de links, para a conversa ficar só entre quem a pessoa conhece.
 - 💡 Antes da primeira conversa, a conta supervisionada mostra umas dicas rápidas de segurança, que dá para rever quando quiser em "Dicas de segurança".
 - 🔒 A conta supervisionada é a única do aparelho: assim ela continua cuidada do jeito certo, sem surpresas.
+- 🗑️ Quem cuida de uma conta supervisionada agora pode excluí-la direto pelo app, com uma confirmação para não ter engano.
 
 ### Melhorias
 - 🧭 Na conta supervisionada, a tela de contatos fica mais simples, só com o que dá para usar.

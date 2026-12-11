@@ -168,6 +168,8 @@ typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>*
 -(void) isaCloudInviteNewPersonToCircle:(NSString*) circle supervised:(BOOL) supervised completion:(isaCloud_circle_completion_t) completion;
 //isaCloud supervision: unsupervise (only the current guardian): returns nothing
 -(void) isaCloudUnsupervise:(NSString*) jid completion:(isaCloud_circle_completion_t) completion;
+//isaCloud supervision: delete the supervised account (only the current guardian, contract section 13.9): returns nothing; the account and its data are gone for good
+-(void) isaCloudDeleteSupervised:(NSString*) jid completion:(isaCloud_circle_completion_t) completion;
 //isaCloud supervision: reset-password (only the current guardian): returns reset-url and expire (ISO 8601); changing the password signs the account out of all devices (contract, section 13.4)
 -(void) isaCloudResetPasswordFor:(NSString*) jid completion:(isaCloud_circle_completion_t) completion;
 //isaCloud supervision: transfer-supervision (only the current guardian) to another member of the origin circle: returns nothing

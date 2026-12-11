@@ -599,6 +599,11 @@
 "Responsible: %@" = "Responsável: %@";
 "Supervised account" = "Conta supervisionada";
 "Remove supervision" = "Tirar supervisão";
+"Delete account" = "Excluir conta";
+"Delete %@'s account?" = "Excluir a conta de %@?";
+"The account, its messages and files will be deleted for good, and it leaves every circle. This cannot be undone. To confirm, type %@." = "A conta, as mensagens e os arquivos dela serão apagados para sempre, e ela sai de todos os círculos. Não tem como desfazer. Para confirmar, digite %@.";
+"Account deleted." = "Conta excluída.";
+"Deleting by the guardian is not available on this server." = "A exclusão pela responsável não está disponível neste servidor.";
 "%@'s account will be able to talk to anyone. Continue?" = "A conta de %@ vai poder conversar com qualquer pessoa. Continuar?";
 "Transfer supervision" = "Passar supervisão";
 "This account is supervised and cannot do this." = "Esta conta é supervisionada e não pode fazer isso.";

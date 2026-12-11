@@ -72,4 +72,15 @@ struct IsaCloudSupervisionTests {
         #expect(IsaCloudSupervisionRules.markerChange(serverSupportsSupervision: false, markerIsSet: true, cacheSaysSupervised: false) == .unchanged)
         #expect(IsaCloudSupervisionRules.markerChange(serverSupportsSupervision: false, markerIsSet: false, cacheSaysSupervised: true) == .unchanged)
     }
+
+    @Test("the deletion needs the username typed, and the case and the spaces at the ends do not count")
+    func deleteConfirmation() {
+        #expect(IsaCloudSupervisionRules.deleteConfirmationMatches(typed: "bia", username: "bia"))
+        #expect(IsaCloudSupervisionRules.deleteConfirmationMatches(typed: " Bia ", username: "bia"))
+        #expect(IsaCloudSupervisionRules.deleteConfirmationMatches(typed: "BIA", username: "bia"))
+        #expect(!IsaCloudSupervisionRules.deleteConfirmationMatches(typed: "bia@isacloud.im", username: "bia"))
+        #expect(!IsaCloudSupervisionRules.deleteConfirmationMatches(typed: "bi", username: "bia"))
+        #expect(!IsaCloudSupervisionRules.deleteConfirmationMatches(typed: "", username: "bia"))
+        #expect(!IsaCloudSupervisionRules.deleteConfirmationMatches(typed: "", username: ""))
+    }
 }
