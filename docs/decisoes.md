@@ -1318,3 +1318,10 @@ Como no Android (`isaCloudMessenger/docs/decisoes-faixa-tipo-sala.md`): o badge 
 - **Sininhos cinza:** `tintColor` `systemGrayColor` nos dois (herdavam o rosa da cor de destaque). O "@" continua rosa.
 - **Status de envio:** `IsaCloudListStatusIcons` (`@objc`, em `GifPickerView.swift`) com a mesma ordem de regras do `ChatView`; na lista o "enviando" é um reloginho, não o spinner. A lista observa `kMonalSentMessageNotice` (ack do XEP-0198), `kMonalMessageReceivedNotice`, `kMonalMessageDisplayedNotice` e `kMonalMessageErrorNotice` e reconfigura as linhas visíveis com debounce de 0,3 s.
 
+## Conta supervisionada única e exclusão pela responsável (11/12/2026, build 151)
+
+- **Marcador local `isacloud_supervised` (migração isaCloud 13):** a recusa da segunda conta (regras A e B, iguais às do Android) precisa funcionar antes de os círculos serem lidos, então o app grava o marcador na conta. Ele segue o servidor a cada leitura bem-sucedida dos círculos (`syncSupervisionMarker` em `xmpp.m`): tirar a supervisão libera a conta, inclusive "Apagar no servidor". A barreira final fica em `addAccountWithDictionary` (`DataLayer.m`, do Monal).
+- **`#import "monalxmpp-Swift.h"` sem `#ifdef` no `DataLayer.m`:** antes estava dentro de `#ifdef SNIKKET_MIGRATION`, que o isaCloud não define. Em merges do upstream, conferir que o import continua fora do `#ifdef`.
+- **Restrições dentro de arquivos do Monal:** `XMPPEdit.m`, `ActiveChatsViewController.m`, `MLSettingsTableViewController.m`, `chatViewController.m`, `MonalAppDelegate.m`, `ChatView.swift`, `ChatInputBar.swift` e `ContactsView.swift` têm trechos `//isaCloud supervision:`: atenção em merges.
+- **Exclusão pela responsável:** comando `#delete-supervised` (contrato, seção 13.9); a confirmação pede o nome de usuário digitado, conferido de novo antes do envio. Os arquivos do `mod_http_file_share` não são apagados pelo servidor e expiram em 15 dias.
+

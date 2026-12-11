@@ -2,9 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## 0.0.1 (próximo build) — 11/12/2026
+## 0.0.1 (build 151) — 11/12/2026
 
-Ainda não enviado ao TestFlight. Restrições da conta supervisionada no iOS (`docs/plano-restricoes-conta-supervisionada-ios.md`, seções 0 a 6, etapas A e B). Regras e textos em `docs/guia-restricoes-conta-supervisionada-ios.md`.
+Enviado ao TestFlight às 17:51 e instalado no `.dev` do iPhone. Restrições da conta supervisionada no iOS (`docs/plano-restricoes-conta-supervisionada-ios.md`, seções 0 a 6, etapas A e B; PR 122) e exclusão da conta pela responsável (`docs/plano-excluir-conta-supervisionada.md`; PR 123). Regras e textos em `docs/guia-restricoes-conta-supervisionada-ios.md`.
 
 ### Novidades
 - **Conta supervisionada: uma conta só no aparelho (restrição 1, regras A e B).** A conta supervisionada só entra em aparelho sem nenhuma conta (regra A), e um aparelho com conta supervisionada não aceita outra conta (regra B). Vale para o link de cadastro (`MonalAppDelegate.m`, antes de abrir a tela), para o `RegisterAccount` e o `OneClickRegistration` (antes de qualquer conexão), para o `WelcomeLogIn` (cadastro e login de conta nova) e para a conta nova do `XMPPEdit`. Em Configurações, "Add Account" some quando há conta supervisionada (`MLSettingsTableViewController.m`). A barreira final fica no `DataLayer addAccountWithDictionary:` (devolve `nil` com a regra), que conta as marcas na tabela dentro da transação de escrita, porque o cache dos círculos não pode ser lido ali.
