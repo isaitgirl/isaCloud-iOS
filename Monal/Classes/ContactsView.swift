@@ -450,6 +450,7 @@ struct ContactsView: View {
     @State private var showingPublicChannels = false
     @State private var showingCircles = false          //isaCloud circles: the list of our circles (CirclesView), opened by the Circles button left of the "+" button
     @State private var showingAddMenu = false          //isaCloud (TEST): the popover of the "+" button
+    @State private var isaCloudSupervisedAll = false   //isaCloud supervision: every enabled account is supervised, so the "+" button is not shown (see IsaCloudSupervision.swift)
     @State private var showingInvitation = false       //isaCloud: invite someone (moved here from the add contact screen)
     @State private var showingQRCodeScanner = false    //isaCloud: add via QR code (moved here from the add contact screen)
     @State private var selectedContactForContactDetails: MLContact? = nil
@@ -686,6 +687,8 @@ struct ContactsView: View {
                     .accessibilityLabel("Circles")
                 }
             }
+            //isaCloud supervision: with a supervised account, the popover has no item left (add contact, invite, QR code, group, channels), so the button goes
+            if !isaCloudSupervisedAll {
             ToolbarItem(placement: .topBarTrailing) {
                 //isaCloud (TEST): a popover with a width of its own instead of the system Menu, whose width the system decides (labels broke in two lines)
                 Button {
@@ -714,6 +717,14 @@ struct ContactsView: View {
                     .presentationCompactAdaptation(.popover)
                 }
             }
+            }
+        }
+        //isaCloud supervision: recalculated when the view appears and when the circles cache changes
+        .onAppear {
+            isaCloudSupervisedAll = IsaCloudSupervision.allEnabledSupervised()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudCirclesUpdated)).receive(on: RunLoop.main)) { _ in
+            isaCloudSupervisedAll = IsaCloudSupervision.allEnabledSupervised()
         }
         .navigationDestination(isPresented: $showingAddContact) {
             AddContactMenu(delegate: SheetDismisserProtocol(), dismissWithNewContact: dismissWithContact)

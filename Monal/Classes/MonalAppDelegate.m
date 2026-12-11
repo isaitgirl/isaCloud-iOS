@@ -47,6 +47,7 @@
 #import <monalxmpp/XMPPPresence.h>
 #import "XMPPMessage.h"
 #import "chatViewController.h"
+#import <monalxmpp/monalxmpp-Swift.h>
 
 @import Intents;
 
@@ -723,6 +724,18 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                 
                 if(isRegister || (isRoster && registerNeeded))
                 {
+                    //isaCloud supervision: rules A and B are checked before the register screen opens (nothing is sent to the server)
+                    NSString* supervisionRefusal = [IsaCloudSupervision canAddAccountWithSupervised:isaCloudSupervised];
+                    if(supervisionRefusal != nil)
+                    {
+                        DDLogWarn(@"isaCloud supervision: register link refused (supervised link: %d)", isaCloudSupervised);
+                        UIAlertController* refusalAlert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"Could not add the account", @"") message:supervisionRefusal preferredStyle:UIAlertControllerStyleAlert];
+                        [refusalAlert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"Close", @"") style:UIAlertActionStyleCancel handler:^(UIAlertAction* action __unused) {
+                        }]];
+                        [self.activeChats presentViewController:refusalAlert animated:YES completion:nil];
+                        return;
+                    }
+
                     NSString* username = nilDefault(jidParts[@"node"], @"");
                     NSString* host = jidParts[@"host"];
                     

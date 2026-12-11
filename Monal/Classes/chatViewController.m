@@ -34,6 +34,7 @@
 #import "MLXEPSlashMeHandler.h"
 #import "MonalAppDelegate.h"
 #import <monalxmpp/xmpp.h>
+#import <monalxmpp/monalxmpp-Swift.h>
 #import "XMPPMessage.h"
 
 #import <Monal-Swift.h>
@@ -1460,7 +1461,11 @@ enum msgSentState {
         return;
     }
     self.gpsHUD.hidden = YES;
-    
+
+    //isaCloud supervision: no location goes out of a supervised account
+    if([IsaCloudSupervision isSupervisedWithAccountID:self.contact.accountID])
+        return;
+
     UIAlertController* questionAlert =[UIAlertController alertControllerWithTitle:NSLocalizedString(@"Send current location?", @"") message:NSLocalizedString(@"This will now send your current location to all participants in this chat.", @"") preferredStyle:UIAlertControllerStyleActionSheet];
     UIAlertAction* noAction = [UIAlertAction actionWithTitle:NSLocalizedString(@"Cancel", @"") style:UIAlertActionStyleCancel handler:^(UIAlertAction* action __unused) {
         //do nothing when "no" was pressed
@@ -1669,7 +1674,9 @@ enum msgSentState {
 
     // Set image
     [gpsAlert setValue:[[UIImage systemImageNamed:@"location"] imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal] forKey:@"image"];
-    [actionControll addAction:gpsAlert];
+    //isaCloud supervision: the location item is not offered in a supervised chat
+    if(![IsaCloudSupervision isSupervisedWithAccountID:self.contact.accountID])
+        [actionControll addAction:gpsAlert];
     [actionControll addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"Cancel", @"") style:UIAlertActionStyleCancel handler:^(UIAlertAction* _Nonnull action) {
         [actionControll dismissViewControllerAnimated:YES completion:nil];
     }]];
@@ -2221,7 +2228,8 @@ enum msgSentState {
             cell = fileTransferCell;
         }
     }
-    if(cell == nil && [row.messageType isEqualToString:kMessageTypeUrl] && [[HelperTools defaultsDB] boolForKey:@"ShowURLPreview"])
+    //isaCloud supervision: no link preview (and no request to the site) in a chat of a supervised account
+    if(cell == nil && [row.messageType isEqualToString:kMessageTypeUrl] && [[HelperTools defaultsDB] boolForKey:@"ShowURLPreview"] && ![IsaCloudSupervision isSupervisedWithAccountID:row.accountID])
     {
         DDLogVerbose(@"got link preview cell: %@", messageText);
         MLLinkCell* toreturn = (MLLinkCell*)[self messageTableCellWithIdentifier:@"link" andInbound:inboundDir fromTable: tableView];

@@ -247,6 +247,8 @@ struct ChatView: View {
     //isaCloud: the sticker sheet (Stickers.swift): a tap there sends the sticker at once
     @State private var showStickerPicker = false
     @State private var showLocationPicker = false
+    //isaCloud supervision: the account of this chat is supervised (no GIF, location, conference or link previews); recalculated when the circles change
+    @State private var isaCloudSupervised = false
     //isaCloud: the sheet that creates a poll (PollViews.swift), and the poll of the message whose closing the user is asked to confirm
     @State private var showCreatePoll = false
     @State private var pollToClose: MLMessage? = nil
@@ -321,6 +323,8 @@ struct ChatView: View {
         _contact = StateObject(wrappedValue:contact)
         _voipProcessor = StateObject(wrappedValue:ObservableKVOWrapper((UIApplication.shared.delegate as! MonalAppDelegate).voipProcessor!))
         account = contact.obj.account!
+        //isaCloud supervision: known before the first frame, so no link preview starts in a supervised chat before onAppear
+        _isaCloudSupervised = State(wrappedValue: IsaCloudSupervision.isSupervised(accountID: contact.obj.accountID))
     }
 
     enum MessageAction: MessageMenuAction {
@@ -1142,6 +1146,10 @@ struct ChatView: View {
     /// field (not sent: the person reviews and sends it). It also writes a local note with the host link in the notes to self
     /// of the account (only on this device, unread, never sent). A failure shows the alert of this view.
     private func createConferenceFromInputBar() {
+        //isaCloud supervision: no public conference room for a supervised account (the menu does not offer it either)
+        guard !IsaCloudSupervision.isSupervised(accountID: account.accountID) else {
+            return
+        }
         guard !creatingConference else {
             return
         }
@@ -1182,12 +1190,13 @@ struct ChatView: View {
             onAttachCamera: { openCamera() },
             onAttachFile: { showFileImporter = true },
             onPasteImage: pasteImageFromClipboard,
-            onSearchGif: { gifPickerMode = .gif },
+            onSearchGif: { openGifPicker(.gif) },
             onPickSticker: { showStickerPicker = true },
-            onShareLocation: { showLocationPicker = true },
+            onShareLocation: { if !isaCloudSupervised { showLocationPicker = true } },
             //isaCloud: polls are offered in a group or channel whose room announces occupant-id (see PollViews.swift)
             onCreatePoll: { showCreatePoll = true },
             showsPollItem: contact.obj.isMuc && roomHasOccupantId(),
+            isaCloudSupervised: isaCloudSupervised,      //isaCloud supervision: the attachments menu hides GIF, location and conference
             onCreateConference: createConferenceFromInputBar,
             onRemoveAttachment: { inputModel.removeAttachment(at: $0) },
             onSendRecording: { url in
@@ -1394,8 +1403,25 @@ struct ChatView: View {
         }
     }
 
+    //isaCloud supervision: recalculates whether the account of this chat is supervised (the menu and the link previews follow it)
+    private func refreshIsaCloudSupervision() {
+        isaCloudSupervised = IsaCloudSupervision.isSupervised(accountID: account.accountID)
+    }
+
+    //isaCloud supervision: the GIF picker does not open in a supervised chat, whatever opens it (the menu or the sticker sheet)
+    private func openGifPicker(_ mode: GifPickerMode) {
+        guard !isaCloudSupervised else {
+            return
+        }
+        gifPickerMode = mode
+    }
+
     /// isaCloud: sends the place chosen on the map as a location message, as the other clients do
     private func sendLocation(_ coordinate: CLLocationCoordinate2D, plain: Bool = false) {
+        //isaCloud supervision: no location goes out of a supervised account, whatever opened the map
+        guard !IsaCloudSupervision.isSupervised(accountID: account.accountID) else {
+            return
+        }
         if !plain && needsPlainSendPrompt() {
             askToSendWithoutEncryption { sendLocation(coordinate, plain: true) }
             return
@@ -2044,7 +2070,7 @@ struct ChatView: View {
             // mentions use only the nick: the verified emoji of the name is not part of it
             inputModel.setText(inputModel.text + "\(ChatNameWithHats.nick(from: user.name)), ")
         }
-        .linkPreviewsEnabled(chatViewDefaultsDB.showURLPreview)
+        .linkPreviewsEnabled(chatViewDefaultsDB.showURLPreview && !isaCloudSupervised)      //isaCloud supervision: no link preview (and no request) in a supervised chat
         .listHidden(isSettlingJump && !jumpKeepsListVisible)      //isaCloud: the list fades out while a jump settles; the input bar and the "Loading…" hint stay (see JumpHint)
         //isaCloud: a zero-height strip between the list and the input bar; the typing bubble hangs above it, over the bottom of the list, so the list never changes height.
         //Attached here, among the ExyteChat modifiers that return ChatView (.chatTheme returns some View, so it comes after)
@@ -2217,7 +2243,7 @@ struct ChatView: View {
             }, onCreateWithGif: {
                 //(a moment later: the sticker sheet is closing and two sheets cannot change at once)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                    gifPickerMode = .sticker
+                    openGifPicker(.sticker)
                 }
             })
         }
@@ -2597,6 +2623,7 @@ struct ChatView: View {
         }
         .onAppear {
             reloadScheduled()       //isaCloud: scheduled messages of this chat (see ScheduledMessages.swift)
+            refreshIsaCloudSupervision()
             //isaCloud: opened at the first unread message of a group or channel; must be read before refreshCounter marks everything as read
             if jumpToHistoryId == nil, contact.obj.isMuc, let firstUnread = DataLayer.sharedInstance().firstUnreadHistoryId(forBuddy: contact.contactJid, forAccount: contact.accountID, maxMessages: UInt(ChatView.maxUnreadMessagesToOpenAt)) {
                 jumpToHistoryId = firstUnread
@@ -2856,6 +2883,10 @@ struct ChatView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalBackgroundChanged)).receive(on: RunLoop.main)) { notification in
             loadChatBackground()
+        }
+        //isaCloud supervision: the circles cache may bring the supervision after the chat opened (see IsaCloudSupervision.swift)
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudCirclesUpdated)).receive(on: RunLoop.main)) { _ in
+            refreshIsaCloudSupervision()
         }
         .onReceive(Publishers.Merge(
             NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification).receive(on: RunLoop.main),

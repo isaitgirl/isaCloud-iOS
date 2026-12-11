@@ -7,6 +7,7 @@
 //
 
 import FrameUp
+import monalxmpp
 
 struct RegisterAccount: View {
     static private let xmppFaultyPattern = ".+\\..{2,}$"
@@ -208,6 +209,11 @@ struct RegisterAccount: View {
     }
     
     private func register() {
+        //isaCloud supervision: rules A and B are checked before anything is sent to the server (no orphan account on the server)
+        if let refusal = IsaCloudSupervision.canAddAccount(supervised: self.isaCloudSupervised) {
+            showRegistrationAlert(alertMessage: refusal)
+            return
+        }
         //isaCloud supervision: the server refuses a password that contains the username, and the username is typed after the
         //password was generated: draw again until it does not contain it (case-insensitive, as the server's policy)
         if(self.isaCloudSupervised && !self.username.isEmpty) {
@@ -237,6 +243,8 @@ struct RegisterAccount: View {
                         //stripping off SASL2 won't suffice anymore (the attacker will have to use the password sniffed during account creation
                         //to fake the SCRAM HMAC sent to both client and server)
                         kPlainActivated: !["yax.im", "conversations.im"].contains(self.actualServer),
+                        //isaCloud supervision: the marker of the account, the DataLayer refuses it when rules A and B do not allow it
+                        kIsaCloudSupervised: self.isaCloudSupervised,
                     ] as [String : Any]
 
                     let accountID = DataLayer.sharedInstance().addAccount(with: dic);
@@ -246,7 +254,8 @@ struct RegisterAccount: View {
                         cleanupXMPPInstance()
                     } else {
                         cleanupXMPPInstance()
-                        showRegistrationAlert(alertMessage:NSLocalizedString("Account already configured in Monal!", comment: ""))
+                        //isaCloud supervision: the reason is the rule of the supervised account when the helper says so
+                        showRegistrationAlert(alertMessage:IsaCloudSupervision.canAddAccount(supervised: self.isaCloudSupervised) ?? NSLocalizedString("Account already configured in Monal!", comment: ""))
                         self.captchaText = ""
                         if(self.captchaImg != nil) {
                             fetchRequestForm() // < force reload the form to update the captcha
@@ -265,6 +274,11 @@ struct RegisterAccount: View {
     }
 
     private func fetchRequestForm() {
+        //isaCloud supervision: refused before a connection is opened for the registration form
+        if let refusal = IsaCloudSupervision.canAddAccount(supervised: self.isaCloudSupervised) {
+            showRegistrationAlert(alertMessage: refusal)
+            return
+        }
         //dispatch after 50ms because otherwise we get an "Modifying state during view update, this will cause undefined behaviour" error 
         //undefined in our case seems to mean: we get only the blurring effect but the loading overlay will only be shown after an ui update
         //update: we still get this error even when using this timeout, but at least the ui is rendered properly

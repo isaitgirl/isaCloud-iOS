@@ -11,7 +11,7 @@ import SwiftUI
 struct IsaCloudCircleMember: Hashable {
     let jid: String
     let role: String
-    let supervised: Bool      //isaCloud supervision: a supervised account (for children), seen by everyone of the circle
+    let supervised: Bool      //isaCloud supervision: a supervised account (under 16), seen by everyone of the circle
     let guardian: String?     //isaCloud supervision: only on our own member, the jid of the guardian (lowercase)
 }
 
@@ -157,7 +157,10 @@ func isaCloudCirclePersonName(_ jid: String, account: xmpp) -> String {
 @objc class IsaCloudSupervisionInfo: NSObject {
     //nil when the account is not supervised; otherwise the guardian's display name ("" when the guardian is unknown)
     @objc static func guardianName(for account: xmpp) -> String? {
-        guard let guardian = IsaCloudCircle.selfGuardian(for: account) else { return nil }
+        guard let guardian = IsaCloudCircle.selfGuardian(for: account) else {
+            //isaCloud supervision: the local marker without the circles cache yet: the card shows the title only (and "Safety tips")
+            return IsaCloudSupervision.isSupervised(accountID: account.accountID) ? "" : nil
+        }
         if guardian.isEmpty { return "" }
         return isaCloudCirclePersonName(guardian, account: account)
     }
@@ -1078,7 +1081,7 @@ struct CircleInvitationView: View {
             VStack(spacing: 20) {
                 if !started && canSupervise {
                     //isaCloud supervision: the choice comes before the invite is made
-                    Toggle("Supervised account (for children)", isOn: $supervised)
+                    Toggle("Supervised account (under 16)", isOn: $supervised)
                         .tint(Color("isaCloudPink"))
                     Text("This person will only talk to the people in your circles. You will be responsible for the account.")
                         .font(.footnote)

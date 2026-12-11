@@ -7,6 +7,7 @@
 //
 
 #import "MLSettingsTableViewController.h"
+#import <monalxmpp/monalxmpp-Swift.h>
 #import "MLWebViewController.h"
 #import "MLSwitchCell.h"
 #import <monalxmpp/HelperTools.h>
@@ -162,7 +163,8 @@ enum DummySettingsRows {
 {
     switch(section)
     {
-        case kSettingSectionAccounts: return [self getAccountNum] + SettingsAccountRowsCnt;
+        //isaCloud supervision: with a supervised account on the device, "Add Account" is not shown (rule B)
+        case kSettingSectionAccounts: return [self getAccountNum] + ([IsaCloudSupervision hasSupervisedAccount] ? 0 : SettingsAccountRowsCnt);
         case kSettingSectionApp: return SettingsAppRowsCnt;
         case kSettingSectionSupport: return SettingsSupportRowCnt;
 #ifndef DEBUG

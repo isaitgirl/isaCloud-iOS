@@ -100,6 +100,16 @@ chegar antes recebe "não disponível neste servidor".
 - Junto: levar a correção do marcador (seguir o servidor a cada leitura dos círculos), senão a conta
   com supervisão tirada continua presa no Android.
 
+## Estado do servidor (11/12/2026)
+
+- Comando implementado em `mod_isacloud_supervision.lua` (sem commit, sem implantação); teste no
+  Docker com 185 de 185 etapas (etapa D) e os círculos com 277 de 277.
+- O `delete_user` do Prosody 13 apaga todos os stores da conta (storage `internal`: roster, vCard,
+  PEP/OMEMO, MAM, offline, private).
+- **Pendência:** os arquivos enviados pela conta (`mod_http_file_share`) **não** são apagados: ficam
+  acessíveis pelo link até expirarem (15 dias nos domínios principais). Apagar exige mexer no
+  `mod_http_file_share` (exclusão dos envios de uma conta) ou uma API dele.
+
 ## Ordem
 
 1. Servidor (com os testes do Docker) e implantação nos domínios principais.

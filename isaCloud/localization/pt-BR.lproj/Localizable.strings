@@ -590,8 +590,8 @@
 "%1$@ stays in the circle %2$@. To leave the circle, use the circle screen." = "%1$@ continua no círculo %2$@. Para sair do círculo, use a tela do círculo.";
 "Circle group %@" = "Grupo do círculo %@";
 
-/* Conta supervisionada (para crianças), docs/guia-supervisao-android.md, seção 6 */
-"Supervised account (for children)" = "Conta supervisionada (para crianças)";
+/* Conta supervisionada (menores de 16 anos), docs/guia-restricoes-conta-supervisionada-ios.md */
+"Supervised account (under 16)" = "Conta supervisionada (menores de 16 anos)";
 "This person will only talk to the people in your circles. You will be responsible for the account." = "Esta pessoa só vai conversar com quem está nos seus círculos. Você será a responsável pela conta.";
 "Create invite" = "Criar convite";
 "Supervised" = "Supervisionada";
@@ -674,3 +674,13 @@
 "The account of this chat is not available." = "A conta desta conversa não está disponível.";
 "This item is in iCloud and needs a connection to be downloaded. Try again when you are online." = "Este item está no iCloud e precisa de conexão para ser baixado. Tente de novo quando estiver online.";
 "Could not load the item from the gallery. If it is in iCloud, it needs a connection to be downloaded." = "Não deu para carregar o item da galeria. Se ele estiver no iCloud, precisa de conexão para ser baixado.";
+
+/* Conta supervisionada: lembrete "Antes de conversar", recusas de contas (docs/plano-restricoes-conta-supervisionada-ios.md, seções 1 e 2) */
+"Before you chat" = "Antes de conversar";
+"Only talk to people you know. Don't send your address, your school, passwords or photos you wouldn't show your family. If someone makes you uncomfortable, tell the person responsible for your account." = "Converse só com quem você conhece. Não mande seu endereço, sua escola, senhas ou fotos que você não mostraria para a sua família. Se alguém te deixar desconfortável, conte para quem é responsável pela sua conta.";
+"Understood" = "Entendi";
+"Safety tips" = "Dicas de segurança";
+"This device already has an account. The supervised account has to be the only one on the device — delete the other account or use another device." = "Este aparelho já tem uma conta. A conta supervisionada precisa ser a única do aparelho — apague a outra conta ou use outro aparelho.";
+"This device has a supervised account and does not accept other accounts." = "Este aparelho tem uma conta supervisionada e não aceita outras contas.";
+"Removing this account frees the device for other accounts. The messages and keys of this account are deleted." = "Remover esta conta libera o aparelho para outras contas. As mensagens e as chaves desta conta são apagadas.";
+"Could not add the account" = "Não foi possível adicionar a conta";

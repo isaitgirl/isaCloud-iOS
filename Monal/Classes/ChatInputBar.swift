@@ -26,6 +26,8 @@ struct ChatInputBar: View {
     /// isaCloud: opens the sheet that creates a poll (PollViews.swift); the item is only offered in a group or channel with occupant-id
     var onCreatePoll: () -> Void = {}
     var showsPollItem: Bool = false
+    //isaCloud supervision: the chat is of a supervised account; GIF, location and conference are not offered (see docs/plano-restricoes-conta-supervisionada-ios.md, section 3)
+    var isaCloudSupervised: Bool = false
     /// isaCloud: creates a video conference (IsaCloudConference.swift) and puts its link in the field
     var onCreateConference: () -> Void
     var onRemoveAttachment: (Int) -> Void
@@ -156,15 +158,18 @@ struct ChatInputBar: View {
             } label: {
                 Label("File", systemImage: "doc")
             }
-            Button {
-                onSearchGif()
-            } label: {
-                Label("GIF", systemImage: "play.rectangle")
-            }
-            Button {
-                onShareLocation()
-            } label: {
-                Label("Location", systemImage: "location")
+            //isaCloud supervision: no GIF and no location in a supervised chat
+            if !isaCloudSupervised {
+                Button {
+                    onSearchGif()
+                } label: {
+                    Label("GIF", systemImage: "play.rectangle")
+                }
+                Button {
+                    onShareLocation()
+                } label: {
+                    Label("Location", systemImage: "location")
+                }
             }
             //isaCloud: a poll, in a group or channel only (see PollViews.swift)
             if showsPollItem {
@@ -174,10 +179,13 @@ struct ChatInputBar: View {
                     Label("Poll", systemImage: "chart.bar")
                 }
             }
-            Button {
-                onCreateConference()
-            } label: {
-                Label("Create conference", systemImage: "video.badge.plus")
+            //isaCloud supervision: the conference room is public, so a supervised chat does not create one
+            if !isaCloudSupervised {
+                Button {
+                    onCreateConference()
+                } label: {
+                    Label("Create conference", systemImage: "video.badge.plus")
+                }
             }
         } label: {
             Image(systemName: "paperclip")

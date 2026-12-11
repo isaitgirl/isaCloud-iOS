@@ -6,6 +6,8 @@
 //  Copyright © 2022 Monal.im. All rights reserved.
 //
 
+import monalxmpp
+
 struct WelcomeLogIn: View {
     static private let credFaultyPattern = "^.+@.+\\..{2,}$"
     
@@ -134,7 +136,20 @@ struct WelcomeLogIn: View {
         }
     }
     
+    //isaCloud supervision: the refusal of rule B (a device with a supervised account takes no other account), shown in the same alert as the others
+    private func showRefusalAlert(_ message: String) {
+        alertPrompt.title = Text("Could not add the account")
+        alertPrompt.message = Text(message)
+        alertPrompt.dismissLabel = Text("Close")
+        showAlert = true
+    }
+
     private func submit() {
+        //isaCloud supervision: rule B is checked before any login, so no account is added to a device with a supervised account
+        if let refusal = IsaCloudSupervision.canAddAccount(supervised: false) {
+            showRefusalAlert(refusal)
+            return
+        }
         showAlert = !credentialsEnteredAlert || credentialsFaultyAlert || credentialsExistAlert
 
         if (!showAlert) {
@@ -307,9 +322,21 @@ struct WelcomeLogIn: View {
                                 return 0
                             }
 
-                            NavigationLink(destination: LazyClosureView(RegisterAccount(delegate: self.delegate))) {
-                                Text("Register a new account")
-                                    .foregroundColor(Color.accentColor)
+                            //isaCloud supervision: with a supervised account on the device, the registration is refused here (rule B)
+                            if IsaCloudSupervision.canAddAccount(supervised: false) == nil {
+                                NavigationLink(destination: LazyClosureView(RegisterAccount(delegate: self.delegate))) {
+                                    Text("Register a new account")
+                                        .foregroundColor(Color.accentColor)
+                                }
+                            } else {
+                                Button(action: {
+                                    if let refusal = IsaCloudSupervision.canAddAccount(supervised: false) {
+                                        showRefusalAlert(refusal)
+                                    }
+                                }) {
+                                    Text("Register a new account")
+                                        .foregroundColor(Color.accentColor)
+                                }
                             }
                             
                             if(DataLayer.sharedInstance().enabledAccountCnts() == 0) {
