@@ -47,4 +47,10 @@ enum IsaCloudSupervisionMarkerChange: Equatable {
         }
         return .allowed
     }
+
+    //isaCloud supervision: the guardian types the username to delete the supervised account; spaces at the ends and the case do not count
+    public static func deleteConfirmationMatches(typed: String, username: String) -> Bool {
+        let typedClean = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return !username.isEmpty && typedClean == username.lowercased()
+    }
 }
