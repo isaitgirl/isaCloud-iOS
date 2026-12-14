@@ -12,6 +12,10 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 
 ## Próximo build
 
+### Novidades
+- 🔗 Esqueceu de copiar o link do convite? Agora dá para copiar de novo na lista de convites esperando resposta do círculo.
+- 🏷️ Dê um nome ao convite, como o da pessoa convidada, e veja na lista quando ele foi criado e se é de conta supervisionada.
+
 ### Melhorias
 - 🌍 Mais provedores para criar sua conta, e a opção de usar outro provedor agora fica no fim da lista.
 
