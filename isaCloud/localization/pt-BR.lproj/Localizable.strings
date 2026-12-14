@@ -15,9 +15,6 @@
    sem a API de TURN do Monal (ver HelperTools getFailoverStunServers/getFailoverTurnApiServer) */
 "Calls: Allow TURN fallback to Monal-Servers" = "Chamadas: usar o STUN do isaCloud quando o servidor não oferecer STUN/TURN";
 
-/* RegisterAccount.swift: texto abaixo do botão de registro */
-"The selectable XMPP servers are public servers affiliated to isaCloud, but you can also type the server where you would like to create your account: conversations.im, for example" = "Os servidores XMPP selecionáveis são servidores públicos afiliados ao isaCloud, mas você pode também digitar o servidor onde gostaria de criar conta: conversations.im, por exemplo";
-
 /* RegisterAccount.swift: título da tela de registro */
 "Register" = "Registre-se";
 
@@ -689,3 +686,9 @@
 "This device has a supervised account and does not accept other accounts." = "Este aparelho tem uma conta supervisionada e não aceita outras contas.";
 "Removing this account frees the device for other accounts. The messages and keys of this account are deleted." = "Remover esta conta libera o aparelho para outras contas. As mensagens e as chaves desta conta são apagadas.";
 "Could not add the account" = "Não foi possível adicionar a conta";
+
+/* RegisterAccount.swift: texto abaixo do botão de registro */
+"The listed XMPP servers are public servers, but you can also choose \"Other provider\" and type the server where you would like to create your account" = "Os servidores XMPP da lista são servidores públicos, mas você também pode escolher \"Outro provedor\" e digitar o servidor onde gostaria de criar sua conta";
+
+/* RegisterAccount.swift: última opção do menu de servidores */
+"Other provider" = "Outro provedor";
