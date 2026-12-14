@@ -557,9 +557,15 @@
 "Waiting for an answer" = "Esperando resposta";
 "Invite link" = "Link de convite";
 "Invited by %@ · expires on %@" = "Convidado por %@ · vence em %@";
+"Invited by %@ · created on %@ · expires on %@" = "Convidado por %@ · criado em %@ · vence em %@";
+"Invited by: %@" = "Convidado por: %@";
+"Created: %@" = "Criação: %@";
+"Expires: %@" = "Validade: %@";
+"For example, the person's name. Everyone in the circle sees it in the invite list." = "Por exemplo, o nome da pessoa. Todo mundo do círculo vê na lista de convites.";
 "Cancel invite" = "Cancelar convite";
 "Cancel this invite?" = "Cancelar este convite?";
 "Could not cancel the invite" = "Não deu para cancelar o convite";
+"Could not copy the link" = "Não deu para copiar o link";
 "Add to %@" = "Adicionar a %@";
 "Only accounts of %@" = "Só contas de %@";
 "Invite %@ to %@?" = "Convidar %@ para %@?";

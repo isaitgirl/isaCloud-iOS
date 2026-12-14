@@ -4441,6 +4441,18 @@ static NSLock* isaCloudTimeoutsLock(void)
     return [self.connectionProperties.serverDiscoFeatures containsObject:@"urn:xmpp:isacloud:circle:0#supervision"];
 }
 
+//isaCloud circles: the server announces the invite-link command in the disco#info of the account's domain
+-(BOOL) supportsInviteLink
+{
+    return [self.connectionProperties.serverDiscoFeatures containsObject:@"urn:xmpp:isacloud:circle:0#invite-link"];
+}
+
+//isaCloud circles: the server announces the description of an invite (the label field of #invite) in the disco#info of the account's domain
+-(BOOL) supportsInviteLabel
+{
+    return [self.connectionProperties.serverDiscoFeatures containsObject:@"urn:xmpp:isacloud:circle:0#invite-label"];
+}
+
 //isaCloud circles: the domain of the rooms of the circles (contract, section 2), nil when the server does not say it
 -(NSString* _Nullable) isaCloudCirclesRoomsHost
 {
@@ -4521,6 +4533,17 @@ static NSLock* isaCloudTimeoutsLock(void)
                         NSString* inviteJid = invite.attributes[@"jid"];
                         if(inviteJid != nil)
                             entry[@"jid"] = [inviteJid lowercaseString];
+                        //isaCloud invite label: when it was created (same date handling as expires), only when the server says it
+                        NSDate* created = [HelperTools parseDateTimeString:invite.attributes[@"created"]];
+                        if(created != nil)
+                            entry[@"created"] = [NSNumber numberWithLongLong:(long long)created.timeIntervalSince1970];
+                        //isaCloud invite label: supervised only for an invite of a supervised account (only the link invites have it)
+                        if([invite.attributes[@"supervised"] isEqualToString:@"true"])
+                            entry[@"supervised"] = @YES;
+                        //isaCloud invite label: the description of the invite, only when it is not empty
+                        NSString* label = [invite.attributes[@"label"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                        if(label.length > 0)
+                            entry[@"label"] = label;
                         [pending addObject:entry];
                     }
                     [circles addObject:@{
@@ -4744,9 +4767,18 @@ static NSLock* isaCloudTimeoutsLock(void)
 //isaCloud supervision: the field goes only when it is asked, so the invite of the others is the same as before
 -(void) isaCloudInviteNewPersonToCircle:(NSString*) circle supervised:(BOOL) supervised completion:(isaCloud_circle_completion_t) completion
 {
+    [self isaCloudInviteNewPersonToCircle:circle supervised:supervised label:nil completion:completion];
+}
+
+//isaCloud invite label: the label field goes only when it has text after trimming, so an invite without one is the same as before
+-(void) isaCloudInviteNewPersonToCircle:(NSString*) circle supervised:(BOOL) supervised label:(NSString* _Nullable) label completion:(isaCloud_circle_completion_t) completion
+{
     NSMutableDictionary<NSString*, NSString*>* fields = [NSMutableDictionary dictionaryWithDictionary:@{@"circle": circle}];
     if(supervised)
         fields[@"supervised"] = @"true";
+    NSString* trimmedLabel = [label stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if(trimmedLabel.length > 0)
+        fields[@"label"] = trimmedLabel;
     [self isaCloudCircleCommand:@"invite" fields:fields completion:completion];
 }
 
@@ -4780,6 +4812,12 @@ static NSLock* isaCloudTimeoutsLock(void)
 -(void) isaCloudCancelInvite:(NSString*) invite ofCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion
 {
     [self isaCloudCircleCommand:@"cancel-invite" fields:@{@"circle": circle, @"invite": invite} completion:completion];
+}
+
+//isaCloud circles: the landing link of a pending invite is read again (same permission as cancel)
+-(void) isaCloudInviteLink:(NSString*) invite ofCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion
+{
+    [self isaCloudCircleCommand:@"invite-link" fields:@{@"circle": circle, @"invite": invite} completion:completion];
 }
 
 -(void) isaCloudRenameCircle:(NSString*) circle name:(NSString* _Nullable) name icon:(NSString* _Nullable) icon completion:(isaCloud_circle_completion_t) completion

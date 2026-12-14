@@ -154,9 +154,13 @@ typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>*
 -(void) isaCloudRefreshCircles;
 //isaCloud supervision: YES when the server announces urn:xmpp:isacloud:circle:0#supervision in the disco#info of the account's domain (contract, section 13.1)
 -(BOOL) supportsSupervision;
+//isaCloud circles: YES when the server announces urn:xmpp:isacloud:circle:0#invite-link in the disco#info of the account's domain
+-(BOOL) supportsInviteLink;
+//isaCloud circles: YES when the server announces urn:xmpp:isacloud:circle:0#invite-label in the disco#info of the account's domain
+-(BOOL) supportsInviteLabel;
 //isaCloud: raise by one whenever the app starts to read something new from the server's disco#info. A resumable session saved with a
-//lower generation is dropped once (isaCloudDropResumeIfDiscoIncomplete), so the new session does the disco again. 1: supervision.
-#define ISACLOUD_DISCO_GENERATION 1
+//lower generation is dropped once (isaCloudDropResumeIfDiscoIncomplete), so the new session does the disco again. 1: supervision. 2: invite link. 3: invite label.
+#define ISACLOUD_DISCO_GENERATION 3
 
 //isaCloud circles: the commands of section 6.1 of the contract (XEP-0050, one round trip with the form filled in).
 //Every completion runs on the main queue, and on success the cache of the circles is read again.
@@ -166,6 +170,8 @@ typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>*
 -(void) isaCloudInviteNewPersonToCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
 //isaCloud supervision: the same invite, with supervised YES for a supervised account (only the owner; contract, section 13.2)
 -(void) isaCloudInviteNewPersonToCircle:(NSString*) circle supervised:(BOOL) supervised completion:(isaCloud_circle_completion_t) completion;
+//isaCloud invite label: the same invite, with the description of the invite (label, up to 60 characters; nil or empty means no label)
+-(void) isaCloudInviteNewPersonToCircle:(NSString*) circle supervised:(BOOL) supervised label:(NSString* _Nullable) label completion:(isaCloud_circle_completion_t) completion;
 //isaCloud supervision: unsupervise (only the current guardian): returns nothing
 -(void) isaCloudUnsupervise:(NSString*) jid completion:(isaCloud_circle_completion_t) completion;
 //isaCloud supervision: delete the supervised account (only the current guardian, contract section 13.9): returns nothing; the account and its data are gone for good
@@ -178,6 +184,8 @@ typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>*
 -(void) isaCloudInviteContact:(NSString*) jid toCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
 //cancel-invite: returns nothing
 -(void) isaCloudCancelInvite:(NSString*) invite ofCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
+//isaCloud circles: the landing link of a pending invite of a new person again (urn:xmpp:isacloud:circle:0#invite-link, same permission as cancel)
+-(void) isaCloudInviteLink:(NSString*) invite ofCircle:(NSString*) circle completion:(isaCloud_circle_completion_t) completion;
 //rename: returns nothing; name and icon are optional (nil leaves them as they are)
 -(void) isaCloudRenameCircle:(NSString*) circle name:(NSString* _Nullable) name icon:(NSString* _Nullable) icon completion:(isaCloud_circle_completion_t) completion;
 //set-role (admin or member): returns nothing

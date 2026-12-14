@@ -22,6 +22,9 @@ struct IsaCloudCirclePending: Hashable {
     let invitedBy: String     //jid in lowercase
     let expires: Date
     let jid: String?          //only for "existing": the account invited, in lowercase
+    let created: Date?        //isaCloud invite label: when the invite was made, nil when the server does not say it
+    let supervised: Bool      //isaCloud invite label: an invite of a supervised account (only link invites)
+    let label: String?        //isaCloud invite label: the description of the invite, nil when there is none
 }
 
 //isaCloud circles: one circle of ours, read from the cache (the commands read the cache again after each success)
@@ -70,7 +73,10 @@ struct IsaCloudCircle: Identifiable, Hashable {
                     kind: invite["kind"] as? String ?? "new",
                     invitedBy: (invite["invited_by"] as? String ?? "").lowercased(),
                     expires: expiresDate,
-                    jid: (invite["jid"] as? String)?.lowercased()))
+                    jid: (invite["jid"] as? String)?.lowercased(),
+                    created: (invite["created"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) },
+                    supervised: (invite["supervised"] as? NSNumber)?.boolValue ?? false,
+                    label: (invite["label"] as? String).flatMap { $0.isEmpty ? nil : $0 }))
             }
             circles.append(IsaCloudCircle(
                 accountID: account.accountID.intValue,
@@ -574,6 +580,9 @@ struct CircleDetailView: View {
     @State private var accountToDelete: IsaCloudCircleMember? = nil       //isaCloud supervision: the guardian types the username before the account is deleted
     @State private var deleteTyped = ""                                    //isaCloud supervision: the text typed in the delete alert, cleared on open and close
     @State private var accountDeleted = false                              //isaCloud supervision: the notice after the account was deleted
+    @State private var copyingInviteId: String? = nil                      //isaCloud circles: the link of this pending invite is being read again
+    @State private var copiedInviteId: String? = nil                       //isaCloud circles: the link of this pending invite was copied (the mark goes away after 2 s)
+    @State private var copyLinkError: String? = nil                        //isaCloud circles: the link could not be copied
 
     //isaCloud circles: the group left the list. It is joined like a pending invite (no roster request for the room), then opened.
     private func joinGroup(room: String) {
@@ -624,6 +633,45 @@ struct CircleDetailView: View {
         account.isaCloudCancelInvite(invite.id, ofCircle: circleId) { _, failure in
             if let failure = failure {
                 cancelError = failure
+            }
+        }
+    }
+
+    //isaCloud circles: only the invites of a new person keep a link, and the server must have the command (same permission as cancel)
+    private func canCopyLink(_ invite: IsaCloudCirclePending, in circle: IsaCloudCircle) -> Bool {
+        invite.kind == "new" && canCancel(invite, in: circle) && account.supportsInviteLink()
+    }
+
+    //isaCloud circles: reads the landing link of the pending invite again and copies it (the completion comes on the main queue)
+    private func copyLink(_ invite: IsaCloudCirclePending) {
+        guard copyingInviteId == nil else {
+            return
+        }
+        copyingInviteId = invite.id
+        copyLinkError = nil
+        account.isaCloudInviteLink(invite.id, ofCircle: circleId) { result, failure in
+            copyingInviteId = nil
+            if let failure = failure {
+                copyLinkError = failure
+                return
+            }
+            //the values come back as text; read them as Any so a missing field is just nil
+            let landingValue: Any? = result?["landing-url"]
+            let uriValue: Any? = result?["uri"]
+            var link = landingValue as? String ?? ""
+            if link.isEmpty {
+                link = uriValue as? String ?? ""
+            }
+            guard !link.isEmpty else {
+                copyLinkError = NSLocalizedString("Something went wrong. Try again in a moment.", comment: "isaCloud circles: generic error")
+                return
+            }
+            UIPasteboard.general.string = link
+            copiedInviteId = invite.id
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                if copiedInviteId == invite.id {
+                    copiedInviteId = nil
+                }
             }
         }
     }
@@ -821,6 +869,19 @@ struct CircleDetailView: View {
         return NSLocalizedString("Invite link", comment: "isaCloud circles: an invite made as a link, for a person who is not in the server yet")
     }
 
+    //the date and the time of an invite, in the order of the phone's language and always in 24 h
+    private static let pendingDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .current
+        formatter.timeZone = .current
+        formatter.dateFormat = DateFormatter.dateFormat(fromTemplate: "ddMMyyyyHHmmss", options: 0, locale: .current)
+        return formatter
+    }()
+
+    private func pendingDateText(_ date: Date) -> String {
+        return CircleDetailView.pendingDateFormatter.string(from: date)
+    }
+
     var body: some View {
         Group {
             if let circle = circle {
@@ -974,12 +1035,53 @@ struct CircleDetailView: View {
             if !circle.pending.isEmpty {
                 Section {
                     ForEach(circle.pending, id: \.self) { invite in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(pendingTitle(invite))
-                                .font(.body)
-                            Text("Invited by \(isaCloudCirclePersonName(invite.invitedBy, account: account)) · expires on \(invite.expires.formatted(date: .abbreviated, time: .omitted))")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                //isaCloud invite label: the description of the invite, when it has one
+                                Text(invite.label ?? pendingTitle(invite))
+                                    .font(.body)
+                                if invite.supervised {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "shield.lefthalf.filled")
+                                        Text("Supervised account")
+                                    }
+                                    .font(.caption)
+                                    .foregroundStyle(Color("isaCloudPink"))
+                                }
+                                //the inviter is only shown when it is not the own account
+                                if invite.invitedBy != myJid {
+                                    Text("Invited by: \(isaCloudCirclePersonName(invite.invitedBy, account: account))")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                                if let created = invite.created {
+                                    Text("Created: \(pendingDateText(created))")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text("Expires: \(pendingDateText(invite.expires))")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            //isaCloud circles: the link of a pending invite of a new person can be copied again
+                            if canCopyLink(invite, in: circle) {
+                                Button {
+                                    copyLink(invite)
+                                } label: {
+                                    if copyingInviteId == invite.id {
+                                        ProgressView()
+                                    } else if copiedInviteId == invite.id {
+                                        Image(systemName: "checkmark")
+                                    } else {
+                                        Image(systemName: "doc.on.doc")
+                                    }
+                                }
+                                .buttonStyle(.borderless)
+                                .tint(Color("isaCloudPink"))
+                                .disabled(copyingInviteId != nil)
+                                .accessibilityLabel(Text("Copy link"))
+                            }
                         }
                         .swipeActions(edge: .trailing) {
                             if canCancel(invite, in: circle) {
@@ -989,6 +1091,13 @@ struct CircleDetailView: View {
                             }
                         }
                         .contextMenu {
+                            if canCopyLink(invite, in: circle) {
+                                Button {
+                                    copyLink(invite)
+                                } label: {
+                                    Label("Copy link", systemImage: "doc.on.doc")
+                                }
+                            }
                             if canCancel(invite, in: circle) {
                                 Button("Cancel invite", role: .destructive) {
                                     inviteToCancel = invite
@@ -998,6 +1107,12 @@ struct CircleDetailView: View {
                     }
                 } header: {
                     Text("Waiting for an answer")
+                }
+                //isaCloud circles: the alert of the copy sits on this section, where the pending invites are (one alert per view)
+                .alert("Could not copy the link", isPresented: Binding(get: { copyLinkError != nil }, set: { if !$0 { copyLinkError = nil } })) {
+                    Button("OK", role: .cancel) { copyLinkError = nil }
+                } message: {
+                    Text(copyLinkError ?? "")
                 }
             }
             //leaving (anyone) and deleting (the owner only) ask the scope first
@@ -1116,6 +1231,8 @@ struct CircleInvitationView: View {
     let circleName: String
     let canSupervise: Bool              //isaCloud supervision: only the owner, and only where the server has the feature; then the invite waits for the choice
     @State private var supervised = false
+    @State private var label = ""                                  //isaCloud invite label: an optional description, up to 60 characters
+    @State private var shownLabel: String? = nil                   //the description of the invite made, shown above the QR code
     @State private var started = false
     @State private var loading = true
     @State private var landing: String? = nil
@@ -1126,7 +1243,9 @@ struct CircleInvitationView: View {
     private func invite() {
         loading = true
         errorText = nil
-        account.isaCloudInviteNewPerson(toCircle: circleId, supervised: supervised) { result, failure in
+        let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        shownLabel = trimmedLabel.isEmpty ? nil : trimmedLabel
+        account.isaCloudInviteNewPerson(toCircle: circleId, supervised: supervised, label: shownLabel) { result, failure in
             loading = false
             if let failure = failure {
                 errorText = failure
@@ -1146,16 +1265,34 @@ struct CircleInvitationView: View {
         }
     }
 
+    //isaCloud invite label: the choice comes before the invite when the server takes a description or the owner can supervise; otherwise the invite is made at once
+    private var askFirst: Bool {
+        canSupervise || account.supportsInviteLabel()
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                if !started && canSupervise {
-                    //isaCloud supervision: the choice comes before the invite is made
-                    Toggle("Supervised account (under 16)", isOn: $supervised)
-                        .tint(Color("isaCloudPink"))
-                    Text("This person will only talk to the people in your circles. You will be responsible for the account.")
+                if !started && askFirst {
+                    //isaCloud invite label: the description comes before the invite is made (60 characters at most)
+                    TextField("Description (optional)", text: $label)
+                        .textFieldStyle(.roundedBorder)
+                        .onChange(of: label) { _, newLabel in
+                            if newLabel.count > 60 {
+                                label = String(newLabel.prefix(60))
+                            }
+                        }
+                    Text("For example, the person's name. Everyone in the circle sees it in the invite list.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    if canSupervise {
+                        //isaCloud supervision: the choice comes before the invite is made
+                        Toggle("Supervised account (under 16)", isOn: $supervised)
+                            .tint(Color("isaCloudPink"))
+                        Text("This person will only talk to the people in your circles. You will be responsible for the account.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     Button {
                         started = true
                         invite()
@@ -1170,6 +1307,11 @@ struct CircleInvitationView: View {
                     ProgressView()
                         .padding(.top, 40)
                 } else if let landing = landing, let url = URL(string: landing) {
+                    if let shownLabel = shownLabel {
+                        Text(shownLabel)
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                    }
                     Image(uiImage: createQrCode(value: landing))
                         .interpolation(.none)
                         .resizable()
@@ -1223,8 +1365,8 @@ struct CircleInvitationView: View {
             }
         }
         .onAppear {
-            //with the choice of a supervised account, the invite waits for the button (see above)
-            if !started && !canSupervise {
+            //with the choice of a supervised account or a description, the invite waits for the button (see above)
+            if !started && !askFirst {
                 started = true
                 invite()
             }

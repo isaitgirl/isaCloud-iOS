@@ -78,9 +78,9 @@ Um `iq get` para a própria conta (sem `to`) devolve tudo de uma vez. É a **fon
       <member jid='mae@isacloud.im' role='admin'/>
       <member jid='pai@isacloud.im' role='member'/>
       <pending id='inv-7Qa' kind='existing' jid='vo.lurdes@isacloud.im'
-               invited-by='isadora@isacloud.im' expires='2026-12-07T14:00:00Z'/>
-      <pending id='inv-2Zk' kind='new'
-               invited-by='mae@isacloud.im' expires='2026-12-06T09:30:00Z'/>
+               invited-by='isadora@isacloud.im' created='2026-11-30T14:00:00Z' expires='2026-12-07T14:00:00Z'/>
+      <pending id='inv-2Zk' kind='new' label='Vó Lurdes' supervised='true'
+               invited-by='mae@isacloud.im' created='2026-11-29T09:30:00Z' expires='2026-12-06T09:30:00Z'/>
     </circle>
     <circle id='q81mzt' name='Vôlei de quinta' icon='ball' role='member'
             room='q81mzt@groups.isacloud.cc'>
@@ -92,6 +92,9 @@ Um `iq get` para a própria conta (sem `to`) devolve tudo de uma vez. É a **fon
 
 - `role` no `<circle>` é o **meu** papel naquele círculo.
 - `<pending kind='new'>` é convite de pessoa nova (link): não tem `jid`. `kind='existing'` tem o `jid` convidado.
+- `created`: a hora em que o convite foi criado, em UTC e no mesmo formato de `expires`. Convite criado antes dessa mudança não traz o atributo.
+- `supervised='true'`: só em `kind='new'`, e só quando o convite é de conta supervisionada (seção 13). Quando não é, o atributo não vem.
+- `label`: a descrição livre que a pessoa que convidou escreveu (seção 6.3, por exemplo "Vó Lurdes"). Só em `kind='new'`, e **visível a todos os membros do círculo**. Tem no máximo 60 caracteres. Sem descrição, o atributo não vem.
 - Sem círculos: `<circles/>` vazio. Sem suporte: erro `service-unavailable`.
 - **Quando buscar:** depois do login (com o roster já carregado) e sempre que chegar o aviso da seção 5. O app guarda em cache e mostra o cache enquanto não chega a resposta.
 
@@ -153,9 +156,10 @@ Todos os formulários têm `FORM_TYPE` = `urn:xmpp:isacloud:circle:0`.
 | Nó (`…#`) | Quem | Campos de entrada | Devolve |
 |---|---|---|---|
 | `create` | qualquer conta | `name`, `icon` | `circle`, `room` |
-| `invite` | membro | `circle` | `uri`, `landing-url`, `expire`, `invite` |
+| `invite` | membro | `circle`, `label` (opcional, seção 6.3) | `uri`, `landing-url`, `expire`, `invite`, `label` (só se houver) |
 | `invite-existing` | membro | `circle`, `jid` | `invite`, `expire` |
 | `cancel-invite` | ver seção 3 | `circle`, `invite` | — |
+| `invite-link` | a mesma regra do `cancel-invite` (seção 6.5.1) | `circle`, `invite` | `uri`, `landing-url`, `expire`, `invite` |
 | `rename` | owner, admin | `circle`, `name` (opcional), `icon` (opcional) | — |
 | `set-role` | owner | `circle`, `jid`, `role` (`admin` ou `member`) | — |
 | `transfer` | owner | `circle`, `jid` | — |
@@ -172,6 +176,8 @@ Todos os formulários têm `FORM_TYPE` = `urn:xmpp:isacloud:circle:0`.
 
 - Cria um convite XEP-0401 de registro, **de uso único**, no host do círculo, com validade de 7 dias.
 - Os campos `uri`, `landing-url` e `expire` têm **o mesmo nome e formato** do `urn:xmpp:invite#invite`, para os dois apps reaproveitarem o parser e a tela de QR. `invite` é o id do pendente (o mesmo de `<pending id>`).
+- Campo opcional `label` (formulário "Descrição (opcional)", até 60 caracteres): uma descrição livre para o convite, por exemplo "Vó Lurdes". O servidor tira os espaços das pontas, descarta o campo se ficar vazio, corta em 60 caracteres sem partir acento e grava no pendente. Volta na leitura (seção 4) e no resultado deste comando e do `invite-link`, só quando existe. Não muda a página do convite nem o token.
+- Descoberta: o servidor anuncia a feature `urn:xmpp:isacloud:circle:0#invite-label` no `disco#info` do domínio. Sem ela, o app não manda `label`.
 - Conta contra `max-members` e contra `max-pending-invites` de quem convidou: o convite pendente ocupa uma vaga até ser aceito, cancelado ou vencer.
 - A página do convite (`landing-url`) mostra "Fulana te chamou para o círculo Família" e quem já está no círculo.
 - Ao registrar pelo convite: a conta entra no círculo, ganha os contatos de todos (roster push) e o favorito da sala. **O app não faz nada além do registro com `preauth` que já faz.**
@@ -186,6 +192,14 @@ Todos os formulários têm `FORM_TYPE` = `urn:xmpp:isacloud:circle:0`.
 ### 6.5. `cancel-invite`
 
 - Apaga o pendente. Convite de pessoa nova: o token é invalidado. Convite de conta existente: a entrada na sala passa a ser recusada (a mensagem já entregue fica no app; aceitar dá o erro da seção 7.4).
+
+### 6.5.1. `invite-link` (link de um convite pendente)
+
+- Devolve de novo o link de um convite de pessoa nova (`kind = new`) que ainda vale, para o app copiar o link depois da criação. Os campos `uri`, `landing-url`, `expire` e `invite` são os de `invite` (6.3) e têm o mesmo valor da criação, inclusive o `;isacloud-supervised=1` quando a conta é supervisionada (seção 13.2). Quando o convite tem descrição (6.3), o `label` volta igual.
+- Quem pode: a mesma regra do `cancel-invite`. Dono e admin veem o link de qualquer convite; membro só o de convite que mandou (`forbidden`).
+- Só convite de pessoa nova tem link. Convite de conta existente dá `bad-request` (`Esse convite não tem link.`).
+- Convite que não existe, venceu, foi cancelado ou foi aceito dá `item-not-found`. O comando também roda a expiração do círculo, como os outros comandos de convite.
+- Descoberta: o servidor anuncia a feature `urn:xmpp:isacloud:circle:0#invite-link` no `disco#info` do domínio. Sem ela, o app não mostra "copiar link" para convites pendentes.
 
 ### 6.6. `rename`
 
