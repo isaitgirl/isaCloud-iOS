@@ -1325,3 +1325,9 @@ Como no Android (`isaCloudMessenger/docs/decisoes-faixa-tipo-sala.md`): o badge 
 - **Restrições dentro de arquivos do Monal:** `XMPPEdit.m`, `ActiveChatsViewController.m`, `MLSettingsTableViewController.m`, `chatViewController.m`, `MonalAppDelegate.m`, `ChatView.swift`, `ChatInputBar.swift` e `ContactsView.swift` têm trechos `//isaCloud supervision:`: atenção em merges.
 - **Exclusão pela responsável:** comando `#delete-supervised` (contrato, seção 13.9); a confirmação pede o nome de usuário digitado, conferido de novo antes do envio. Os arquivos do `mod_http_file_share` não são apagados pelo servidor e expiram em 15 dias.
 
+
+## Log por processo, desligamento único e parser XML com token de 64 KiB (14/12/2026, build 152)
+
+- **Um rawlog por processo, sem `flock` (C50, PR 126):** o app grava `Monal <data>.rawlog` e as extensões `Monal-<processo> <data>.rawlog` na mesma pasta `Library/logs`. `MLLogFileManager` e `MLLongLogFileManager` respondem `NO` em `shouldLockLogFile:`. O Monal compartilha um arquivo só e trava com `flock`: em merges do upstream, não voltar ao arquivo único nem ao lock (família C04/C48/C50). `signalSuspension` não chama `[DDLog allLoggers]`.
+- **Desligamento único (C51, PR 126):** a expiração da task do UIKit encerra os wakeups de push pendentes; o timer do wakeup não desliga de novo com o app congelado e só chama o `completionHandler` se foi ele quem tirou a entrada de `_wakeupCompletions`.
+- **`max_token_length` do parser XML em 65536 (PR 127):** o Monal usa 1024 em `XmlParserBridge` (`SwiftHelpers.swift`), e isso vale também para o valor de atributo. Miniaturas em data URI (`<thumbnail uri='data:...'/>`, como manda o monocles e outros clientes da família do Conversations) passam disso. O parser recusava a stanza, o app mandava `bad-format` e o smacks reenviava a mesma stanza a cada retomada: a conta ficava em laço e o catch up nunca terminava. Em merges do upstream, manter 65536.

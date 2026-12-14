@@ -2,9 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build (não publicado)
+## 0.0.1 (build 152) — 14/12/2026
 
-Ainda não enviado ao TestFlight.
+Enviado ao TestFlight às 15:51 e instalado no `.dev` do iPhone. Cadastro sem convite com mais provedores (PR 124), copiar de novo o link e descrição dos convites pendentes dos círculos (PR 125), C50/C51 (PR 126) e parser XML com limite de token de 64 KiB (PR 127).
 
 ### Melhorias
 - **Cadastro sem convite com mais provedores.** A tela "Criar uma nova conta" (`RegisterAccount.swift`) passa a listar voz.social.br (pré-selecionado), conversations.im, yax.im, xmpp.cc e xmpp.earth, cada um com o seu termo de uso. O suchat.org ficou de fora: o servidor não aceita cadastro pelo app (responde ao pedido de formulário só com o link do site, `jabber:x:oob`). É uma lista própria, separada de `HelperTools isaCloudServerDomains`, que continua nos links de convite e não mudou.

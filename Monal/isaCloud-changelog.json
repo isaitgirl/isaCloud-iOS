@@ -1,6 +1,32 @@
 {
   "releases": [
     {
+      "build": 152,
+      "date": "14/12/2026",
+      "sections": [
+        {
+          "title": "Novidades",
+          "items": [
+            "🔗 Esqueceu de copiar o link do convite? Agora dá para copiar de novo na lista de convites esperando resposta do círculo.",
+            "🏷️ Dê um nome ao convite, como o da pessoa convidada, e veja na lista quando ele foi criado e se é de conta supervisionada."
+          ]
+        },
+        {
+          "title": "Melhorias",
+          "items": [
+            "🌍 Mais provedores para criar sua conta, e a opção de usar outro provedor agora fica no fim da lista."
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "🛠️ O app ficou mais tranquilo em segundo plano enquanto o iPhone atualiza outros apps, sem fechar sozinho.",
+            "🔄 Contas que ficavam sincronizando sem parar agora terminam de carregar as conversas direitinho, mesmo com imagens de outros apps."
+          ]
+        }
+      ]
+    },
+    {
       "build": 151,
       "date": "11/12/2026",
       "sections": [
