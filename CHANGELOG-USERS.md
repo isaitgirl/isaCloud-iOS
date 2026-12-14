@@ -21,6 +21,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 
 ### Correções
 - 🛠️ O app ficou mais tranquilo em segundo plano enquanto o iPhone atualiza outros apps, sem fechar sozinho.
+- 🔄 Contas que ficavam sincronizando sem parar agora terminam de carregar as conversas direitinho, mesmo com imagens de outros apps.
 
 ## Build 151 · 11/12/2026
 

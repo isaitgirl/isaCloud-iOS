@@ -578,8 +578,13 @@ public class XmlParserBridge : NSObject {
     
     public init(with delegate: MLBasePaser) {
         //never buffer more than 8192 bytes inside the rust parser and limit maximum
-        //token length (attribute value, attribute name, element name) to 1024
-        self.wrapped = MonalXmlStreamParserWrapper(8192, 1024)
+        //token length (attribute value, attribute name, element name) to 64 KiB.
+        //Clients of the Conversations family (ex.: monocles) send thumbnails as data URIs
+        //in an attribute (<thumbnail uri='data:...'/>), and they are bigger than 1 KiB.
+        //With 1024 the parser refused the stanza, the app sent bad-format, reconnected and
+        //stream management resent the same stanza, looping forever. rxml preallocates a
+        //buffer of this size per parser (64 KiB per connection), which is acceptable.
+        self.wrapped = MonalXmlStreamParserWrapper(8192, 65536)
         self.delegate = delegate
     }
     
