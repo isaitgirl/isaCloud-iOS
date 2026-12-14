@@ -2,6 +2,15 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build (não publicado)
+
+Ainda não enviado ao TestFlight.
+
+### Melhorias
+- **Cadastro sem convite com mais provedores.** A tela "Criar uma nova conta" (`RegisterAccount.swift`) passa a listar voz.social.br (pré-selecionado), conversations.im, yax.im, xmpp.cc e xmpp.earth, cada um com o seu termo de uso. O suchat.org ficou de fora: o servidor não aceita cadastro pelo app (responde ao pedido de formulário só com o link do site, `jabber:x:oob`). É uma lista própria, separada de `HelperTools isaCloudServerDomains`, que continua nos links de convite e não mudou.
+- **"Outro provedor" no fim da lista.** A opção de digitar o servidor, que era "Manual input" ("Entrada manual") no topo, agora é "Outro provedor" (`pt-BR`) e fica por último, com a tag `RegisterAccount.manualServerIndex` (-1). A lista de servidores nunca é indexada com essa tag: `actualServer` e `termsSiteForCurrentLanguage` tratam o caso antes.
+- **Texto de ajuda do cadastro atualizado.** A chave "The selectable XMPP servers ... conversations.im, for example" saiu de `Localizable.strings`; a nova diz que os servidores da lista são públicos e que dá para escolher "Outro provedor" para digitar o servidor.
+
 ## 0.0.1 (build 151) — 11/12/2026
 
 Enviado ao TestFlight às 17:51 e instalado no `.dev` do iPhone. Restrições da conta supervisionada no iOS (`docs/plano-restricoes-conta-supervisionada-ios.md`, seções 0 a 6, etapas A e B; PR 122) e exclusão da conta pela responsável (`docs/plano-excluir-conta-supervisionada.md`; PR 123). Regras e textos em `docs/guia-restricoes-conta-supervisionada-ios.md`.

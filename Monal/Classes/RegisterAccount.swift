@@ -12,10 +12,16 @@ import monalxmpp
 struct RegisterAccount: View {
     static private let xmppFaultyPattern = ".+\\..{2,}$"
     static private let credFaultyPattern = ".*@.*"
-    //isaCloud servers, in the order of HelperTools isaCloudServerDomains (shared with the invitation links)
+    //isaCloud: servers listed when creating an account without invitation, separate from HelperTools isaCloudServerDomains (which the invitation links use)
     static private let XMPPServer: [Dictionary<String, String>] = [
-        ["XMPPServer": "Input", "TermsSite_default": ""],
-    ] + HelperTools.isaCloudServerDomains().map { ["XMPPServer": $0 as String, "TermsSite_default": "https://isacloud.com.br/politica-de-privacidade.html"] }
+        ["XMPPServer": "voz.social.br", "TermsSite_default": "https://isacloud.com.br/politica-de-privacidade.html"],
+        ["XMPPServer": "conversations.im", "TermsSite_default": "https://account.conversations.im/privacy/"],
+        ["XMPPServer": "yax.im", "TermsSite_default": "https://yaxim.org/yax.im/"],
+        ["XMPPServer": "xmpp.cc", "TermsSite_default": "https://xmpp.cc/"],
+        ["XMPPServer": "xmpp.earth", "TermsSite_default": "https://xmpp.earth/"],
+    ]
+    //tag of the "Other provider" option (last in the picker): the server is typed by the user, not taken from XMPPServer
+    static private let manualServerIndex = -1
 
     //isaCloud supervision: 24 characters from an alphabet without ambiguous ones (no I, l, O, 0, 1)
     static private func generateSupervisedPassword() -> String {
@@ -41,8 +47,8 @@ struct RegisterAccount: View {
     @State private var completionHandler:((AnyObject?)->Void)?
 
     @State private var providedServer: String = ""
-    //isaCloud: preselect the first isaCloud server (isacloud.im) instead of a random one
-    @State private var selectedServerIndex = 1
+    //isaCloud: preselect the first server of the list (voz.social.br) instead of a random one
+    @State private var selectedServerIndex = 0
 
     @State private var showAlert = false
     @State private var registerComplete = false
@@ -67,7 +73,7 @@ struct RegisterAccount: View {
         if let registerData = registerData {
             DDLogDebug("RegisterAccount created with data: \(registerData)");
             //for State stuff see https://forums.swift.org/t/assignment-to-state-var-in-init-doesnt-do-anything-but-the-compiler-gened-one-works/35235
-            self._selectedServerIndex = State(wrappedValue:0)
+            self._selectedServerIndex = State(wrappedValue:RegisterAccount.manualServerIndex)
             self._providedServer = State(wrappedValue:(registerData["host"] as? String) ?? "")
             self._username = State(wrappedValue:(registerData["username"] as? String) ?? "")
             self._registerToken = State(wrappedValue:registerData["token"] as? String)
@@ -158,12 +164,15 @@ struct RegisterAccount: View {
     }
 
     private var actualServer: String {
-        let tmp = RegisterAccount.XMPPServer[$selectedServerIndex.wrappedValue]["XMPPServer"]
-        return (tmp != nil && tmp != "Input") ? tmp! : serverProvided && !xmppServerFaulty ? providedServer : "?"
+        //the manual option never indexes XMPPServer: the server is the one typed by the user
+        if(selectedServerIndex == RegisterAccount.manualServerIndex) {
+            return serverProvided && !xmppServerFaulty ? providedServer : "?"
+        }
+        return RegisterAccount.XMPPServer[selectedServerIndex]["XMPPServer"] ?? "?"
     }
 
     private var serverSelected: Bool {
-        return selectedServerIndex != 0
+        return selectedServerIndex != RegisterAccount.manualServerIndex
     }
 
     private var serverProvided: Bool {
@@ -323,8 +332,13 @@ struct RegisterAccount: View {
     }
 
     private func termsSiteForCurrentLanguage() -> URL {
+        //the manual option has no terms site of its own: the terms button is only shown for a listed server (see body),
+        //so this fallback is never opened; it only avoids indexing XMPPServer with manualServerIndex
+        if(selectedServerIndex == RegisterAccount.manualServerIndex) {
+            return URL(string: "https://isacloud.com.br/politica-de-privacidade.html")!
+        }
         let languageCode = Locale.current.language.languageCode?.identifier
-        let chosenServer = RegisterAccount.XMPPServer[$selectedServerIndex.wrappedValue]
+        let chosenServer = RegisterAccount.XMPPServer[selectedServerIndex]
         return URL(string: (chosenServer["TermsSite_\(languageCode ?? "default")"] ?? chosenServer["TermsSite_default"])!)!
     }
     
@@ -371,13 +385,10 @@ struct RegisterAccount: View {
                             Menu {
                                 Picker("", selection: $selectedServerIndex) {
                                     ForEach (RegisterAccount.XMPPServer.indices, id: \.self) {
-                                        if($0 == 0) {
-                                            Text("Manual input").tag(0)
-                                        }
-                                        else {
-                                            Text(RegisterAccount.XMPPServer[$0]["XMPPServer"] ?? "").tag($0)
-                                        }
+                                        Text(RegisterAccount.XMPPServer[$0]["XMPPServer"] ?? "").tag($0)
                                     }
+                                    //last option: the server is typed by the user
+                                    Text("Other provider").tag(RegisterAccount.manualServerIndex)
                                 }
                                 .onChange(of: selectedServerIndex) {
                                     self.captchaImg = nil
@@ -390,12 +401,12 @@ struct RegisterAccount: View {
                             }
                             label: {
                                 HStack {
-                                    if(selectedServerIndex != 0) {
+                                    if(selectedServerIndex != RegisterAccount.manualServerIndex) {
                                         Text(RegisterAccount.XMPPServer[selectedServerIndex]["XMPPServer"]!).font(.system(size: 17)).frame(maxWidth: .infinity)
                                         Image(systemName: "checkmark")
                                     }
                                     else {
-                                        Text("Manual input")
+                                        Text("Other provider")
                                             .font(.system(size: 17))
                                             .frame(maxWidth: .infinity)
                                     }
@@ -408,7 +419,7 @@ struct RegisterAccount: View {
                             .listRowSeparator(.hidden)
 
                             Group {
-                                if(selectedServerIndex == 0) {
+                                if(selectedServerIndex == RegisterAccount.manualServerIndex) {
                                     TextField(NSLocalizedString("Provide XMPP-Server", comment: "placeholder when creating account"), text: Binding(
                                         get: { self.providedServer },
                                         set: { string in self.providedServer = string.lowercased().replacingOccurrences(of: " ", with: "") }
@@ -499,11 +510,11 @@ struct RegisterAccount: View {
                                     }
                                 }))
                             }
-                            Text("The selectable XMPP servers are public servers affiliated to isaCloud, but you can also type the server where you would like to create your account: conversations.im, for example")
+                            Text("The listed XMPP servers are public servers, but you can also choose \"Other provider\" and type the server where you would like to create your account")
                             .font(.system(size: 10))
                             .padding(.vertical, 8)
 
-                            if(selectedServerIndex != 0) {
+                            if(selectedServerIndex != RegisterAccount.manualServerIndex) {
                                 Button (action: {
                                     showWebView.toggle()
                                 }){
