@@ -54,7 +54,9 @@ static NSString* const kLongLogKeepPattern = @"App now|App started|App launching
 
 //isaCloud: the DDFileLogger of this build calls shouldLockLogFile: on its file manager for every write, and the plain
 //DDLogFileManagerDefault does not implement it: every write threw "unrecognized selector" and the long log files stayed
-//empty (0 bytes, builds 118-120). The lock is wanted anyway: the notification and share extensions write to the same "appex" folder.
+//empty (0 bytes, builds 118-120). isaCloud C50: the file names already carry the bundle id of the process (the default
+//applicationName of DDLogFileManagerDefault), so the notification and share extensions write different files in the
+//"appex" folder and no flock() is needed. The method must stay: DDFileLogger asks for it.
 @interface MLLongLogFileManager : DDLogFileManagerDefault
 @end
 
@@ -62,7 +64,8 @@ static NSString* const kLongLogKeepPattern = @"App now|App started|App launching
 
 -(BOOL) shouldLockLogFile:(NSString*) filePath
 {
-    return YES;
+    //isaCloud C50: no flock(), see the comment above the class
+    return NO;
 }
 
 @end
@@ -252,6 +255,12 @@ static NSString* const kLongLogKeepPattern = @"App now|App started|App launching
 +(BOOL) isEnabled
 {
     return [[HelperTools defaultsDB] boolForKey:kLongLogEnabledKey];
+}
+
+//isaCloud C50: the long log file logger of this process, nil when the long log is off
++(DDFileLogger* _Nullable) fileLogger
+{
+    return _longLogFileLogger;
 }
 
 +(void) startIfEnabled
