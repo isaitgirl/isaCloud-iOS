@@ -58,9 +58,8 @@ struct LogFilesView: View {
     @State private var showingNoLongLogAlert = false
 
     func refreshSortedLogfiles() {
-        if let sortedLogFileInfos = HelperTools.fileLogger?.logFileManager.sortedLogFileInfos {
-            self.sortedLogFileInfos = sortedLogFileInfos
-        }
+        //isaCloud C50: the rawlog files of the app and of the extensions (each process has its own files now)
+        self.sortedLogFileInfos = HelperTools.isaCloudAllRawlogFileInfos()
         DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
             refreshSortedLogfiles()
         }

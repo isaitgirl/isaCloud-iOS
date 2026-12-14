@@ -673,6 +673,13 @@ static dispatch_queue_t _isaCloudLockStatsQueue(void);
 //nothing here holds a @synchronized lock while waiting: the waits are bounded and the lock is only taken to copy the list of files
 +(void) isaCloudQuiesceForFreeze
 {
+    //isaCloud C51: already frozen (logger suspended, tasks ended): the barrier would open a connection and take the write lock
+    //with nothing keeping the app alive. Skip it
+    if([HelperTools isAppSuspended])
+    {
+        DDLogWarn(@"isaCloud C51: database quiesce skipped, the app is already frozen");
+        return;
+    }
     CFAbsoluteTime startTime = CFAbsoluteTimeGetCurrent();
 
     //checkpoint: drop the queued ones and wait (1.0 s at most) for the running one

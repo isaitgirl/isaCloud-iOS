@@ -38,6 +38,7 @@ NS_ASSUME_NONNULL_BEGIN
 @class UNMutableNotificationContent;
 @class DDLogMessage;
 @class DDFileLogger;
+@class DDLogFileInfo;
 @class UIView;
 @class UITapGestureRecognizer;
 @class AVURLAsset;
@@ -91,6 +92,13 @@ NSDictionary* _Nullable dictionaryComprehension(NSDictionary* _Nullable dict, id
 +(void) signalSuspension;
 +(void) signalResumption;
 +(void) activateTerminationLogging;
+//isaCloud C50: prefix of the rawlog file names of this process: "Monal" in the main app (unchanged), "Monal-<process>" in an extension,
+//so every process writes its own files and no file lock is needed
++(NSString*) isaCloudRawlogPrefixForExtension:(BOOL) isExtension processName:(NSString*) processName;
+//isaCloud C50: all rawlog files (app and extensions) in a directory, newest first (modification date, then name)
++(NSArray<DDLogFileInfo*>*) isaCloudRawlogFileInfosInDirectory:(NSString*) directory;
+//isaCloud C50: the same for the logs directory of the app group, for the debug screen
++(NSArray<DDLogFileInfo*>*) isaCloudAllRawlogFileInfos;
 //isaCloud: C20, lock free check and recording of database accesses made while the app is frozen
 +(BOOL) isaCloudSuspendedFast;
 +(void) isaCloudRecordDbAccessAfterFreeze:(NSString*) query;

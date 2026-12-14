@@ -2944,13 +2944,19 @@ static const double kIsaCloudLoggerDrainTimeout = 0.3;
         {
             DDLogVerbose(@"Suspending logger queue...");
             [HelperTools flushLogsWithTimeout:0.100];
-            //isaCloud C48: read the loggers BEFORE suspending the logging queue: allLoggers does a dispatch_sync on that queue
-            //and would block forever once it is suspended (main thread stuck, killed with 0x2182BAD2 when the task expires)
-            NSArray<id<DDLogger>>* isaCloudLoggers = [DDLog allLoggers];
+            //isaCloud C48: the loggers are read BEFORE suspending the logging queue (see C50 below for how they are read now)
+            //isaCloud C50: never [DDLog allLoggers] here: it is a dispatch_sync onto the logging queue, which can be stuck behind a
+            //logger waiting for a slow disk (seen while iOS installed app updates): the expiration handler hung there and the task expired
+            NSMutableArray<id<DDLogger>>* isaCloudLoggers = [NSMutableArray new];
+            if(_fileLogger != nil)
+                [isaCloudLoggers addObject:_fileLogger];
+            if([MLLongLog fileLogger] != nil)
+                [isaCloudLoggers addObject:[MLLongLog fileLogger]];
             dispatch_suspend([DDLog loggingQueue]);
             //isaCloud C48: the suspended logging queue cannot hand over new lines, but a line it already handed to a logger may still
-            //be in the middle of a write (flock() on the log file in the app group): wait for each logger queue to reach this point,
-            //with one total deadline, so the system does not suspend us (0xdead10cc) while the file is locked. No logging in here.
+            //be in the middle of a write: wait for each logger queue to reach this point, with one total deadline, so the write is
+            //usually done before the tasks end. No logging in here. (isaCloud C50: since each process has its own files there is no
+            //flock() anymore, so a write still running when iOS suspends us no longer holds a file lock; the wait just keeps lines whole)
             dispatch_time_t drainDeadline = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kIsaCloudLoggerDrainTimeout * NSEC_PER_SEC));
             for(id<DDLogger> logger in isaCloudLoggers)
             {
@@ -3352,6 +3358,62 @@ static char _isaCloudHangNames[ISA_HANG_MAX_THREADS][48];
     [DDLog addLogger:[DDOSLogger sharedInstance]];
 }
 
+//isaCloud C50: prefix of the rawlog file names of this process: "Monal" in the main app (unchanged), "Monal-<process>" in an extension,
+//so every process writes its own files and no file lock is needed
++(NSString*) isaCloudRawlogPrefixForExtension:(BOOL) isExtension processName:(NSString*) processName
+{
+    if(!isExtension)
+        return @"Monal";
+    NSCharacterSet* allowed = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"];
+    NSMutableString* clean = [NSMutableString new];
+    for(NSUInteger i = 0; i < processName.length; i++)
+    {
+        unichar c = [processName characterAtIndex:i];
+        if([allowed characterIsMember:c])
+            [clean appendFormat:@"%C", c];
+    }
+    if(clean.length == 0)
+        return @"Monal-appex";
+    return [@"Monal-" stringByAppendingString:clean];
+}
+
+//isaCloud C50: all rawlog files (app and extensions) in a directory, newest first (modification date, then name)
++(NSArray<DDLogFileInfo*>*) isaCloudRawlogFileInfosInDirectory:(NSString*) directory
+{
+    if(directory == nil)
+        return @[];
+    NSArray<NSString*>* names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:directory error:nil];
+    if(names == nil)
+        return @[];
+    NSMutableArray<DDLogFileInfo*>* infos = [NSMutableArray new];
+    for(NSString* name in names)
+    {
+        //only the rawlog files of the app ("Monal <date>") and of the extensions ("Monal-<process> <date>"), not .rawlog.gz or other files
+        BOOL isRawlog = [name hasSuffix:@".rawlog"];
+        BOOL isOurs = [name hasPrefix:@"Monal "] || [name hasPrefix:@"Monal-"];
+        if(!isRawlog || !isOurs)
+            continue;
+        DDLogFileInfo* info = [[DDLogFileInfo alloc] initWithFilePath:[directory stringByAppendingPathComponent:name]];
+        if(info != nil)
+            [infos addObject:info];
+    }
+    [infos sortUsingComparator:^NSComparisonResult(DDLogFileInfo* a, DDLogFileInfo* b) {
+        NSDate* dateA = a.modificationDate ?: [NSDate distantPast];
+        NSDate* dateB = b.modificationDate ?: [NSDate distantPast];
+        NSComparisonResult byDate = [dateB compare:dateA];
+        if(byDate != NSOrderedSame)
+            return byDate;
+        return [b.fileName compare:a.fileName];
+    }];
+    return infos;
+}
+
+//isaCloud C50: the same for the logs directory of the app group, for the debug screen
++(NSArray<DDLogFileInfo*>*) isaCloudAllRawlogFileInfos
+{
+    return [self isaCloudRawlogFileInfosInDirectory:[[HelperTools getContainerURLForPathComponents:@[@"Library", @"logs"]] path]];
+}
+
 +(void) configureLogging
 {
     NSError* error;
@@ -3405,12 +3467,15 @@ static char _isaCloudHangNames[ISA_HANG_MAX_THREADS][48];
     
     //file logger
     id<DDLogFileManager> logFileManager = [[MLLogFileManager alloc] initWithLogsDirectory:containerUrl defaultFileProtectionLevel:NSFileProtectionCompleteUntilFirstUserAuthentication];
+    //isaCloud C50: each extension has its own rawlog files now (see isaCloudRawlogPrefixForExtension), so the extensions
+    //get a smaller size and quota than the app: 32 MB files, 128 MB in all; the app keeps 128 MB files and 512 MB
+    BOOL isaCloudIsExtension = [HelperTools isAppExtension];
     logFileManager.maximumNumberOfLogFiles = 4;
-    logFileManager.logFilesDiskQuota = 512 * 1024 * 1024;
+    logFileManager.logFilesDiskQuota = (isaCloudIsExtension ? 128 : 512) * 1024 * 1024;
     self.fileLogger = [[DDFileLogger alloc] initWithLogFileManager:logFileManager];
     self.fileLogger.doNotReuseLogFiles = NO;
     self.fileLogger.rollingFrequency = 60 * 60 * 48;    // 48 hour rolling
-    self.fileLogger.maximumFileSize = 128 * 1024 * 1024;
+    self.fileLogger.maximumFileSize = (isaCloudIsExtension ? 32 : 128) * 1024 * 1024;
     [DDLog addLogger:self.fileLogger];
     
     DDLogDebug(@"Sorted logfiles: %@", [logFileManager sortedLogFileInfos]);

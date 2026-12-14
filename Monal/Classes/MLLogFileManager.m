@@ -16,7 +16,16 @@
 @interface MLLogFileManager ()
 @end
 
-static NSString* appName = @"Monal";
+//isaCloud C50: prefix of the rawlog files of this process ("Monal" in the app, "Monal-<process>" in an extension), computed once
+static NSString* isaCloudAppName(void)
+{
+    static NSString* prefix = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        prefix = [HelperTools isaCloudRawlogPrefixForExtension:[HelperTools isAppExtension] processName:[[NSProcessInfo processInfo] processName]];
+    });
+    return prefix;
+}
 
 @implementation DDFileLogRawlogMessageSerializer
 
@@ -68,7 +77,7 @@ static NSString* appName = @"Monal";
     [dateFormatter setDateFormat: @"yyyy'-'MM'-'dd'--'HH'-'mm'-'ss'-'SSS'"];
     
     NSString* formattedDate = [dateFormatter stringFromDate:[NSDate date]];
-    NSString* logfile = [NSString stringWithFormat:@"%@ %@.rawlog", appName, formattedDate];
+    NSString* logfile = [NSString stringWithFormat:@"%@ %@.rawlog", isaCloudAppName(), formattedDate];
     [HelperTools updateCurrentLogfilePath:logfile];
     return logfile;
 }
@@ -76,7 +85,7 @@ static NSString* appName = @"Monal";
 -(BOOL) isLogFile:(NSString*) fileName
 {
     // We need to add a space to the name as otherwise we could match applications that have the name prefix.
-    BOOL hasProperPrefix = [fileName hasPrefix:[appName stringByAppendingString:@" "]];
+    BOOL hasProperPrefix = [fileName hasPrefix:[isaCloudAppName() stringByAppendingString:@" "]];
     BOOL hasProperSuffix = [fileName hasSuffix:@".rawlog"];
 
     return (hasProperPrefix && hasProperSuffix);
@@ -84,7 +93,9 @@ static NSString* appName = @"Monal";
 
 -(BOOL) shouldLockLogFile:(NSString*) filePath
 {
-    return YES;
+    //isaCloud C50: every process writes its own files now (see the prefix above), so no flock(): a write held up by a slow disk
+    //kept the lock in the app group while iOS suspended us (0xdead10cc). The method must stay: DDFileLogger asks for it.
+    return NO;
 }
 
 @end

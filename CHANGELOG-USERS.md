@@ -19,6 +19,9 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 ### Melhorias
 - 🌍 Mais provedores para criar sua conta, e a opção de usar outro provedor agora fica no fim da lista.
 
+### Correções
+- 🛠️ O app ficou mais tranquilo em segundo plano enquanto o iPhone atualiza outros apps, sem fechar sozinho.
+
 ## Build 151 · 11/12/2026
 
 ### Novidades

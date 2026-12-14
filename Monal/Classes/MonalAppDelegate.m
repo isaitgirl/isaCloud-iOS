@@ -1218,6 +1218,14 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
 
 -(void) prepareForFreeze:(NSNotification*) notification
 {
+    //isaCloud C51: a second shutdown path (e.g. a late wakeup timer after the UIKit task expiration already froze us) can post
+    //kMonalWillBeFreezed again, with no task keeping us alive: nothing may touch the database or the accounts then
+    //(the C46 write barrier would itself be the write lock held when iOS suspends us, 0xdead10cc)
+    if([HelperTools isAppSuspended])
+    {
+        DDLogWarn(@"isaCloud C51: prepareForFreeze while already frozen, skipping it");
+        return;
+    }
     //isaCloud: C21, start recording the database accesses now: a crash can happen before signalSuspension runs (see HelperTools)
     [HelperTools isaCloudArmDbAccessRecording];
     for(xmpp* account in [MLXMPPManager sharedInstance].connectedXMPP)
@@ -1813,11 +1821,30 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                     else
                         DDLogDebug(@"self.bgProcessing != nil || self.bgRefreshing != nil --> not disconnecting");
                     
+                    //isaCloud C51: this is our last warning before the suspension: finish the push wakeups still pending too, otherwise
+                    //their timers fire later and run a second shutdown with no task left (0xdead10cc in the C46 write barrier)
+                    NSMutableArray* isaCloudPendingWakeupHandlers = [NSMutableArray new];
+                    if(stopped && self->_wakeupCompletions.count > 0)
+                    {
+                        DDLogWarn(@"isaCloud C51: UIKit task expiring, finishing %lu pending wakeup(s): %@", (unsigned long)self->_wakeupCompletions.count, [self->_wakeupCompletions allKeys]);
+                        for(NSString* wakeupId in [self->_wakeupCompletions allKeys])
+                        {
+                            NSDictionary* entry = self->_wakeupCompletions[wakeupId];
+                            monal_void_block_t cancelTimer = entry[@"timer"];
+                            if(cancelTimer != nil)
+                                cancelTimer();
+                            if(entry[@"handler"] != nil)
+                                [isaCloudPendingWakeupHandlers addObject:entry[@"handler"]];
+                        }
+                        [self->_wakeupCompletions removeAllObjects];
+                    }
                     DDLogDebug(@"stopping UIKit _bgTask");
                     [HelperTools flushLogsWithTimeout:0.1];
                     //isaCloud C48: suspend the logger before ending the last task (see checkIfBackgroundTaskIsStillNeeded)
                     if(stopped)
                         [HelperTools signalSuspension];
+                    for(void (^handler)(UIBackgroundFetchResult) in isaCloudPendingWakeupHandlers)
+                        handler(UIBackgroundFetchResultFailed);
                     UIBackgroundTaskIdentifier task = self->_bgTask;
                     self->_bgTask = UIBackgroundTaskInvalid;
                     [[UIApplication sharedApplication] endBackgroundTask:task];
@@ -2201,6 +2228,17 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                 DDLogWarn(@"### Wakeup timer triggered for ID %@ ###", completionId);
                 [self runOnMainQueue:^{
                     if([NSThread isMainThread]) [self updateBackgroundState];       //make sure we are in the correct state (only the main thread may ask UIApplication)
+                    //isaCloud C51: the UIKit task expiration may already have finished this wakeup (it froze the app and called the
+                    //completion handler): then there is nothing left to do
+                    @synchronized(self) {
+                        if(self->_wakeupCompletions[completionId] == nil)
+                        {
+                            DDLogInfo(@"isaCloud C51: wakeup %@ already finished by another path, timer does nothing", completionId);
+                            return;
+                        }
+                    }
+                    //isaCloud C51: read outside the @synchronized(self): signalSuspension holds its own lock while posting kMonalFrozen
+                    BOOL isaCloudAlreadyFrozen = [HelperTools isAppSuspended];
                     //only state is read/written under the lock. Nothing that waits for the main thread (HelperTools, MLXMPPManager, NotificationCenter) may run while holding self
                     BOOL stopped = NO;
                     BOOL shouldDisconnect = NO;
@@ -2209,7 +2247,9 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                         BOOL background = [HelperTools isInBackground];
                         
                         //we have to check if an ui bg task or background processing/refreshing task is running and don't disconnect, if so
-                        if(background && self->_voipProcessor.pendingCallsCount == 0 && self->_bgTask == UIBackgroundTaskInvalid && self.bgProcessing == nil && self.bgRefreshing == nil)
+                        if(isaCloudAlreadyFrozen)
+                            DDLogInfo(@"isaCloud C51: wakeup %@ timer fired after another path already froze the app, only calling the completion handler", completionId);
+                        else if(background && self->_voipProcessor.pendingCallsCount == 0 && self->_bgTask == UIBackgroundTaskInvalid && self.bgProcessing == nil && self.bgRefreshing == nil)
                         {
                             DDLogVerbose(@"Setting _shutdownPending to YES...");
                             self->_shutdownPending = YES;
@@ -2229,8 +2269,10 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                         //isaCloud (C17): we left the lock above, so the state may have changed meanwhile (the app came to the foreground
                         //or a new wakeup registered its own timer and reconnected): check again right before disconnecting and freezing
                         BOOL stillShuttingDown = NO;
+                        //isaCloud C51: read before the lock (see above), a freeze that happened meanwhile must not be repeated
+                        BOOL isaCloudFrozenNow = [HelperTools isAppSuspended];
                         @synchronized(self) {
-                            stillShuttingDown = self->_shutdownPending && [HelperTools isInBackground] && self->_wakeupCompletions.count == 1 && self->_wakeupCompletions[completionId] != nil;
+                            stillShuttingDown = self->_shutdownPending && [HelperTools isInBackground] && self->_wakeupCompletions.count == 1 && self->_wakeupCompletions[completionId] != nil && !isaCloudFrozenNow;
                         }
                         if(stillShuttingDown)
                         {
@@ -2259,13 +2301,19 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
                     //call completion (should be done *after* the idle state check because it could freeze the app)
                     DDLogInfo(@"Calling wakeup completion handler...");
                     [HelperTools flushLogsWithTimeout:0.1];
+                    //isaCloud C51: only the path that removes the entry calls the completion handler (the UIKit task expiration may have called it already)
+                    BOOL isaCloudOwnsCompletion = NO;
                     @synchronized(self) {
+                        isaCloudOwnsCompletion = self->_wakeupCompletions[completionId] != nil;
                         [self->_wakeupCompletions removeObjectForKey:completionId];
                     }
                     //isaCloud C48: suspend the logger before the completion handler ends the task (see checkIfBackgroundTaskIsStillNeeded)
                     if(stopped)
                         [HelperTools signalSuspension];
-                    completionHandler(UIBackgroundFetchResultFailed);
+                    if(isaCloudOwnsCompletion)
+                        completionHandler(UIBackgroundFetchResultFailed);
+                    else
+                        DDLogInfo(@"isaCloud C51: wakeup %@ completion handler already called by another path", completionId);
                     
                     //trigger disconnect if we are idle and no timer is blocking us now
                     BOOL needsCheck = NO;

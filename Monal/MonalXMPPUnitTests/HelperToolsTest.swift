@@ -90,6 +90,36 @@ struct HelperToolsTest {
         #expect(HelperTools.text("precisa falar com a isa", mentionsAnyOfNames: ["isa"]))
     }
 
+    //isaCloud C50: each process writes its own rawlog files, and the debug screen lists them all
+    @Test("rawlog prefix is Monal in the app and Monal-<process> in an extension")
+    func testIsaCloudRawlogPrefix() {
+        #expect(HelperTools.isaCloudRawlogPrefix(forExtension: false, processName: "isaCloud") == "Monal")
+        #expect(HelperTools.isaCloudRawlogPrefix(forExtension: true, processName: "NotificationService") == "Monal-NotificationService")
+        #expect(HelperTools.isaCloudRawlogPrefix(forExtension: true, processName: "share Sheet!") == "Monal-shareSheet")
+        #expect(HelperTools.isaCloudRawlogPrefix(forExtension: true, processName: "") == "Monal-appex")
+    }
+
+    @Test("rawlog listing takes only the app and extension rawlog files, newest first")
+    func testIsaCloudRawlogFileInfosInDirectory() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        for name in ["Monal 2026-12-14--10-00-00-000.rawlog", "Monal-NotificationService 2026-12-14--11-00-00-000.rawlog", "Monal 2026-12-13--10-00-00-000.rawlog.gz", "notas.txt", "MonalX 2026.rawlog"] {
+            #expect(fm.createFile(atPath: dir.appendingPathComponent(name).path, contents: Data("x".utf8)))
+        }
+        //the app file is the newest one, the extension file is an hour older
+        let appFile = dir.appendingPathComponent("Monal 2026-12-14--10-00-00-000.rawlog")
+        let extFile = dir.appendingPathComponent("Monal-NotificationService 2026-12-14--11-00-00-000.rawlog")
+        try fm.setAttributes([.modificationDate: Date()], ofItemAtPath: appFile.path)
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-3600)], ofItemAtPath: extFile.path)
+
+        let infos = HelperTools.isaCloudRawlogFileInfos(inDirectory:dir.path)
+        #expect(infos.map { $0.fileName } == ["Monal 2026-12-14--10-00-00-000.rawlog", "Monal-NotificationService 2026-12-14--11-00-00-000.rawlog"])
+        //a directory that does not exist has no files
+        #expect(HelperTools.isaCloudRawlogFileInfos(inDirectory:dir.appendingPathComponent("nao-existe").path).isEmpty)
+    }
 }
 
 /// isaCloud: photo reduction before the upload (docs/analise-comprimir-imagens.md)

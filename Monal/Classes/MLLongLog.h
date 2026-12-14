@@ -11,6 +11,8 @@
 
 #import <Foundation/Foundation.h>
 
+@class DDFileLogger;
+
 NS_ASSUME_NONNULL_BEGIN
 
 @interface MLLongLog : NSObject
@@ -20,6 +22,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 //isaCloud: called once at the end of configureLogging in each process; does nothing when the long log is off
 +(void) startIfEnabled;
+
+//isaCloud C50: the long log file logger of this process, nil when the long log is off
++(DDFileLogger* _Nullable) fileLogger;
 
 //isaCloud: joins the long logs of app and extension from the last `hours` hours (plus the newest file of each),
 //writes them to one plain file in NSTemporaryDirectory() and returns it gzipped. nil when there is no file.
