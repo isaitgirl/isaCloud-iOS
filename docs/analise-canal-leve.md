@@ -233,3 +233,54 @@ O arquivo do módulo no servidor foi conferido: 515 linhas, o mesmo hash do repo
   - O log passou a contar as linhas da sala com id > h0 (`isaCloudCountOfMessagesForContact:`), antes do movimento, em vez de h1 - h0.
 - **Como conferir no log:** `gap fill of … since …: N messages, M moved`, com N igual ao número de mensagens buscadas da sala.
 
+
+## 16/12/2026: volta rápida ao app e busca mais leve (planejado, não implementado)
+
+- **Origem:** lentidão depois de uma videochamada no build 153. Pelo log longo, a maior parte foi o iPhone quente; a parte do app durou ~25 s.
+  - Às 11:47:42 o app foi ao fundo e voltou 3 s depois. Isso marcou 20 canais leves como inativos (16 na conta 47 e 4 na conta 9). Na volta, todos foram buscados **ao mesmo tempo**, porque o laço de `isaCloudFillMucLightGaps` dispara todas as salas de uma vez.
+  - Cada mensagem buscada recalculou as não lidas na thread principal ("Updating unread called"): ~40 vezes em 25 s, 200–450 ms cada, com pico de 1,4 s. Antes da chamada, o mesmo cálculo levava ~35–40 ms.
+- **Por que não dá para pular a busca só pelo tempo:** com o app inativo, o servidor **descarta** as mensagens do canal leve. Mesmo numa saída de 3 s pode haver descarte, e só a busca o recupera.
+
+### Proposta 1: carência antes do inativo (recomendada)
+
+- Ao ir para o fundo, esperar **20 s** antes de mandar o CSI `<inactive/>`. Voltando antes disso, o servidor não descarta nada: não há lacuna nem busca.
+  - 10 s cobre só olhar uma notificação; 20 s cobre copiar algo em outro app ou responder alguém. Passar de ~30 s não adianta, porque é o tempo de fundo que o iOS costuma dar.
+  - Valor fixo no código, sem opção na tela (para não abrir outro C18).
+- **Risco de crash (0xdead10cc):** o `setClientInactive` grava o estado no banco (`persistState`). Disparado tarde, isso pode coincidir com a suspensão. Regras:
+  - o disparo atrasado só roda enquanto houver tempo de fundo garantido;
+  - o `freeze` manda o inativo **antes** de congelar e cancela o timer; nenhum disparo depois do congelamento;
+  - sem tempo de fundo concedido (modo de pouca energia, atualização em segundo plano limitada), o inativo sai na hora, como hoje.
+- **Risco de silêncio sem push:** o `freeze` congela as filas mas **mantém o socket**. Se o app congelar sem mandar o inativo, o servidor o trata como ativo, manda tudo pelo socket e não gera push até a conexão cair. As mesmas regras acima evitam isso.
+- **Menores:** corrida entre voltar ao app e o disparo do timer (resolver com um número de geração conferido na fila da conta); a presença ociosa (XEP-0319) sai até 20 s mais tarde (cosmético).
+
+### Proposta 2: usar o contador `deferred` para pular salas (depois, e invertida)
+
+- **Ideia:** na volta, buscar só as salas em que o servidor descartou algo.
+- **Riscos:** o contador zera quando é lido, então qualquer leitura perdida apaga a informação.
+  - A consulta já voltou com erro `(null)` ao acordar em segundo plano.
+  - O contador vive na sessão: sessão nova, reload do módulo ou a migração para o `mod_isacloud_muc_light` o zeram.
+  - **Conferir no Lua:** se reação, correção e retratação descartadas entram no contador. Se só contar mensagem com texto, uma sala que só recebeu uma correção ficaria sem busca.
+  - **Conferir no app:** a consulta feita na retomada (`xmpp.m`, depois do resume) não exclui a extensão. Se a extensão ler o contador na mesma sessão, ela o zera; falta saber se a marca chega ao app. Talvez proibir a consulta na extensão.
+- **Forma segura:** inverter a regra. Em vez de "buscar só onde houve descarte", **"pular só a sala que o servidor confirmou com zero, na mesma sessão (comparar o id da sessão do smacks gravado ao marcar a lacuna), com resposta válida"**. Na dúvida, buscar. Assim o pior caso é o comportamento de hoje, e não uma mensagem perdida.
+- Com a proposta 1 em uso, o ganho desta cai: nas saídas longas, buscar vários canais é esperado.
+
+### Proposta 3: no máximo 3 buscas ao mesmo tempo
+
+- **Por que 3:**
+  - Com todas juntas, as respostas entopem a fila de parse da conta, que é serial; isso não acelera nada e só cria o pico.
+  - Com 1 por vez fica lento (servidores remotos levam até ~1 s por consulta; 16 salas dariam ~20 s), e um servidor fora do ar trava a fila.
+  - Com 3, a espera da rede se sobrepõe ao processamento. A estimativa é de 7–10 s para 16 salas (hoje ~13 s), e uma sala fora do ar ocupa só uma vaga.
+  - Com 5, a conta com 4 salas não mudaria nada e o pico da outra cairia pouco.
+- **Ordem:** primeiro a sala aberta na tela, depois a ordem da lista (mais recente primeiro).
+- **Cuidados:**
+  - Contar as vagas pelo `_isaCloudRoomFillInFlight` (derivado), não por um contador à parte, que pode descer duas vezes. Tudo sob o `_stateLockObject`.
+  - Tempo esgotado por sala (~20 s) libera a vaga. A sala que falhou segue a regra atual (tenta de novo na próxima ativação). Ao cair a sessão, as vagas são liberadas.
+  - A busca disparada pela entrada na sala também passa pelo limite.
+  - Pegar o `h0` quando a sala **sai** da fila, e não quando entra. A correção de ordem do build 136 (PR 99) trata as mensagens ao vivo como as de id <= h0. Uma sala que esperou na fila recebe mais mensagens ao vivo antes da busca, e elas precisam ficar antes do h0.
+  - As salas ainda na fila continuam em `_isaCloudRoomGapSince` e sobrevivem a um congelamento.
+- **O que não resolve:** o limite espalha a carga, mas não diminui o total. O maior custo na thread principal foi o recálculo de não lidas por mensagem. Juntar esses recálculos (no máximo um a cada ~0,5 s) é a melhoria complementar.
+
+### Ordem sugerida
+
+1. Proposta 1 e proposta 3, junto com o recálculo de não lidas agrupado.
+2. Proposta 2 depois, na forma invertida, depois de conferir o servidor e a extensão.

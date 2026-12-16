@@ -28,3 +28,35 @@ The remote xmpp server the user uses can trigger an extension run if it deems it
 The app uses CSI (XEP-0352) to tell the xmpp server if it is backgrounded, which will make sure the server will only send out pushes if it is absolutely necessary.
 If the user is in many (active) groups or has very active chat partners the extension can be run every minute or maybe even slightly more often, if the user does not have such active chat contacts the extension might only be run every 2-12 hours or even less often. It mainly depends on the usage pattern of the user (and his contacts of course).
 
+---
+
+# Segundo pedido: extensão do `.dev` (16/12/2026)
+
+> O primeiro pedido (texto acima) foi aprovado em 16/12/2026 só para o App ID de produção da extensão (`br.com.isacloud.messenger.notificationService`). O App ID da extensão do `.dev` não oferece a capability, então foi preciso um pedido novo, com texto próprio do isaCloud. O número do pedido de produção, citado no texto enviado, fica em `isaCloud/local/NOTAS-LOCAIS.md`.
+
+**App Information**
+- App Name: `isaCloud.dev`
+- App Store URL: `Not on the App Store yet (TestFlight only)` (se for obrigatório)
+- Apple ID of App: o do isaCloud de produção (App Store Connect → App Information), caso o `.dev` não tenha registro próprio
+- Bundle ID of the Notification Service Extension: `br.com.isacloud.messenger.dev.notificationService`
+- Use case: end-to-end encrypted messaging
+
+## Explain why existing APIs are not adequate for your app.
+isaCloud.dev is the development variant of isaCloud (bundle br.com.isacloud.messenger), an XMPP instant messenger based on the open source app Monal. The entitlement was already granted for the production Notification Service Extension (br.com.isacloud.messenger.notificationService, request <ID em NOTAS-LOCAIS>). The .dev variant has its own bundle ID so we can test changes on real devices, receiving real pushes through the APNs sandbox, side by side with the production app. Without the entitlement, the .dev build behaves differently from production exactly in the code we most need to test before shipping.
+
+Messages are end-to-end encrypted with OMEMO, so neither our push server nor the user's XMPP server can read them or decide whether a message deserves a notification. Only the extension, after connecting and decrypting, knows whether there is something to show. Without the entitlement we cannot:
+1. dismiss a notification when the message was already read on another device (XEP-0333);
+2. notify only on mentions in group chats;
+3. respect muted conversations;
+4. handle message corrections (XEP-0308) and reactions without a new alert;
+5. ignore pushes that bring no new message (federated XMPP servers may send more pushes than there are messages);
+6. report incoming calls (XEP-0353) to CallKit from the extension.
+
+## Explain why your app doesn't show a visible notification each time a push notification is received.
+A push only means "there may be something new on the server". The extension connects, fetches and decrypts what is pending, and then shows one notification per real message. Pushes that bring only read markers, corrections, reactions, messages in muted conversations or group messages without a mention must not disturb the user. Without the entitlement every one of these pushes becomes a visible notification with no content, which is what the .dev build shows today.
+
+## When your extension runs, what system and network resources does it need?
+Network access to connect to the user's XMPP server (TLS), fetch the pending stanzas and disconnect. It reads and writes the app's shared database in the app group and the keychain (OMEMO keys). Usually it finishes in a few seconds, and the session state is saved so the next run resumes quickly. It does no background work beyond handling the push.
+
+## How often does your extension run? What can trigger it to run?
+Only an incoming push. The user's XMPP server sends it through XEP-0357 to our push server (fpush), which forwards it to APNs. Our server uses Client State Indication (XEP-0352) and server-side filtering: while the app is in the background, group chat traffic without a mention, presences and read markers are held back or dropped, so pushes are sent only for things that may need the user's attention. How often it runs depends on the user's conversations: from a few times a day up to about once a minute in very active chats. The .dev variant is installed only on the developers' test devices.
