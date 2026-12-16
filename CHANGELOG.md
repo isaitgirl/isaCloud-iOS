@@ -2,7 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build (não publicado)
+## 0.0.1 (build 154) — 16/12/2026
+
+Enviado ao TestFlight às 15:14 e instalado no `.dev` do iPhone. Badge do ícone pela extensão no iOS 27 e logs da lista ao abrir (branch `fix/badge-extensao-e-log-da-lista`), push filtering também no `.dev` (branch `feat/push-filtering-dev`); as duas mescladas direto na `isaCloud`.
 
 ### Melhorias
 - **Push filtering também no `.dev`.** A Apple aprovou no mesmo dia o segundo pedido, para `br.com.isacloud.messenger.dev.notificationService`. A chave `com.apple.developer.usernotifications.filtering` entrou em `isaCloud/dev-entitlements/NotificationService/NotificationService.ios.entitlements`, e `+[HelperTools isaCloudHasPushFiltering]` devolve YES sempre (a checagem do sufixo `.dev` saiu). O código do aviso passivo continua atrás desse interruptor. O `.dev` passa a se comportar como a produção nas notificações.

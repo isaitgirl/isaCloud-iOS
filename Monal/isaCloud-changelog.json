@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "build": 154,
+      "date": "16/12/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "🔴 O número no ícone do app agora acompanha direitinho o que você já leu, até quando lê em outro aparelho.",
+            "🛠️ Mais capricho por dentro nos avisos, para o app ficar redondinho."
+          ]
+        }
+      ]
+    },
+    {
       "build": 153,
       "date": "16/12/2026",
       "sections": [
