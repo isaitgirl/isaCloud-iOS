@@ -436,6 +436,8 @@ extern NSString* const kMessageTypeFiletransfer;
 //isaCloud: YES if one of the newest unread text messages of this chat contains one of the given names (case insensitive)
 -(BOOL) hasUnreadMentionInMuc:(NSString*) buddy forAccount:(NSNumber*) accountID withNames:(NSArray<NSString*>*) names;
 -(NSNumber*) countUnreadMessages;
+//isaCloud: highest message_history_id stored in the db (diagnostics for the chat list)
+-(NSNumber* _Nullable) isaCloudMaxMessageHistoryId;
 
 -(void) muteContact:(MLContact*) contact;
 -(void) unMuteContact:(MLContact*) contact;

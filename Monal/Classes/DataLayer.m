@@ -2789,6 +2789,14 @@ static NSMutableDictionary<NSString*, NSDictionary*>* _remoteAvatarCache;
     }];
 }
 
+//isaCloud: highest message_history_id stored in the db (diagnostics for the chat list)
+-(NSNumber* _Nullable) isaCloudMaxMessageHistoryId
+{
+    return [self.db idReadTransaction:^{
+        return [self.db executeScalar:@"SELECT MAX(message_history_id) FROM message_history;"];
+    }];
+}
+
 -(NSString*) lastStanzaIdForAccount:(NSNumber*) accountID
 {
     return [self.db idReadTransaction:^{

@@ -1290,6 +1290,11 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
         break;
     }
     
+    //isaCloud: log the database state seen on foreground, to diagnose a chat list that misses a new 1:1 message
+    NSNumber* unread = [[DataLayer sharedInstance] countUnreadMessages];
+    NSNumber* maxId = [[DataLayer sharedInstance] isaCloudMaxMessageHistoryId];
+    DDLogInfo(@"isaCloud list: foreground refresh, database unread=%@, max history id=%@", unread, maxId);
+
     //trigger view updates (this has to be done because the NotificationServiceExtension could have updated the database some time ago)
     //this must be done *after* [[MLXMPPManager sharedInstance] nowForegrounded] to make sure an already open chat view
     //knows it is now foregrounded (we obviously don't mark messages as read if a chat view is in background while still loaded/"visible")

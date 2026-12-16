@@ -1235,6 +1235,10 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
         newPinnedContacts = [self filteredChatList:newPinnedContacts];
         if([self chatListFiltersActive])
             DDLogDebug(@"isaCloud: filtro dos chips levou %.1f ms (%lu + %lu conversas)", (CACurrentMediaTime() - filterStart) * 1000.0, (unsigned long)newUnpinnedContacts.count, (unsigned long)newPinnedContacts.count);
+        //isaCloud: diagnostics for a chat list that misses a new 1:1 message on foreground; only the top chat is read
+        //(unreadCount is lazy and queries the db once, the visible cell reuses the cached value of the same object)
+        MLContact* isaCloudTop = newUnpinnedContacts.firstObject;
+        DDLogInfo(@"isaCloud list: refreshDisplay loaded %lu pinned + %lu unpinned, top: %@ at %@ unread=%ld last=%@", (unsigned long)newPinnedContacts.count, (unsigned long)newUnpinnedContacts.count, isaCloudTop.contactJid ?: @"(none)", isaCloudTop.accountID, (long)(isaCloudTop != nil ? isaCloudTop.unreadCount : 0), isaCloudTop.lastInteractionTime);
 
         int unpinnedCntDiff = (int)unpinnedConCntBefore - (int)newUnpinnedContacts.count;
         int pinnedCntDiff = (int)pinnedConCntBefore - (int)newPinnedContacts.count;

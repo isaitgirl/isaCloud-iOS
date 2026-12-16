@@ -577,22 +577,22 @@ static void isaCloudTerminateAppex(void)
 -(void) updateUnread
 {
     DDLogVerbose(@"updating app badge via updateUnread");
-    UNMutableNotificationContent* content = [UNMutableNotificationContent new];
-    
+
     NSNumber* unreadMsgCnt = [[DataLayer sharedInstance] countUnreadMessages];
     NSInteger unread = 0;
     if(unreadMsgCnt != nil)
         unread = [unreadMsgCnt integerValue];
     DDLogVerbose(@"Raw badge value: %lu", (long)unread);
     DDLogDebug(@"Adding badge value: %lu", (long)unread);
-    content.badge = [NSNumber numberWithInteger:unread];
-    
-    UNNotificationRequest* request = [UNNotificationRequest requestWithIdentifier:@"badge_update" content:content trigger:nil];
-    NSError* error = [HelperTools postUserNotificationRequest:request];
-    if(error)
-        DDLogError(@"Error posting local badge_update notification: %@", error);
-    else
-        DDLogVerbose(@"Unread badge updated successfully");
+
+    //isaCloud: iOS 27 rejects a local notification that only carries a badge (UNErrorDomain Code=2002),
+    //so the extension sets the badge directly, like the app does in MonalAppDelegate updateUnread
+    [[UNUserNotificationCenter currentNotificationCenter] setBadgeCount:unread withCompletionHandler:^(NSError* error) {
+        if(error)
+            DDLogError(@"isaCloud: appex could not set the badge to %ld: %@", (long)unread, error);
+        else
+            DDLogInfo(@"isaCloud: appex set the badge to %ld", (long)unread);
+    }];
 }
 
 -(void) nowIdle:(NSNotification*) notification

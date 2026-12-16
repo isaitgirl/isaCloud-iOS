@@ -2,6 +2,15 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build (não publicado)
+
+### Correções
+- **Badge do ícone não descia pela extensão no iOS 27.** `NotificationService updateUnread` postava uma notificação local só com `content.badge` (`badge_update`), e o iOS 27 recusava sempre com `UNErrorDomain Code=2002` ("No content that needs to alert"), 338 vezes em 12 h de log. Agora a extensão chama `setBadgeCount:withCompletionHandler:`, como o app já faz em `updateUnread` do `MonalAppDelegate`. Efeito: quando a mensagem era lida em outro aparelho com o app fechado, o número do ícone ficava para trás.
+
+### Diagnóstico
+- **Linha de log no início em primeiro plano:** `isaCloud list: foreground refresh, database unread=…, max history id=…` (`MonalAppDelegate applicationWillEnterForeground:`), com o contador de não lidas e o maior `message_history_id` do banco nesse momento. Serve para investigar a lista que não mostra uma mensagem 1:1 nova ao abrir o app (só aparece ao sair e abrir de novo). Usa o novo `DataLayer isaCloudMaxMessageHistoryId`.
+- **Linha de log a cada recarga da lista:** `isaCloud list: refreshDisplay loaded N pinned + M unpinned, top: <jid> at <conta> unread=… last=…` (`ActiveChatsViewController refreshDisplay`). Lê só a conversa do topo (o `unreadCount` é preguiçoso e consulta o banco uma vez; a célula reaproveita o valor). Junto da linha anterior, diz se a mensagem nova já estava no banco ao abrir e se a lista a carregou.
+
 ## 0.0.1 (build 153) — 16/12/2026
 
 Enviado ao TestFlight às 09:56 e instalado no `.dev` do iPhone. Push filtering liberado pela Apple (pedido LZ8H53L72D, de 24/10/2026). Branch `feat/push-filtering`, mesclada direto na `isaCloud`. Validado no TestFlight em 16/12/2026: a chamada com o app fechado toca pelo CallKit, e a notificação de mensagem some na hora quando ela é lida em outro aparelho.
