@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "build": 153,
+      "date": "16/12/2026",
+      "sections": [
+        {
+          "title": "Melhorias",
+          "items": [
+            "🔕 Adeus, avisos vazios! Agora o isaCloud só aparece nas notificações quando tem mesmo uma mensagem para você.",
+            "📞 Chamadas tocam direitinho mesmo com o app fechado, com a tela de chamada do iPhone."
+          ]
+        }
+      ]
+    },
+    {
       "build": 152,
       "date": "14/12/2026",
       "sections": [

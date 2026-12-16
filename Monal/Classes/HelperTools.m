@@ -2461,33 +2461,57 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
 //placeholder that is marked so we can remove it shortly afterwards (when the appex stays alive long enough), when the
 //next push comes in or when the app is opened. The placeholder has no text of its own (nothing to translate: the appex
 //does not get the isaCloud translations); its title is the name of the app that owns the appex, so "isaCloud" and "isaCloud.dev" differ.
-//HOW TO REVERT (when the entitlement is granted): set ISACLOUD_HAS_PUSH_FILTERING to 1 (empty content again, nothing else changes).
-//To remove it completely: see docs/fpush/README.md ("Patches do push enquanto não há push filtering").
-#define ISACLOUD_HAS_PUSH_FILTERING 0
+//The entitlement was granted by Apple on 16/12/2026, but only to the production App ID of the extension
+//(br.com.isacloud.messenger.notificationService). The .dev extension does not have it yet, so the decision is made at runtime
+//by isaCloudHasPushFiltering: production gets empty content (no placeholder, nothing to remove), .dev keeps the placeholder.
+//HOW TO CHANGE (when the .dev extension gets the capability): make isaCloudHasPushFiltering return YES always, and add the
+//entitlement to isaCloud/dev-entitlements/NotificationService/NotificationService.ios.entitlements.
+//To remove the placeholder completely: see docs/fpush/README.md ("Patches do push enquanto não há push filtering").
 #define kIsaCloudPushPlaceholder @"isaCloudPushPlaceholder"
+
+//isaCloud: YES when this process belongs to an app that has the push filtering entitlement (production), NO for the .dev app.
+//Computed once: the bundle does not change while the process lives, and the appex asks for every push.
++(BOOL) isaCloudHasPushFiltering
+{
+    static BOOL hasPushFiltering = NO;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        //the appex lives in <app>.app/PlugIns/<name>.appex: go up to the app that owns it (as isaCloudPushPlaceholderContent does)
+        NSBundle* appBundle = [NSBundle mainBundle];
+        if([appBundle.bundlePath.pathExtension isEqualToString:@"appex"])
+            appBundle = [NSBundle bundleWithPath:[[appBundle.bundlePath stringByDeletingLastPathComponent] stringByDeletingLastPathComponent]] ?: appBundle;
+        //the .dev app ("br.com.isacloud.messenger.dev") has no push filtering entitlement; production has it
+        hasPushFiltering = ![appBundle.bundleIdentifier hasSuffix:@".dev"];
+    });
+    return hasPushFiltering;
+}
 
 +(UNMutableNotificationContent*) isaCloudPushPlaceholderContent
 {
     UNMutableNotificationContent* content = [UNMutableNotificationContent new];
-#if !ISACLOUD_HAS_PUSH_FILTERING
-    //the appex lives in <app>.app/PlugIns/<name>.appex: the title is the display name of the app ("isaCloud" or "isaCloud.dev")
-    NSBundle* appBundle = [NSBundle mainBundle];
-    if([appBundle.bundlePath.pathExtension isEqualToString:@"appex"])
-        appBundle = [NSBundle bundleWithPath:[[appBundle.bundlePath stringByDeletingLastPathComponent] stringByDeletingLastPathComponent]] ?: appBundle;
-    NSString* appName = appBundle.infoDictionary[@"CFBundleDisplayName"] ?: appBundle.infoDictionary[@"CFBundleName"] ?: @"isaCloud";
-    content.title = appName;
-    content.threadIdentifier = kIsaCloudPushPlaceholder;
-    content.userInfo = @{kIsaCloudPushPlaceholder: @YES};
-    content.interruptionLevel = UNNotificationInterruptionLevelPassive;
-    content.relevanceScore = 0.0;
-    content.sound = nil;
-#endif
+    //with push filtering the NSE hands over empty content, so no placeholder is needed
+    if(![self isaCloudHasPushFiltering])
+    {
+        //the appex lives in <app>.app/PlugIns/<name>.appex: the title is the display name of the app ("isaCloud" or "isaCloud.dev")
+        NSBundle* appBundle = [NSBundle mainBundle];
+        if([appBundle.bundlePath.pathExtension isEqualToString:@"appex"])
+            appBundle = [NSBundle bundleWithPath:[[appBundle.bundlePath stringByDeletingLastPathComponent] stringByDeletingLastPathComponent]] ?: appBundle;
+        NSString* appName = appBundle.infoDictionary[@"CFBundleDisplayName"] ?: appBundle.infoDictionary[@"CFBundleName"] ?: @"isaCloud";
+        content.title = appName;
+        content.threadIdentifier = kIsaCloudPushPlaceholder;
+        content.userInfo = @{kIsaCloudPushPlaceholder: @YES};
+        content.interruptionLevel = UNNotificationInterruptionLevelPassive;
+        content.relevanceScore = 0.0;
+        content.sound = nil;
+    }
     return content;
 }
 
 +(void) removeIsaCloudPushPlaceholdersAfter:(double) delay
 {
-#if !ISACLOUD_HAS_PUSH_FILTERING
+    //with push filtering there are no placeholders to remove
+    if([self isaCloudHasPushFiltering])
+        return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         UNUserNotificationCenter* center = [UNUserNotificationCenter currentNotificationCenter];
         [center getDeliveredNotificationsWithCompletionHandler:^(NSArray<UNNotification*>* notifications) {
@@ -2502,7 +2526,6 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
             }
         }];
     });
-#endif
 }
 
 //isaCloud: identifiers of the local "incoming call" notification of a call: the first one and its repeats (see
@@ -2544,7 +2567,9 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
 //exits anyway, so a busy notification center queue (see C38) can not keep it alive.
 +(void) removeIsaCloudPushPlaceholdersBeforeExitWithTimeout:(double) timeout
 {
-#if !ISACLOUD_HAS_PUSH_FILTERING
+    //with push filtering there are no placeholders to remove
+    if([self isaCloudHasPushFiltering])
+        return;
     UNUserNotificationCenter* center = [UNUserNotificationCenter currentNotificationCenter];
     NSDate* start = [NSDate date];
     NSMutableArray<NSString*>* ids = [NSMutableArray new];
@@ -2583,7 +2608,6 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
     }];
     BOOL answered = dispatch_semaphore_wait(confirmed, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(left * NSEC_PER_SEC))) == 0;
     DDLogInfo(@"isaCloud: removed %lu push placeholder notification(s) before exit in %.0f ms%@", (unsigned long)found.count, [[NSDate date] timeIntervalSinceDate:start] * 1000.0, answered ? @"" : @" (no confirmation)");
-#endif
 }
 
 +(void) removePendingSyncErrorNotifications

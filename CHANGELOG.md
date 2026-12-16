@@ -2,6 +2,16 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## 0.0.1 (build 153) — 16/12/2026
+
+Enviado ao TestFlight às 09:56 e instalado no `.dev` do iPhone. Push filtering liberado pela Apple (pedido LZ8H53L72D, de 24/10/2026). Branch `feat/push-filtering`, mesclada direto na `isaCloud`. Validado no TestFlight em 16/12/2026: a chamada com o app fechado toca pelo CallKit, e a notificação de mensagem some na hora quando ela é lida em outro aparelho.
+
+### Melhorias
+- **Entitlement `com.apple.developer.usernotifications.filtering` de volta, só na extensão de produção.** Ela volta a `Monal/NotificationService/NotificationService.ios.entitlements`, e no portal a capability "Notification (NSE) Filtering" foi ligada no App ID `br.com.isacloud.messenger.notificationService`. O App ID da extensão do `.dev` não oferece a opção, então `isaCloud/dev-entitlements/` continua sem a chave, e o app (`Monal.ios.entitlements`) também.
+- **`ISACLOUD_HAS_PUSH_FILTERING` virou decisão em tempo de execução.** `+[HelperTools isaCloudHasPushFiltering]` (calculado uma vez) responde NO quando o bundle do app termina em `.dev` e YES nos outros casos. Com filtering, `isaCloudPushPlaceholderContent` devolve conteúdo vazio (o iOS não mostra nada) e as duas funções de remoção do placeholder saem sem fazer nada. O `.dev` mantém o aviso passivo. Quando o `.dev` ganhar a capability: fazer a função devolver YES e pôr a chave no entitlement do `.dev`.
+- **Chamada com o app fechado:** com a entitlement, `reportNewIncomingVoIPPushPayload` deve funcionar a partir da extensão (antes falhava com `notificationserviceextension Code=2`). O aviso local do build 138 continua como reserva, só para quando o CallKit falhar.
+- **Servidor sem mudança:** fpush v4 (alerta de reserva passivo em pt-BR, collapse id, push de chamada fora do limite), `mod_cloud_notify_quiet` e `mod_csi_battery_saver` seguem como estão e são compatíveis. Fica para avaliar depois se os pushes "sem importância" voltam a ser alerta.
+
 ## 0.0.1 (build 152) — 14/12/2026
 
 Enviado ao TestFlight às 15:51 e instalado no `.dev` do iPhone. Cadastro sem convite com mais provedores (PR 124), copiar de novo o link e descrição dos convites pendentes dos círculos (PR 125), C50/C51 (PR 126) e parser XML com limite de token de 64 KiB (PR 127).
