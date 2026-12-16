@@ -14,6 +14,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 
 ### Correções
 - 🔴 O número no ícone do app agora acompanha direitinho o que você já leu, até quando lê em outro aparelho.
+- 🛠️ Mais capricho por dentro nos avisos, para o app ficar redondinho.
 
 ## Build 153 · 16/12/2026
 

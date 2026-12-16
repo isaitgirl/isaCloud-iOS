@@ -200,7 +200,7 @@ NSDictionary* _Nullable dictionaryComprehension(NSDictionary* _Nullable dict, id
 +(void) scheduleBackgroundTask:(BOOL) force;
 +(void) clearSyncErrorsOnAppForeground;
 +(void) removePendingSyncErrorNotifications;
-//isaCloud: YES when the app has the push filtering entitlement (production), NO for .dev (see HelperTools.m)
+//isaCloud: YES when the extension has the push filtering entitlement (isaCloud and isaCloud.dev, see HelperTools.m)
 +(BOOL) isaCloudHasPushFiltering;
 //isaCloud: placeholder for pushes while we don't have the push filtering entitlement
 +(UNMutableNotificationContent*) isaCloudPushPlaceholderContent;

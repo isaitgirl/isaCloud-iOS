@@ -4,6 +4,9 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ## Próximo build (não publicado)
 
+### Melhorias
+- **Push filtering também no `.dev`.** A Apple aprovou no mesmo dia o segundo pedido, para `br.com.isacloud.messenger.dev.notificationService`. A chave `com.apple.developer.usernotifications.filtering` entrou em `isaCloud/dev-entitlements/NotificationService/NotificationService.ios.entitlements`, e `+[HelperTools isaCloudHasPushFiltering]` devolve YES sempre (a checagem do sufixo `.dev` saiu). O código do aviso passivo continua atrás desse interruptor. O `.dev` passa a se comportar como a produção nas notificações.
+
 ### Correções
 - **Badge do ícone não descia pela extensão no iOS 27.** `NotificationService updateUnread` postava uma notificação local só com `content.badge` (`badge_update`), e o iOS 27 recusava sempre com `UNErrorDomain Code=2002` ("No content that needs to alert"), 338 vezes em 12 h de log. Agora a extensão chama `setBadgeCount:withCompletionHandler:`, como o app já faz em `updateUnread` do `MonalAppDelegate`. Efeito: quando a mensagem era lida em outro aparelho com o app fechado, o número do ícone ficava para trás.
 

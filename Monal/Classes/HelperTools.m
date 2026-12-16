@@ -2461,29 +2461,17 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
 //placeholder that is marked so we can remove it shortly afterwards (when the appex stays alive long enough), when the
 //next push comes in or when the app is opened. The placeholder has no text of its own (nothing to translate: the appex
 //does not get the isaCloud translations); its title is the name of the app that owns the appex, so "isaCloud" and "isaCloud.dev" differ.
-//The entitlement was granted by Apple on 16/12/2026, but only to the production App ID of the extension
-//(br.com.isacloud.messenger.notificationService). The .dev extension does not have it yet, so the decision is made at runtime
-//by isaCloudHasPushFiltering: production gets empty content (no placeholder, nothing to remove), .dev keeps the placeholder.
-//HOW TO CHANGE (when the .dev extension gets the capability): make isaCloudHasPushFiltering return YES always, and add the
-//entitlement to isaCloud/dev-entitlements/NotificationService/NotificationService.ios.entitlements.
+//The entitlement was granted by Apple on 16/12/2026 to both extensions (br.com.isacloud.messenger.notificationService and
+//br.com.isacloud.messenger.dev.notificationService), so isaCloudHasPushFiltering answers YES and the NSE hands over empty
+//content again, as in Monal. The placeholder code stays behind that switch for a build without the entitlement.
 //To remove the placeholder completely: see docs/fpush/README.md ("Patches do push enquanto não há push filtering").
 #define kIsaCloudPushPlaceholder @"isaCloudPushPlaceholder"
 
-//isaCloud: YES when this process belongs to an app that has the push filtering entitlement (production), NO for the .dev app.
-//Computed once: the bundle does not change while the process lives, and the appex asks for every push.
+//isaCloud: YES when the extension has the push filtering entitlement. Both isaCloud and isaCloud.dev have it since 16/12/2026;
+//answer NO here only for a build signed without it (the NSE would then show the original alert of every push).
 +(BOOL) isaCloudHasPushFiltering
 {
-    static BOOL hasPushFiltering = NO;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        //the appex lives in <app>.app/PlugIns/<name>.appex: go up to the app that owns it (as isaCloudPushPlaceholderContent does)
-        NSBundle* appBundle = [NSBundle mainBundle];
-        if([appBundle.bundlePath.pathExtension isEqualToString:@"appex"])
-            appBundle = [NSBundle bundleWithPath:[[appBundle.bundlePath stringByDeletingLastPathComponent] stringByDeletingLastPathComponent]] ?: appBundle;
-        //the .dev app ("br.com.isacloud.messenger.dev") has no push filtering entitlement; production has it
-        hasPushFiltering = ![appBundle.bundleIdentifier hasSuffix:@".dev"];
-    });
-    return hasPushFiltering;
+    return YES;
 }
 
 +(UNMutableNotificationContent*) isaCloudPushPlaceholderContent

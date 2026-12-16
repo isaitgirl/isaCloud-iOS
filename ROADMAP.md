@@ -288,5 +288,5 @@ Funcionalidades que ainda não entraram na fila: decidir se valem a pena antes d
 
 ## Pendências fora do código
 
-- ~~**Push filtering:**~~ **liberado pela Apple em 16/12/2026** e ligado no build 153, só na extensão de produção (o App ID da extensão do `.dev` não oferece a capability). Falta validar no TestFlight e, se quiser, pedir a capability para o `.dev`. Ver `docs/decisoes.md` ("Push filtering liberado pela Apple").
+- ~~**Push filtering:**~~ **liberado pela Apple em 16/12/2026** e ligado no build 153, só na extensão de produção (o App ID da extensão do `.dev` não oferece a capability). Validado no TestFlight (chamada pelo CallKit). O `.dev` também foi liberado no mesmo dia e ligado na branch `feat/push-filtering-dev`. Ver `docs/decisoes.md` ("Push filtering liberado pela Apple").
 - Outras pendências deste tipo: seção "Pendências" do `CLAUDE.md`.
