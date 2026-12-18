@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "build": 156,
+      "date": "18/12/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "💬 Mensagens e fotos voltaram a sair normalmente nas conversas protegidas. Desculpa pelo susto!"
+          ]
+        }
+      ]
+    },
+    {
       "build": 155,
       "date": "18/12/2026",
       "sections": [

@@ -2,6 +2,13 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## 0.0.1 (build 156) — 18/12/2026
+
+Enviado ao TestFlight às 16:09 e instalado no `.dev` do iPhone. Correção urgente de uma regressão do build 155.
+
+### Correções
+- **Build 155 recusava toda mensagem OMEMO (regressão).** A proteção nova de `-[MLOMEMO encryptMessage:withMessage:toContact:]` contava as chaves do envelope com `[envelope find:@"header/key"]`. No envelope montado localmente, os `<key>` entram no `<header>` antes de ele entrar no `<encrypted>` e não herdam o namespace, então a busca não achava nenhum: a contagem dava zero (até para os nossos próprios devices) e toda mensagem cifrada com texto, foto ou texto, era recusada com "Enviar novamente". Visto no iPhone da Isadora às 15:58 (`refusing to send ... keys for own devices: 0`). Agora a contagem percorre `envelope.children` → `header` → `key` e lê o atributo `rid` direto. As chaves e a identidade não foram afetadas (`deviceid` 1897514526 o tempo todo). Faltou, antes do envio do 155, mandar uma mensagem cifrada num aparelho real.
+
 ## 0.0.1 (build 155) — 18/12/2026
 
 Enviado ao TestFlight às 15:13 e instalado no `.dev` do iPhone. Correções de OMEMO (branch `fix/omemo-sem-chaves`, mesclada direto na `isaCloud`). No servidor, no mesmo dia e sem relação com o app: `mod_cloud_notify_quiet` v6 (MDS e leitura por carbon viram alerta "Leitura sincronizada", para a extensão tirar a notificação lida em outro aparelho com o app fechado).

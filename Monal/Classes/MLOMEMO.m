@@ -1370,13 +1370,23 @@ $$
         {
             NSUInteger keysForOthers = 0;
             NSUInteger keysForOwnDevices = 0;
-            for(MLXMLNode* key in [envelope find:@"header/key"])
+            //the envelope was built locally: walk its children directly. A query like "header/key" finds nothing here, because the
+            //key nodes were added to the header before it got the namespace of the encrypted node; build 155 refused every message because of that
+            for(MLXMLNode* header in envelope.children)
             {
-                NSNumber* rid = [key findFirst:@"/@rid|uint"];
-                if(rid != nil && [myDevices containsObject:rid])
-                    keysForOwnDevices++;
-                else
-                    keysForOthers++;
+                if(![header.element isEqualToString:@"header"])
+                    continue;
+                for(MLXMLNode* key in header.children)
+                {
+                    if(![key.element isEqualToString:@"key"])
+                        continue;
+                    NSString* ridString = key.attributes[@"rid"];
+                    NSNumber* rid = ridString != nil ? @((uint32_t)[ridString longLongValue]) : nil;
+                    if(rid != nil && [myDevices containsObject:rid])
+                        keysForOwnDevices++;
+                    else
+                        keysForOthers++;
+                }
             }
             if(keysForOthers == 0)
             {
