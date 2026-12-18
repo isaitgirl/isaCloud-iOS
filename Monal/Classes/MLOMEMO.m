@@ -142,6 +142,12 @@ static NSDictionary* trustLevels2Text = nil;
         //Create identity key pair
         self.monalSignalStore.identityKeyPair = [signalHelper generateIdentityKeyPair];
         self.monalSignalStore.signedPreKey = [signalHelper generateSignedPreKeyWithIdentity:self.monalSignalStore.identityKeyPair signedPreKeyId:1];
+        //isaCloud: persist the new identity (signalIdentity) and its signed prekey right away. Before, they were only written by
+        //generateNewKeysIfNeeded (saveValues:), which runs only when prekeys are missing; the prekeys are stored per account, not per
+        //identity, so an account that lost its signalIdentity row but kept its prekeys never saved the new identity again and created
+        //another one at every new process (a new OMEMO device at every full login: goticodocalypso, 12 devices on 17/12/2026, and the
+        //first message of each one went out without keys). Same code in Monal upstream (develop, 18/12/2026).
+        [self.monalSignalStore saveValues:@[]];
         SignalAddress* address = [[SignalAddress alloc] initWithName:self.account.connectionProperties.identity.jid deviceId:self.monalSignalStore.deviceid];
         [self.monalSignalStore saveIdentity:address identityKey:self.monalSignalStore.identityKeyPair.publicKey];
         //do everything done in MLSignalStore init not already mimicked above
@@ -149,7 +155,7 @@ static NSDictionary* trustLevels2Text = nil;
         [self.monalSignalStore cleanupDeletedDevices];
         [self notifyKnownDevicesUpdated:address.name];
         //we generated a new identity
-        DDLogWarn(@"Created new omemo identity with deviceid: %@", @(self.monalSignalStore.deviceid));
+        DDLogWarn(@"Created new omemo identity with deviceid: %@ (account %@, prekeys already stored for the account: %u)", @(self.monalSignalStore.deviceid), self.account.accountID, [self.monalSignalStore getPreKeyCount]);
         //don't alert on new deviceids we could never see before because this is our first connection (otherwise, we'd already have our own deviceid)
         //this has to be a property of the xmpp class to persist it even across state resets
         self.account.hasSeenOmemoDeviceListAfterOwnDeviceid = NO;
@@ -1318,7 +1324,7 @@ $$
     return encrypted;
 }
 
--(void) encryptMessage:(XMPPMessage*) messageNode withMessage:(NSString* _Nullable) message toContact:(NSString*) toContact
+-(BOOL) encryptMessage:(XMPPMessage*) messageNode withMessage:(NSString* _Nullable) message toContact:(NSString*) toContact
 {
     MLAssert(self.signalContext != nil, @"signalContext should be initiated.");
 
@@ -1336,6 +1342,11 @@ $$
 
     //check if we found omemo keys of at least one of the recipients or more than 1 own device, otherwise don't encrypt anything
     NSSet<NSNumber*>* myDevices = [self knownDevicesForAddressName:self.account.connectionProperties.identity.jid];
+    //isaCloud: devices of the destination (the contact, or the members of a group) we know before adding our own ones
+    NSUInteger otherDeviceCount = 0;
+    for(NSString* jid in contactDeviceMap)
+        if(![jid isEqualToString:self.account.connectionProperties.identity.jid])
+            otherDeviceCount += contactDeviceMap[jid].count;
     if(contactDeviceMap.count > 0 || myDevices.count > 1)
     {
         //add encryption for all of our own devices to contactDeviceMap
@@ -1347,10 +1358,35 @@ $$
         if(envelope == nil)
         {
             DDLogError(@"Got nil envelope!");
-            return;
+            return message == nil;
+        }
+
+        //isaCloud: a message with a text that no device of the destination can decrypt is not sent. encryptString: skips every device
+        //without a working session (it only asks to rebuild it), so right after our own OMEMO identity changed the envelope came out
+        //with no <key> at all, or only with keys of our own devices: the message was lost for everybody, silently (goticodocalypso,
+        //17/12/2026: Gajim logged "no keys found"). The caller marks the message as failed instead ("Resend"); the sessions
+        //asked for here are usually ready by then. Key transport messages (no text) and destinations without known devices keep the old behavior.
+        if(message != nil && otherDeviceCount > 0)
+        {
+            NSUInteger keysForOthers = 0;
+            NSUInteger keysForOwnDevices = 0;
+            for(MLXMLNode* key in [envelope find:@"header/key"])
+            {
+                NSNumber* rid = [key findFirst:@"/@rid|uint"];
+                if(rid != nil && [myDevices containsObject:rid])
+                    keysForOwnDevices++;
+                else
+                    keysForOthers++;
+            }
+            if(keysForOthers == 0)
+            {
+                DDLogError(@"isaCloud OMEMO: refusing to send message %@ to %@: none of the %lu known devices of the destination got a key (keys for own devices: %lu, own deviceid: %u)", messageNode.id, toContact, (unsigned long)otherDeviceCount, (unsigned long)keysForOwnDevices, self.monalSignalStore.deviceid);
+                return NO;
+            }
         }
         [messageNode addChildNode:envelope];
     }
+    return YES;
 }
 
 -(NSNumber* _Nullable) getTrustLevelForJid:(NSString*) jid andDeviceId:(NSNumber*) deviceid

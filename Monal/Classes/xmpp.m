@@ -4333,9 +4333,20 @@ static NSLock* isaCloudTimeoutsLock(void)
         //which processes OMEMO stanzas inside its write transaction. Encrypting outside a transaction took the signal lock first and
         //then waited for the database to store the session, while the receive queue held the database and waited for the signal
         //lock: a deadlock that froze the main thread when sending a shared photo (03/11/2026)
+        __block BOOL omemoOk = YES;
         [[DataLayer sharedInstance] createTransaction:^{
-            [self.omemo encryptMessage:messageNode withMessage:message toContact:contact.contactJid];
+            omemoOk = [self.omemo encryptMessage:messageNode withMessage:message toContact:contact.contactJid];
         }];
+        //isaCloud: no device of the destination got a key (right after our own OMEMO identity changed): the message is not sent,
+        //it is marked as failed so that the person can tap Resend (see MLOMEMO encryptMessage:withMessage:toContact:)
+        if(!omemoOk)
+        {
+            NSString* errorType = @"OMEMO";
+            NSString* errorReason = NSLocalizedString(@"This message was not sent: no device of the contact could be encrypted for yet. Tap Resend in a moment.", @"isaCloud: OMEMO message refused because no device of the destination got a key");
+            [[DataLayer sharedInstance] setMessageId:messageNode.id andJid:contact.contactJid errorType:errorType errorReason:errorReason];
+            [[MLNotificationQueue currentQueue] postNotificationName:kMonalMessageErrorNotice object:nil userInfo:@{kMessageId: messageNode.id, @"jid": contact.contactJid, @"errorType": errorType, @"errorReason": errorReason}];
+            return;
+        }
         [self addEME:@"eu.siacs.conversations.axolotl" withName:@"OMEMO" toMessageNode:messageNode];
     }
     else
@@ -4864,7 +4875,8 @@ static NSLock* isaCloudTimeoutsLock(void)
 
 //the message node of a scheduled text: the fields of a text sent now (OMEMO when encrypted, receipts, chat markers, store hint). It is built here,
 //so the normal send path (sendMessage: above, with replies, polls and stickers) is not changed
--(XMPPMessage*) scheduledMessageNodeForText:(NSString*) text toContact:(MLContact*) contact isEncrypted:(BOOL) encrypt messageId:(NSString*) messageId
+//isaCloud: returns nil when OMEMO refuses the text (no device of the destination got a key), see sendMessage: above
+-(XMPPMessage* _Nullable) scheduledMessageNodeForText:(NSString*) text toContact:(MLContact*) contact isEncrypted:(BOOL) encrypt messageId:(NSString*) messageId
 {
     XMPPMessage* messageNode = [[XMPPMessage alloc] initToContact:contact];
     messageNode.id = messageId;
@@ -4873,9 +4885,12 @@ static NSLock* isaCloudTimeoutsLock(void)
     if(encrypt)
     {
         //same order as sendMessage: the database first, then the signal lock (see the note there)
+        __block BOOL omemoOk = YES;
         [[DataLayer sharedInstance] createTransaction:^{
-            [self.omemo encryptMessage:messageNode withMessage:text toContact:contact.contactJid];
+            omemoOk = [self.omemo encryptMessage:messageNode withMessage:text toContact:contact.contactJid];
         }];
+        if(!omemoOk)
+            return nil;
         [self addEME:@"eu.siacs.conversations.axolotl" withName:@"OMEMO" toMessageNode:messageNode];
     }
     else
@@ -4910,7 +4925,14 @@ static NSLock* isaCloudTimeoutsLock(void)
         return;
     }
     DDLogInfo(@"Scheduling message %@ to %@ for %@", messageId, contact.contactJid, [HelperTools generateDateTimeString:date]);
-    MLXMLNode* forwarded = [[MLXMLNode alloc] initWithElement:@"forwarded" andNamespace:@"urn:xmpp:forward:0" withAttributes:@{} andChildren:@[[self scheduledMessageNodeForText:text toContact:contact isEncrypted:encrypt messageId:messageId]] andData:nil];
+    XMPPMessage* textNode = [self scheduledMessageNodeForText:text toContact:contact isEncrypted:encrypt messageId:messageId];
+    if(textNode == nil)
+    {
+        //isaCloud: no device of the destination got a key yet: nothing is sent to the server, the person tries again later
+        completion(nil, NSLocalizedString(@"The message could not be encrypted yet. Try again in a moment.", @"isaCloud: scheduled OMEMO message refused because no device of the destination got a key"));
+        return;
+    }
+    MLXMLNode* forwarded = [[MLXMLNode alloc] initWithElement:@"forwarded" andNamespace:@"urn:xmpp:forward:0" withAttributes:@{} andChildren:@[textNode] andData:nil];
     MLXMLNode* schedule = [[MLXMLNode alloc] initWithElement:@"schedule" andNamespace:@"urn:isacloud:schedule:0" withAttributes:@{
         @"at": [HelperTools generateDateTimeString:date],
     } andChildren:@[forwarded] andData:nil];

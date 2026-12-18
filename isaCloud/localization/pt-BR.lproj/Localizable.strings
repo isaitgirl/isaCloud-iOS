@@ -698,3 +698,7 @@
 
 /* RegisterAccount.swift: última opção do menu de servidores */
 "Other provider" = "Outro provedor";
+
+/* isaCloud: OMEMO sem chaves (xmpp.m) */
+"This message was not sent: no device of the contact could be encrypted for yet. Tap Resend in a moment." = "Esta mensagem não foi enviada: ainda não deu para cifrar para nenhum aparelho do contato. Toque em Enviar novamente daqui a pouco.";
+"The message could not be encrypted yet. Try again in a moment." = "Ainda não deu para cifrar a mensagem. Tente de novo daqui a pouco.";
