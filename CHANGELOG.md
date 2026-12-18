@@ -2,6 +2,12 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Não publicado (branch `fix/omemo-sem-chaves`)
+
+### Correções
+- **Identidade OMEMO nova a cada login completo.** `-[MLOMEMO createLocalIdentiyKeyPairIfNeeded]` cria `deviceid` e identidade novos quando `MLSignalStore` não acha a linha da conta em `signalIdentity`, mas só gravava a identidade em `saveValues:`, chamado por `generateNewKeysIfNeeded` apenas quando faltam prekeys. As prekeys ficam por conta, não por identidade: uma conta sem a linha `signalIdentity` e com prekeys suficientes nunca gravava a identidade nova e gerava outra a cada processo novo. Caso real: goticodocalypso@capivaral.cc, 12 devices OMEMO em 17/12/2026 e mais 3 em 18/12, um por login completo (`Authenticated` no Prosody). Agora a identidade e a signed prekey são gravadas (`saveValues:@[]`) no momento em que são criadas, e o log `Created new omemo identity` mostra a conta e quantas prekeys ela já tinha. O Monal upstream (`develop`, 18/12/2026) tem o mesmo código. Ainda falta descobrir como a linha `signalIdentity` sumiu: isso depende do log do aparelho afetado.
+- **Mensagem OMEMO saía sem nenhuma chave.** `encryptString:toDeviceids:` pula os devices sem sessão (só pede para refazê-la). Logo depois de uma identidade nova, nenhum device tinha sessão, e a mensagem saía com o `<header>` sem `<key>`: perdida para todos, em silêncio (o Gajim registrava `no keys found` e o isaCloud, "device desconhecido"). Agora `-[MLOMEMO encryptMessage:withMessage:toContact:]` devolve `BOOL`: NO quando há texto, o destino tem devices conhecidos e nenhum deles recebeu chave. Nesse caso, `-[xmpp sendMessage:…]` não envia e marca a mensagem com erro (`OMEMO`, "Enviar novamente"); a sessão pedida durante a tentativa costuma estar pronta no reenvio. A mensagem agendada devolve o erro ao agendar. Mensagens de transporte de chave e destinos sem devices conhecidos seguem como antes.
+
 ## 0.0.1 (build 154) — 16/12/2026
 
 Enviado ao TestFlight às 15:14 e instalado no `.dev` do iPhone. Badge do ícone pela extensão no iOS 27 e logs da lista ao abrir (branch `fix/badge-extensao-e-log-da-lista`), push filtering também no `.dev` (branch `feat/push-filtering-dev`); as duas mescladas direto na `isaCloud`.
