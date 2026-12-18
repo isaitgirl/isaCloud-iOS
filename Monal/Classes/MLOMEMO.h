@@ -34,6 +34,8 @@ NS_ASSUME_NONNULL_BEGIN
 //isaCloud: NO when the message must not be sent: it has a text, the destination has known devices and none of them got a key
 //(e.g. right after our own OMEMO identity changed and there's no session yet); the message node is left without an envelope then
 -(BOOL) encryptMessage:(XMPPMessage*) messageNode withMessage:(NSString* _Nullable) message toContact:(NSString*) toContact;
+//isaCloud: keys of an envelope from encryptString:toDeviceids: for devices not in ownDevices (the ones in ownDevices go to keysForOwnDevices)
++(NSUInteger) isaCloudCountKeysInEnvelope:(MLXMLNode*) envelope ownDevices:(NSSet<NSNumber*>*) ownDevices keysForOwnDevices:(NSUInteger* _Nullable) keysForOwnDevices;
 -(NSString* _Nullable) decryptOmemoEnvelope:(MLXMLNode*) envelope forSenderJid:(NSString*) senderJid inMuc:(NSString* _Nullable) mucJid andReturnErrorString:(BOOL) returnErrorString;
 -(NSString* _Nullable) decryptMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid;
 //isaCloud: decrypts an old message loaded from the archive (scrolling back) without touching the session; nil when it can't be decrypted

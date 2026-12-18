@@ -246,6 +246,7 @@
 		84C1CD542A8F6196007076ED /* MLStreamRedirect.h in Headers */ = {isa = PBXBuildFile; fileRef = 84C1CD532A8F6196007076ED /* MLStreamRedirect.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		84C6F6032D597FB20015575E /* ParserTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 84C6F6022D597FB20015575E /* ParserTest.m */; };
 		84C6F6052D597FD10015575E /* SDPTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 84C6F6042D597FD10015575E /* SDPTest.m */; };
+		1C0DE0A0B0C0D0E0F0A0B0C2 /* IsaCloudOmemoEnvelopeTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 1C0DE0A0B0C0D0E0F0A0B0C1 /* IsaCloudOmemoEnvelopeTest.m */; };
 		84C6F6072D597FF40015575E /* HandlerTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 84C6F6062D597FF40015575E /* HandlerTest.m */; };
 		84CAED6D2ECAC5E500F4FCBF /* XMPPIQ.h in Headers */ = {isa = PBXBuildFile; fileRef = 26CF3EA81780D6B7002B7085 /* XMPPIQ.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		84CAED6E2ECAC5F700F4FCBF /* XMPPMessage.h in Headers */ = {isa = PBXBuildFile; fileRef = 262D9EA817921E82009292B4 /* XMPPMessage.h */; settings = {ATTRIBUTES = (Public, ); }; };
@@ -777,6 +778,7 @@
 		84C1CD532A8F6196007076ED /* MLStreamRedirect.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MLStreamRedirect.h; sourceTree = "<group>"; };
 		84C6F6022D597FB20015575E /* ParserTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ParserTest.m; sourceTree = "<group>"; };
 		84C6F6042D597FD10015575E /* SDPTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SDPTest.m; sourceTree = "<group>"; };
+		1C0DE0A0B0C0D0E0F0A0B0C1 /* IsaCloudOmemoEnvelopeTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = IsaCloudOmemoEnvelopeTest.m; sourceTree = "<group>"; };
 		84C6F6062D597FF40015575E /* HandlerTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = HandlerTest.m; sourceTree = "<group>"; };
 		84D31CE528653B83006D7926 /* WebRTCClient.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = WebRTCClient.swift; path = Classes/WebRTCClient.swift; sourceTree = SOURCE_ROOT; };
 		84DED8552EE0774600401D3A /* MLChannelContact.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MLChannelContact.m; sourceTree = "<group>"; };
@@ -1722,6 +1724,7 @@
 				C1B940E826144AF400E9D290 /* MonalXMPPUnitTests-Bridging-Header.h */,
 				84C6F6022D597FB20015575E /* ParserTest.m */,
 				84C6F6042D597FD10015575E /* SDPTest.m */,
+				1C0DE0A0B0C0D0E0F0A0B0C1 /* IsaCloudOmemoEnvelopeTest.m */,
 				84C6F6062D597FF40015575E /* HandlerTest.m */,
 			);
 			path = MonalXMPPUnitTests;
@@ -2705,6 +2708,7 @@
 				C1049189261301530054AC9E /* MonalXMPPUnitTests.swift in Sources */,
 				C1B940EA26144AF500E9D290 /* AESGCMTest.m in Sources */,
 				84C6F6052D597FD10015575E /* SDPTest.m in Sources */,
+				1C0DE0A0B0C0D0E0F0A0B0C2 /* IsaCloudOmemoEnvelopeTest.m in Sources */,
 				C1049199261301710054AC9E /* MLCryptoTest.swift in Sources */,
 				A1C0FFEE00000000005A0013 /* IsaCloudSupervisionRules.swift in Sources */,
 				A1C0FFEE00000000005A0014 /* IsaCloudSupervisionTests.swift in Sources */,

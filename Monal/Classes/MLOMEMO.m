@@ -1324,6 +1324,35 @@ $$
     return encrypted;
 }
 
+//isaCloud: counts the <key> elements of an envelope built by encryptString:toDeviceids: (returns the keys for devices not in ownDevices)
+//The envelope was built locally: its children are walked directly. A query like "header/key" finds nothing here, because the key
+//nodes are added to the header before the header gets the namespace of the encrypted node (addChildNode copies the parent's xmlns
+//only at insertion time); build 155 refused every OMEMO message because of that. Covered by IsaCloudOmemoEnvelopeTest.m
++(NSUInteger) isaCloudCountKeysInEnvelope:(MLXMLNode*) envelope ownDevices:(NSSet<NSNumber*>*) ownDevices keysForOwnDevices:(NSUInteger* _Nullable) keysForOwnDevices
+{
+    NSUInteger others = 0;
+    NSUInteger own = 0;
+    for(MLXMLNode* header in envelope.children)
+    {
+        if(![header.element isEqualToString:@"header"])
+            continue;
+        for(MLXMLNode* key in header.children)
+        {
+            if(![key.element isEqualToString:@"key"])
+                continue;
+            NSString* ridString = key.attributes[@"rid"];
+            NSNumber* rid = ridString != nil ? @((uint32_t)[ridString longLongValue]) : nil;
+            if(rid != nil && [ownDevices containsObject:rid])
+                own++;
+            else
+                others++;
+        }
+    }
+    if(keysForOwnDevices != NULL)
+        *keysForOwnDevices = own;
+    return others;
+}
+
 -(BOOL) encryptMessage:(XMPPMessage*) messageNode withMessage:(NSString* _Nullable) message toContact:(NSString*) toContact
 {
     MLAssert(self.signalContext != nil, @"signalContext should be initiated.");
@@ -1368,26 +1397,8 @@ $$
         //asked for here are usually ready by then. Key transport messages (no text) and destinations without known devices keep the old behavior.
         if(message != nil && otherDeviceCount > 0)
         {
-            NSUInteger keysForOthers = 0;
             NSUInteger keysForOwnDevices = 0;
-            //the envelope was built locally: walk its children directly. A query like "header/key" finds nothing here, because the
-            //key nodes were added to the header before it got the namespace of the encrypted node; build 155 refused every message because of that
-            for(MLXMLNode* header in envelope.children)
-            {
-                if(![header.element isEqualToString:@"header"])
-                    continue;
-                for(MLXMLNode* key in header.children)
-                {
-                    if(![key.element isEqualToString:@"key"])
-                        continue;
-                    NSString* ridString = key.attributes[@"rid"];
-                    NSNumber* rid = ridString != nil ? @((uint32_t)[ridString longLongValue]) : nil;
-                    if(rid != nil && [myDevices containsObject:rid])
-                        keysForOwnDevices++;
-                    else
-                        keysForOthers++;
-                }
-            }
+            NSUInteger keysForOthers = [MLOMEMO isaCloudCountKeysInEnvelope:envelope ownDevices:myDevices keysForOwnDevices:&keysForOwnDevices];
             if(keysForOthers == 0)
             {
                 DDLogError(@"isaCloud OMEMO: refusing to send message %@ to %@: none of the %lu known devices of the destination got a key (keys for own devices: %lu, own deviceid: %u)", messageNode.id, toContact, (unsigned long)otherDeviceCount, (unsigned long)keysForOwnDevices, self.monalSignalStore.deviceid);
