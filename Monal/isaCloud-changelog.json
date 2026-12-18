@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "build": 155,
+      "date": "18/12/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "🔐 Suas conversas protegidas ficaram mais firmes: nenhuma mensagem some sem aviso. Se der para enviar só daqui a pouco, o app avisa e é só tocar em \"Enviar novamente\".",
+            "🛠️ Mais capricho por dentro na proteção das conversas, para o app ficar redondinho."
+          ]
+        }
+      ]
+    },
+    {
       "build": 154,
       "date": "16/12/2026",
       "sections": [
