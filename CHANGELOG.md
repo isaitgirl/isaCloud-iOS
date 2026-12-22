@@ -4,6 +4,8 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ## 0.0.1 (build 158) — 22/12/2026
 
+Enviado ao TestFlight às 20:48 e instalado no `.dev` do iPhone. Branch `feature/icone-fediverso-menu`, mesclada direto na `isaCloud`. No Android, a mesma mudança saiu no mesmo dia na 2.21.2-111, só no canal beta.
+
 ### Melhorias
 - **Ícone do fediverso no menu do avatar.** Ícone rosa (14 pt, `FediverseIcon`) logo depois do JID das contas vinculadas, como no Android (o JID longo é cortado no meio), com rótulo de acessibilidade; estado de vínculo guardado em memória por conta (`FediverseService.linkedState`), atualizado nas respostas do servidor de `fetchLink`, `finishLink` e `unlink`, sem religar por resposta antiga (epoch); `refreshLinkStates()` chamado ao aparecer o menu, só para contas sem estado conhecido.
 
