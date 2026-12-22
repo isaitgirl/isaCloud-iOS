@@ -116,6 +116,8 @@ enum DummySettingsRows {
 {
     [super viewWillAppear:animated];
     [self refreshAccountList];
+    //isaCloud fediverse: asks once the links of the accounts whose state is not known yet (the rows are redrawn when they arrive)
+    [FediverseLauncher refreshLinkStates];
 
     _tappedVersionInfo = 0;
     self.selected = nil;

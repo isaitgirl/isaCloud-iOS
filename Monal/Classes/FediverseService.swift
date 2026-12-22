@@ -81,6 +81,8 @@ final class FediverseService {
     private var states: [Int: FediverseAccountState] = [:]
     /// per account, never removed: a change of the link makes every load that started before it give up
     private var epochs: [Int: Int] = [:]
+    /// isaCloud fediverse: per account, whether it is linked to the fediverse; a missing value means it is not known yet
+    private var linkedState: [Int: Bool] = [:]
 
     private init() {
         let directory = (try? FediverseLocalStore.defaultDirectory())
@@ -174,14 +176,46 @@ final class FediverseService {
 
     /// the link of the account, or nil when it is not linked
     func fetchLink(_ account: xmpp) async throws -> FediverseLink? {
+        let id = accountID(account)
+        // isaCloud fediverse: an answer that comes after an unlink or a new link is old, so it does not change the remembered state
+        let startedEpoch = epoch(id)
         let dictionary = try await rawLink(account)
         if dictionary.isEmpty {
+            if epoch(id) == startedEpoch {
+                setLinked(false, for: id)
+            }
             return nil
         }
         guard let link = FediverseLink(dictionary: dictionary) else {
             throw FediverseError.generic
         }
+        if epoch(id) == startedEpoch {
+            setLinked(true, for: id)
+        }
         return link
+    }
+
+    /// isaCloud fediverse: true only when the account is known to be linked (the menu shows its icon)
+    func isLinked(accountID: Int) -> Bool {
+        return linkedState[accountID] == true
+    }
+
+    /// isaCloud fediverse: asks the link of each connected account whose state is not known yet; the errors are ignored
+    func refreshLinkStates() {
+        for account in FediverseService.availableAccounts() where linkedState[accountID(account)] == nil {
+            Task { @MainActor in
+                _ = try? await self.fetchLink(account)
+            }
+        }
+    }
+
+    /// isaCloud fediverse: the notification comes only when the value changes
+    private func setLinked(_ linked: Bool, for id: Int) {
+        guard linkedState[id] != linked else {
+            return
+        }
+        linkedState[id] = linked
+        notify(id)
     }
 
     /// what the screen shows about the local list (from the last read of this session)
@@ -273,6 +307,7 @@ final class FediverseService {
         }
         // isaCloud fediverse: the link changed, so every load that is still running gives up; the old list stays only for the same address
         bumpEpoch(id)
+        setLinked(true, for: id)
         mutate(id) { state in
             state.list = nil
             state.friends = []
@@ -319,6 +354,7 @@ final class FediverseService {
             }
         }
         bumpEpoch(id)
+        setLinked(false, for: id)
         mutate(id) { state in
             state.pending = nil
             state.list = nil
@@ -746,6 +782,7 @@ final class FediverseService {
     private func forgetAccount(_ id: Int) {
         bumpEpoch(id)
         states[id] = nil
+        linkedState[id] = nil
         let store = self.store
         Task.detached(priority: .utility) {
             store.remove(accountID: id)
@@ -894,5 +931,24 @@ final class FediverseService {
 final class FediverseLauncher: NSObject {
     @objc static func start() {
         FediverseService.shared.start()
+    }
+
+    /// isaCloud fediverse: for the menu of the accounts (Objective-C): the account is linked and the feature is available for it.
+    /// Only a connected account can show the icon, because the availability is read from the connection
+    @objc static func showsLinkIcon(accountID: NSNumber) -> Bool {
+        let id = accountID.intValue
+        guard FediverseService.shared.isLinked(accountID: id) else {
+            return false
+        }
+        let connected = (MLXMPPManager.sharedInstance().connectedXMPP as? [xmpp]) ?? []
+        guard let account = connected.first(where: { $0.accountID.intValue == id }) else {
+            return false
+        }
+        return FediverseService.isAvailable(account)
+    }
+
+    /// isaCloud fediverse: for the menu of the accounts (Objective-C), asks the links of the accounts whose state is not known yet
+    @objc static func refreshLinkStates() {
+        FediverseService.shared.refreshLinkStates()
     }
 }

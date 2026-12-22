@@ -50,6 +50,16 @@
     NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
     [nc addObserver:self selector:@selector(refreshAccountList) name:kMonalAccountStatusChanged object:nil];
     [nc addObserver:self selector:@selector(refreshAccountList) name:kMonalRefresh object:nil];
+    //isaCloud fediverse: the icon of the linked accounts changes when a link changes (FediverseService.updated, the name of the Swift notification)
+    [nc addObserver:self selector:@selector(fediverseLinksUpdated:) name:@"isaCloudFediverseUpdated" object:nil];
+}
+
+//isaCloud fediverse: only redraws the rows; it does not ask the server, so it cannot start another refresh
+-(void) fediverseLinksUpdated:(NSNotification*) notification
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self.accountsTable reloadData];
+    });
 }
 
 -(void) dealloc
@@ -83,6 +93,8 @@
     [cell initTapCell:@"\n\n"];
     NSDictionary* account = [self.accountList objectAtIndex:accNo];
     MLAssert(account != nil, ([NSString stringWithFormat:@"Expected non nil account in row %lu", (unsigned long)accNo]));
+    //isaCloud fediverse: a reused cell must not keep the label of an earlier account
+    cell.accessibilityLabel = nil;
     if([(NSString*)[account objectForKey:@"domain"] length] > 0) {
         cell.textLabel.text = [NSString stringWithFormat:@"%@@%@", [[self.accountList objectAtIndex:accNo] objectForKey:@"username"],
                                 [[self.accountList objectAtIndex:accNo] objectForKey:@"domain"]];
@@ -90,6 +102,25 @@
     else
     {
         cell.textLabel.text = [[self.accountList objectAtIndex:accNo] objectForKey:@"username"];
+    }
+
+    //isaCloud fediverse: a small pink fediverse icon right after the JID of an account linked to the fediverse, as in the Android app.
+    //A long JID is cut in the middle, so the icon at the end stays visible
+    cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    if([FediverseLauncher showsLinkIconWithAccountID:account[@"account_id"]])
+    {
+        NSString* jidText = cell.textLabel.text;
+        NSTextAttachment* attachment = [NSTextAttachment new];
+        attachment.image = [[UIImage imageNamed:@"FediverseIcon"] imageWithTintColor:[UIColor colorNamed:@"isaCloudPink"] renderingMode:UIImageRenderingModeAlwaysOriginal];
+        attachment.bounds = CGRectMake(0, -2, 14, 14);
+        NSMutableAttributedString* text = [[NSMutableAttributedString alloc] initWithString:[NSString stringWithFormat:@"%@\u00a0", jidText] attributes:@{
+            NSFontAttributeName: cell.textLabel.font,
+            NSForegroundColorAttributeName: cell.textLabel.textColor ?: [UIColor labelColor],
+        }];
+        [text appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
+        cell.textLabel.attributedText = text;
+        cell.textLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        cell.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", jidText, NSLocalizedString(@"Connected to the fediverse", @"")];
     }
 
     UIImageView* accessory = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 30, 30)];

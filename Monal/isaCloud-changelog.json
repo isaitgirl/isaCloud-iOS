@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "build": 158,
+      "date": "22/12/2026",
+      "sections": [
+        {
+          "title": "Melhorias",
+          "items": [
+            "🐘 No menu do seu avatar, um ícone rosinha mostra na hora quais contas estão conectadas ao fediverso."
+          ]
+        }
+      ]
+    },
+    {
       "build": 157,
       "date": "22/12/2026",
       "sections": [
