@@ -78,7 +78,8 @@ static NSString* isaCloudAppName(void)
     
     NSString* formattedDate = [dateFormatter stringFromDate:[NSDate date]];
     NSString* logfile = [NSString stringWithFormat:@"%@ %@.rawlog", isaCloudAppName(), formattedDate];
-    [HelperTools updateCurrentLogfilePath:logfile];
+    //isaCloud C52: the crash callback needs the full path to copy the logfile into the crash report (with only the file name the copy fails and the report has no log)
+    [HelperTools updateCurrentLogfilePath:[self.logsDirectory stringByAppendingPathComponent:logfile]];
     return logfile;
 }
 

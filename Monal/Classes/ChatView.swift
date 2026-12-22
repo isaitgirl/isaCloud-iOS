@@ -2413,7 +2413,9 @@ struct ChatView: View {
                                             .foregroundColor(Color(hex: "AFB3B8"))
                                     } else if !hasPersonCount, let lastInteractionDate {
                                         TimelineView(.periodic(from: lastInteractionDate, by: 60.0)) { _ in
-                                            let lastSeen = HelperTools.formatLastInteraction(contact.lastInteractionTime)
+                                            //isaCloud C52: use the date unwrapped above, never read it again from the wrapper in here: this closure can run after a presence set lastInteractionTime to nil
+                                            //but before the header around it is rebuilt, and the wrapper throws when nil is read as a non-optional Date (the header is rebuilt with the new date on every change)
+                                            let lastSeen = HelperTools.formatLastInteraction(lastInteractionDate)
                                             //isaCloud: "Last seen: 2 hours ago" loses the label and gets an eye in a circle (same size as the account icon);
                                             //the translated text is cut after its colon, so no new strings are needed. "Just seen" and "Online" have no colon and stay as they are.
                                             if let colon = lastSeen.firstIndex(where: { $0 == ":" || $0 == "：" }) {

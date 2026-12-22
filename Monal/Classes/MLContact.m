@@ -15,6 +15,7 @@
 #import <monalxmpp/MLXMPPManager.h>
 #import <monalxmpp/MLOMEMO.h>
 #import <monalxmpp/MLNotificationQueue.h>
+#import <monalxmpp/MLNotificationManager.h>
 #import <monalxmpp/MLImageManager.h>
 #import <monalxmpp/MLVoIPProcessor.h>
 #import <monalxmpp/MLMucProcessor.h>
@@ -335,7 +336,11 @@ static NSMutableDictionary* _singletonCache;
         return;
     //this will be nil if "urn:xmpp:idle:1" is not supported by any of the contact's devices
     DDLogVerbose(@"Updating lastInteractionTime=%@ of %@", data[@"lastInteraction"], self);
-    self.lastInteractionTime = nilExtractor(data[@"lastInteraction"]);
+    NSDate* newLastInteractionTime = nilExtractor(data[@"lastInteraction"]);
+    //isaCloud C52: this is the condition that crashed the chat header up to build 156. Info level and without the property name in the text, because the long log drops every line containing it
+    if(newLastInteractionTime == nil && self.lastInteractionTime != nil && [self isEqualToContact:[MLNotificationManager sharedInstance].currentContact])
+        DDLogInfo(@"isaCloud C52: last seen of %@ (account %@) cleared with its chat open, was %@", self.contactJid, self.accountID, self.lastInteractionTime);
+    self.lastInteractionTime = newLastInteractionTime;
 }
 
 -(void) handleBlockListRefresh:(NSNotification*) notification

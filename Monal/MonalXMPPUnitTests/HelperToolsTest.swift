@@ -120,6 +120,64 @@ struct HelperToolsTest {
         //a directory that does not exist has no files
         #expect(HelperTools.isaCloudRawlogFileInfos(inDirectory:dir.appendingPathComponent("nao-existe").path).isEmpty)
     }
+
+    //isaCloud C52: the crash callback copies the rawlog by its full path, so newLogFileName must hand over logsDirectory + name
+    //and still return only the file name. The path is kept in a C static without a getter, so the test swaps
+    //+[HelperTools updateCurrentLogfilePath:] for a block that records its argument, and puts the original back in defer.
+    @Test("newLogFileName gives the crash callback the full logfile path and returns only the file name")
+    func testNewLogFileNamePassesFullPathToCrashCallback() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        let manager = MLLogFileManager(logsDirectory: dir.path)
+        let capture = LogfilePathCapture()
+        let captureBlock: @convention(block) (AnyObject, NSString?) -> Void = { _, path in
+            capture.paths.append((path as String?) ?? "<nil>")
+        }
+        let method = try #require(class_getClassMethod(HelperTools.self, #selector(HelperTools.updateCurrentLogfilePath(_:))))
+        let original = method_getImplementation(method)
+        _ = method_setImplementation(method, imp_implementationWithBlock(captureBlock))
+        defer { _ = method_setImplementation(method, original) }
+
+        let returned = manager.newLogFileName()
+
+        //the return value is still only the file name
+        #expect(returned.hasSuffix(".rawlog"))
+        #expect(!returned.contains("/"))
+        //the crash callback got exactly one call, with the directory of the manager and the same file name
+        #expect(capture.paths.count == 1)
+        let expectedPath = (manager.logsDirectory as NSString).appendingPathComponent(returned)
+        #expect(capture.paths.first == expectedPath)
+        #expect(capture.paths.first?.hasPrefix("/") == true)
+    }
+}
+
+/// isaCloud C52: records the paths given to +[HelperTools updateCurrentLogfilePath:] by the test above
+private final class LogfilePathCapture: @unchecked Sendable {
+    var paths: [String] = []
+}
+
+/// isaCloud C52: an observable object whose Date property is nil, read through ObservableKVOWrapper as an optional
+private final class KVOWrapperDateTestObject: NSObject {
+    @objc dynamic var lastInteractionTime: Date? = nil
+}
+
+/// isaCloud C52: reading a nil Date through the wrapper must give nil and not throw ObservableKVOWrapperCastingError
+struct ObservableKVOWrapperNilDateTests {
+    @Test("ObservableKVOWrapper returns nil for an optional Date that is nil, and the value once it is set")
+    func testOptionalDateNilThroughWrapper() {
+        let obj = KVOWrapperDateTestObject()
+        let wrapper = ObservableKVOWrapper(obj)
+        let before: Date? = wrapper.lastInteractionTime
+        #expect(before == nil)
+
+        let date = Date(timeIntervalSince1970: 1_000)
+        obj.lastInteractionTime = date
+        let after: Date? = wrapper.lastInteractionTime
+        #expect(after == date)
+    }
 }
 
 /// isaCloud: photo reduction before the upload (docs/analise-comprimir-imagens.md)
