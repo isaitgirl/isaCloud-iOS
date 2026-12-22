@@ -2,6 +2,15 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build (não publicado)
+
+### Correções
+- **Crash no topo do chat quando o "visto por último" sumia (C52).** O bloco do `TimelineView` no cabeçalho do `ChatView` relia `contact.lastInteractionTime` como `Date` não opcional; se o campo já era `nil`, o `ObservableKVOWrapper` lançava `ObservableKVOWrapperCastingError`. Agora o bloco usa a data já lida pelo cabeçalho. Relatório de um usuário no build 156 (21/12/2026, iPhone11,8, iOS 18.7.11).
+- **Relatório de crash sem o log do app.** `-[MLLogFileManager newLogFileName]` guardava só o nome do arquivo para o `crash_callback`, e a cópia do rawlog falhava quando o app criava um arquivo novo depois de abrir (4 dos 11 relatórios recebidos). Agora vai o caminho completo.
+
+### Diagnóstico
+- **Linha de log `isaCloud C52: last seen of … cleared with its chat open`** (`MLContact handleLastInteractionTimeUpdate:`), também no log longo, quando o "visto por último" some com o chat do contato aberto.
+
 ## 0.0.1 (build 156) — 18/12/2026
 
 Enviado ao TestFlight às 16:09 e instalado no `.dev` do iPhone. Correção urgente de uma regressão do build 155.
