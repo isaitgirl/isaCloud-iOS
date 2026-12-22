@@ -1185,6 +1185,14 @@ class SwiftuiInterface : NSObject {
         return host
     }
 
+    //isaCloud fediverse: pushed from the settings of the account (UIKit), so no NavigationStack of its own: the back button is the one of the navigation controller
+    @objc
+    func makeFediverseView(for xmppAccount: xmpp) -> UIViewController {
+        let host = UIHostingController(rootView:AnyView(EmptyView()))
+        host.rootView = AnyView(UIKitWorkaround(FediverseView(account: xmppAccount)))
+        return host
+    }
+
     @objc
     //isaCloud: the user-facing "bring my Monal history" screen (Settings → App)
     func makeImportFromMonal() -> UIViewController {

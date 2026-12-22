@@ -702,3 +702,44 @@
 /* isaCloud: OMEMO sem chaves (xmpp.m) */
 "This message was not sent: no device of the contact could be encrypted for yet. Tap Resend in a moment." = "Esta mensagem não foi enviada: ainda não deu para cifrar para nenhum aparelho do contato. Toque em Enviar novamente daqui a pouco.";
 "The message could not be encrypted yet. Try again in a moment." = "Ainda não deu para cifrar a mensagem. Tente de novo daqui a pouco.";
+
+/* isaCloud fediverse: amigos do fediverso (docs/contrato-fediverso.md, secoes 8 e 9; textos iguais aos do Android) */
+"Fediverse" = "Fediverso";
+"Find friends on the fediverse" = "Encontrar amigos no fediverso";
+"Connect your Mastodon or other fediverse account to see who you follow, and who follows you back, that is also here." = "Conecte sua conta do Mastodon ou de outra rede do fediverso e veja quem você segue, e segue você de volta, que também está por aqui.";
+"Your fediverse address" = "Seu endereço no fediverso";
+"@username@instance.com" = "@usuario@instancia.com";
+"Allow my fediverse mutuals to find me" = "Permitir que meus mútuos do fediverso me encontrem";
+"People you follow who also follow you back can see your address %@ and send you a contact request." = "Quem você segue e segue você de volta poderá ver seu endereço %@ e te mandar um pedido de contato.";
+"The list of who you follow stays only on this device. Our server keeps your fediverse address and, for up to 30 days, the confirmation requests between you and the people you find. We do not post anything to your profile." = "A lista de quem você segue fica só neste aparelho. Nosso servidor guarda seu endereço do fediverso e, por até 30 dias, os pedidos de confirmação entre você e quem encontrar. Não publicamos nada no seu perfil.";
+"One more step! Your instance will ask for one more authorization, this time so the app can read who you follow. It may ask you to log in again, and that is normal. That list does not go through our server." = "Falta só mais um passo! Sua instância vai pedir mais uma autorização, desta vez para o app ler quem você segue. Ela pode pedir o login de novo, e isso é normal. Essa lista não passa pelo nosso servidor.";
+"Continue" = "Continuar";
+"Connect" = "Conectar";
+"Connecting…" = "Conectando…";
+"Connected as %@" = "Conectado como %@";
+"Find friends" = "Encontrar amigos";
+"Update list" = "Atualizar lista";
+"List read on %@. Update it when you follow or unfollow someone." = "Lista lida em %@. Atualize quando seguir ou deixar de seguir alguém.";
+"Reading your list…" = "Lendo sua lista…";
+"No list" = "Sem lista";
+"Load your list on this device to find friends and be found." = "Carregue sua lista neste aparelho para encontrar amigos e ser encontrado.";
+"Friends found" = "Amigos encontrados";
+"No one confirmed yet. Your mutuals appear here as their apps connect, and that can take a while. Want to invite someone?" = "Ninguém confirmado ainda. Seus mútuos aparecem aqui conforme o app deles se conectar, e isso pode levar um tempo. Que tal convidar alguém?";
+"Invite someone" = "Convidar alguém";
+"You follow a lot of people! We read the first %ld accounts." = "Você segue muita gente! Lemos as primeiras %ld contas.";
+"Your account is connected, but we could not read your list. Try again later." = "Sua conta está conectada, mas não conseguimos ler sua lista. Tente de novo mais tarde.";
+"Already your contact" = "Já é seu contato";
+"Request sent" = "Pedido enviado";
+"Unlink" = "Desvincular";
+"Unlink %@? Your mutuals will no longer find you here. Your contacts stay as they are." = "Desvincular %@? Seus mútuos não vão mais te encontrar por aqui. Seus contatos continuam como estão.";
+"Finding friends on the fediverse is not available for this account." = "Encontrar amigos no fediverso não está disponível para esta conta.";
+"Check the address. It looks like this: @username@instance.com" = "Confira o endereço. Ele é assim: @usuario@instancia.com";
+"We could not find this address on the fediverse." = "Não achamos esse endereço no fediverso.";
+"We could not reach this instance. Try again later." = "Não conseguimos falar com essa instância. Tente de novo mais tarde.";
+"This instance is not compatible with finding friends yet." = "Essa instância ainda não é compatível com a busca de amigos.";
+"You signed in with another fediverse account. Sign in with the account you typed and try again." = "Você entrou com outra conta do fediverso. Entre com a conta que digitou e tente de novo.";
+"The connection took too long. Try again." = "A conexão demorou demais. Tente de novo.";
+"Connect your fediverse account first." = "Conecte sua conta do fediverso primeiro.";
+"Too many attempts in a row. Try again in an hour." = "Muitas tentativas seguidas. Tente de novo daqui a uma hora.";
+"This account is supervised and cannot do that." = "Esta conta é supervisionada e não pode fazer isso.";
+"You did not authorize access. Nothing was changed." = "Você não autorizou o acesso. Nada foi alterado.";

@@ -85,7 +85,7 @@ static NSDictionary* isaCloudCircleInfoFromDiscoInfo(MLXMLNode* iqNode)
         (contact.isMuc && [iqNode check:@"/<type=get>/{urn:xmpp:ping}ping"])
     ))
     {
-        DDLogWarn(@"Invalid sender for iq, ignoring: %@", iqNode);
+        DDLogWarn(@"Invalid sender for iq, ignoring: %@", [account isaCloudFediverseLogText:iqNode] ?: iqNode);      //isaCloud fediverse: no address in the log
         return;
     }
     
@@ -227,12 +227,12 @@ static NSDictionary* isaCloudCircleInfoFromDiscoInfo(MLXMLNode* iqNode)
 {
     //WARNING: be careful adding stateless result handlers here (those can impose security risks!)
     
-    DDLogWarn(@"Got unhandled result IQ: %@", iqNode);
+    DDLogWarn(@"Got unhandled result IQ: %@", [account isaCloudFediverseLogText:iqNode] ?: iqNode);      //isaCloud fediverse: no address in the log
 }
 
 +(void) processErrorIq:(XMPPIQ*) iqNode forAccount:(xmpp*) account
 {
-    DDLogWarn(@"Got unhandled error IQ: %@", iqNode);
+    DDLogWarn(@"Got unhandled error IQ: %@", [account isaCloudFediverseLogText:iqNode] ?: iqNode);      //isaCloud fediverse: no address in the log
 }
 
 $$class_handler(handleCatchup, $$ID(xmpp*, account), $$ID(XMPPIQ*, iqNode), $$BOOL(secondTry))

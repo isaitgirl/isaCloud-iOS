@@ -207,6 +207,15 @@ static NSMutableDictionary* _typingNotifications;
         return nil;
     }
 
+    //isaCloud fediverse: a change of our friends of the fediverse (docs/contrato-fediverso.md, section 5.4). Only from our own account: no 'from', or our bare jid
+    //(a jid with a resource is not ours). No notification to the user, no history, no message; the inbox is read again by the FediverseService
+    if([messageNode check:@"/<type=headline>/{urn:xmpp:isacloud:fediverse:0}changed"])
+    {
+        if(!isMLhistory && (messageNode.from == nil || [messageNode.from isEqualToString:account.connectionProperties.identity.jid]))
+            [[MLNotificationQueue currentQueue] postNotificationName:kMonalIsaCloudFediverseChanged object:account userInfo:nil];
+        return nil;
+    }
+
     NSString* buddyName = [messageNode.fromUser isEqualToString:account.connectionProperties.identity.jid] ? messageNode.toUser : messageNode.fromUser;
     MLContact* possiblyUnknownContact = [MLContact createContactFromJid:buddyName andAccountID:account.accountID];
     
