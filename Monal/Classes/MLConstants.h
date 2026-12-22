@@ -224,6 +224,10 @@ static inline NSString* _Nonnull LocalizationNotNeeded(NSString* _Nonnull s)
 #define kMonalIsaCloudScheduledMessagesUpdated @"kMonalIsaCloudScheduledMessagesUpdated"
 //isaCloud: the circles of an account were read again from the server (replaced in the cache); no userInfo, read them again from the DataLayer
 #define kMonalIsaCloudCirclesUpdated @"kMonalIsaCloudCirclesUpdated"
+//isaCloud fediverse: a <changed/> of the fediverse came from our own account, so the inbox is read again; object is the account
+#define kMonalIsaCloudFediverseChanged @"kMonalIsaCloudFediverseChanged"
+//isaCloud fediverse: the account was removed from the app (userInfo accountID), so its local list of the fediverse goes away
+#define kMonalIsaCloudAccountRemoved @"kMonalIsaCloudAccountRemoved"
 
 #define kMucTypeGroup @"group"
 #define kMucTypeChannel @"channel"

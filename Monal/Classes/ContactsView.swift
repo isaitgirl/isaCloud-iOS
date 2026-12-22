@@ -448,7 +448,9 @@ struct ContactsView: View {
     @State private var showingAddContact = false
     @State private var showingCreateGroup = false
     @State private var showingPublicChannels = false
-    @State private var showingCircles = false          //isaCloud circles: the list of our circles (CirclesView), opened by the Circles button left of the "+" button
+    @State private var showingCircles = false          //isaCloud circles: the list of our circles (CirclesView), opened by the Circles button, left of the fediverse button
+    @State private var showingFediverse = false        //isaCloud fediverse: the friends found on the fediverse (FediverseView), opened by the button between the circles button and the "+" button
+    @State private var isaCloudFediverseAvailable = false  //isaCloud fediverse: an account can find friends (kept here, the check of the supervision reads the database)
     @State private var showingAddMenu = false          //isaCloud (TEST): the popover of the "+" button
     @State private var isaCloudSupervisedAll = false   //isaCloud supervision: every enabled account is supervised, so the "+" button is not shown (see IsaCloudSupervision.swift)
     @State private var showingInvitation = false       //isaCloud: invite someone (moved here from the add contact screen)
@@ -675,7 +677,7 @@ struct ContactsView: View {
             }
         }
         .toolbar {
-            //isaCloud circles: only when a connected account's server has the feature; placed before the "+" button, so it sits to its left
+            //isaCloud circles: only when a connected account's server has the feature; the first of the buttons, on the left
             if (MLXMPPManager.sharedInstance().connectedXMPP as! [xmpp]).contains(where: { $0.supportsCircles() }) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -685,6 +687,21 @@ struct ContactsView: View {
                     }
                     .tint(Color("isaCloudPink"))
                     .accessibilityLabel("Circles")
+                }
+            }
+            //isaCloud fediverse: only when an account can find friends on the fediverse; placed between the circles button and the "+" button, as in the Android app
+            if isaCloudFediverseAvailable {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingFediverse = true
+                    } label: {
+                        Image("FediverseIcon")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 22, height: 22)
+                    }
+                    .tint(Color("isaCloudPink"))
+                    .accessibilityLabel("Find friends on the fediverse")
                 }
             }
             //isaCloud supervision: with a supervised account, the popover has no item left (add contact, invite, QR code, group, channels), so the button goes
@@ -722,9 +739,15 @@ struct ContactsView: View {
         //isaCloud supervision: recalculated when the view appears and when the circles cache changes
         .onAppear {
             isaCloudSupervisedAll = IsaCloudSupervision.allEnabledSupervised()
+            isaCloudFediverseAvailable = !FediverseService.availableAccounts().isEmpty
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalIsaCloudCirclesUpdated)).receive(on: RunLoop.main)) { _ in
             isaCloudSupervisedAll = IsaCloudSupervision.allEnabledSupervised()
+            isaCloudFediverseAvailable = !FediverseService.availableAccounts().isEmpty
+        }
+        //isaCloud fediverse: an account that connected with this screen open may have the feature
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name(kMonalFinishedCatchup)).receive(on: RunLoop.main)) { _ in
+            isaCloudFediverseAvailable = !FediverseService.availableAccounts().isEmpty
         }
         .navigationDestination(isPresented: $showingAddContact) {
             AddContactMenu(delegate: SheetDismisserProtocol(), dismissWithNewContact: dismissWithContact)
@@ -759,6 +782,10 @@ struct ContactsView: View {
         //isaCloud circles: the list of our circles, with the creation and the details of each one (CirclesView.swift)
         .navigationDestination(isPresented: $showingCircles) {
             CirclesView(dismissWithContact: dismissWithContact)
+        }
+        //isaCloud fediverse: the friends found on the fediverse (FediverseView.swift), opened by the button between the circles button and the "+" button
+        .navigationDestination(isPresented: $showingFediverse) {
+            FediverseView()
         }
         //isaCloud: a pending invite that could not be joined (the reason comes from MLMucProcessor, see PendingInviteRow.accept)
         .alert(Text("Could not join"), isPresented: Binding(get: { inviteJoinError != nil }, set: { if !$0 { inviteJoinError = nil } })) {

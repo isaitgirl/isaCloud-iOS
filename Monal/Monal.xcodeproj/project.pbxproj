@@ -118,6 +118,7 @@
 		A1C0FFEE00000000000001C3 /* ChatAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001C1 /* ChatAudioRecorder.swift */; };
 		A1C0FFEE00000000000001D3 /* GiphySearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001D1 /* GiphySearch.swift */; };
 		A1C0FFEE0000000000ECF002 /* IsaCloudConference.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000ECF004 /* IsaCloudConference.swift */; };
+		A1C0FFEE0000000000FED002 /* FediverseCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000FED004 /* FediverseCore.swift */; };
 		A1C0FFEE00000000000001E3 /* ChatLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001E1 /* ChatLocation.swift */; };
 		A1C0FFEE00000000000002A3 /* QuoteFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000002A1 /* QuoteFormatting.swift */; };
 		A1C0FFEE00000000000002A5 /* QuoteFormattingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000002A4 /* QuoteFormattingTests.swift */; };
@@ -144,6 +145,7 @@
 		A1C0FFEE00000000000001E7 /* ChatLocationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001E6 /* ChatLocationTests.swift */; };
 		A1C0FFEE00000000000001D7 /* GiphySearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001D6 /* GiphySearchTests.swift */; };
 		A1C0FFEE0000000000ECF003 /* IsaCloudConferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000ECF005 /* IsaCloudConferenceTests.swift */; };
+		A1C0FFEE0000000000FED009 /* FediverseCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000FED008 /* FediverseCoreTests.swift */; };
 		34E26BC2304C399F00287300 /* Recording in Frameworks */ = {isa = PBXBuildFile; productRef = 34E26BC1304C399F00287300 /* Recording */; };
 		34E58B4B2C68E7BC009A1634 /* ContactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E58B4A2C68E7BC009A1634 /* ContactsView.swift */; };
 		1CA0C1A12F00000000C1A001 /* CirclesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CA0C1A12F00000000C1A002 /* CirclesView.swift */; };
@@ -292,6 +294,9 @@
 		A1C0FFEE00000000000001C2 /* ChatAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001C1 /* ChatAudioRecorder.swift */; };
 		A1C0FFEE00000000000001D2 /* GiphySearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001D1 /* GiphySearch.swift */; };
 		A1C0FFEE0000000000ECF001 /* IsaCloudConference.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000ECF004 /* IsaCloudConference.swift */; };
+		A1C0FFEE0000000000FED001 /* FediverseCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000FED004 /* FediverseCore.swift */; };
+		A1C0FFEE0000000000FED003 /* FediverseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000FED005 /* FediverseService.swift */; };
+		A1C0FFEE0000000000FED007 /* FediverseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000FED006 /* FediverseView.swift */; };
 		A1C0FFEE00000000000001E2 /* ChatLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001E1 /* ChatLocation.swift */; };
 		A1C0FFEE00000000000002A2 /* QuoteFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000002A1 /* QuoteFormatting.swift */; };
 		A1C0FFEE00000000000001F2 /* MucHatRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001F1 /* MucHatRules.swift */; };
@@ -639,6 +644,7 @@
 		A1C0FFEE00000000000000E5 /* ChatInputModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatInputModelTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001D6 /* GiphySearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiphySearchTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000ECF005 /* IsaCloudConferenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudConferenceTests.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000FED008 /* FediverseCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FediverseCoreTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001F6 /* MucHatRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MucHatRulesTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000205 /* MessageSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageSearchTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000002A4 /* QuoteFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteFormattingTests.swift; sourceTree = "<group>"; };
@@ -675,6 +681,9 @@
 		A1C0FFEE00000000000001C1 /* ChatAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAudioRecorder.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001D1 /* GiphySearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiphySearch.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000ECF004 /* IsaCloudConference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudConference.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000FED004 /* FediverseCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FediverseCore.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000FED005 /* FediverseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FediverseService.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000FED006 /* FediverseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FediverseView.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001E1 /* ChatLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatLocation.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000002A1 /* QuoteFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteFormatting.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001F1 /* MucHatRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MucHatRules.swift; sourceTree = "<group>"; };
@@ -1322,6 +1331,9 @@
 				A1C0FFEE00000000000001C1 /* ChatAudioRecorder.swift */,
 				A1C0FFEE00000000000001D1 /* GiphySearch.swift */,
 				A1C0FFEE0000000000ECF004 /* IsaCloudConference.swift */,
+				A1C0FFEE0000000000FED004 /* FediverseCore.swift */,
+				A1C0FFEE0000000000FED005 /* FediverseService.swift */,
+				A1C0FFEE0000000000FED006 /* FediverseView.swift */,
 				A1C0FFEE00000000000001E1 /* ChatLocation.swift */,
 				A1C0FFEE00000000000002A1 /* QuoteFormatting.swift */,
 				A1C0FFEE00000000000001F1 /* MucHatRules.swift */,
@@ -1706,6 +1718,7 @@
 				A1C0FFEE00000000000000E5 /* ChatInputModelTests.swift */,
 				A1C0FFEE00000000000001D6 /* GiphySearchTests.swift */,
 				A1C0FFEE0000000000ECF005 /* IsaCloudConferenceTests.swift */,
+				A1C0FFEE0000000000FED008 /* FediverseCoreTests.swift */,
 				A1C0FFEE00000000000001F6 /* MucHatRulesTests.swift */,
 				A1C0FFEE0000000000000205 /* MessageSearchTests.swift */,
 				A1C0FFEE0000000000000211 /* MessageForwardTests.swift */,
@@ -2533,6 +2546,9 @@
 				A1C0FFEE00000000000001C2 /* ChatAudioRecorder.swift in Sources */,
 				A1C0FFEE00000000000001D2 /* GiphySearch.swift in Sources */,
 				A1C0FFEE0000000000ECF001 /* IsaCloudConference.swift in Sources */,
+				A1C0FFEE0000000000FED001 /* FediverseCore.swift in Sources */,
+				A1C0FFEE0000000000FED003 /* FediverseService.swift in Sources */,
+				A1C0FFEE0000000000FED007 /* FediverseView.swift in Sources */,
 				A1C0FFEE00000000000001E2 /* ChatLocation.swift in Sources */,
 				A1C0FFEE00000000000002A2 /* QuoteFormatting.swift in Sources */,
 				A1C0FFEE00000000000001F2 /* MucHatRules.swift in Sources */,
@@ -2684,8 +2700,10 @@
 				A1C0FFEE00000000000001C3 /* ChatAudioRecorder.swift in Sources */,
 				A1C0FFEE00000000000001D3 /* GiphySearch.swift in Sources */,
 				A1C0FFEE0000000000ECF002 /* IsaCloudConference.swift in Sources */,
+				A1C0FFEE0000000000FED002 /* FediverseCore.swift in Sources */,
 				A1C0FFEE00000000000001D7 /* GiphySearchTests.swift in Sources */,
 				A1C0FFEE0000000000ECF003 /* IsaCloudConferenceTests.swift in Sources */,
+				A1C0FFEE0000000000FED009 /* FediverseCoreTests.swift in Sources */,
 				A1C0FFEE00000000000001E3 /* ChatLocation.swift in Sources */,
 				A1C0FFEE00000000000002A3 /* QuoteFormatting.swift in Sources */,
 				A1C0FFEE00000000000002A5 /* QuoteFormattingTests.swift in Sources */,
@@ -2979,7 +2997,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(ISACLOUD_ENTITLEMENTS_DIR)Monal.ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Monal.macos.entitlements;
 				COMPILER_INDEX_STORE_ENABLE = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				ENABLE_BITCODE = NO;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
@@ -3042,7 +3060,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(ISACLOUD_ENTITLEMENTS_DIR)NotificationService/NotificationService.ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = NotificationService/NotificationService.macos.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
 				INFOPLIST_FILE = NotificationService/Info.plist;
@@ -3074,7 +3092,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(ISACLOUD_ENTITLEMENTS_DIR)NotificationService/NotificationService.ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = NotificationService/NotificationService.macos.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
 				INFOPLIST_FILE = NotificationService/Info.plist;
@@ -3106,7 +3124,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(ISACLOUD_ENTITLEMENTS_DIR)NotificationService/NotificationService.ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = NotificationService/NotificationService.macos.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
 				INFOPLIST_FILE = NotificationService/Info.plist;
@@ -3172,7 +3190,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -3248,7 +3266,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(ISACLOUD_ENTITLEMENTS_DIR)Monal.ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Monal.macos.entitlements;
 				COMPILER_INDEX_STORE_ENABLE = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				ENABLE_BITCODE = NO;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
@@ -3307,7 +3325,7 @@
 			baseConfigurationReference = 21E99538324C14220843F325 /* Pods-shareSheet.debug.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "$(ISACLOUD_ENTITLEMENTS_DIR)shareSheet.entitlements";
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
@@ -3335,7 +3353,7 @@
 			baseConfigurationReference = 0EC0A5305E72C0F7F9E1CDEF /* Pods-shareSheet.adhoc.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "$(ISACLOUD_ENTITLEMENTS_DIR)shareSheet.entitlements";
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
@@ -3363,7 +3381,7 @@
 			baseConfigurationReference = 061EF1BEDEE7A71FDF9AB402 /* Pods-shareSheet.appstore.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "$(ISACLOUD_ENTITLEMENTS_DIR)shareSheet.entitlements";
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
@@ -3392,7 +3410,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = "";
@@ -3435,7 +3453,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = "";
@@ -3477,7 +3495,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = "";
@@ -3556,7 +3574,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -3635,7 +3653,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(ISACLOUD_ENTITLEMENTS_DIR)Monal.ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Monal.macos.entitlements;
 				COMPILER_INDEX_STORE_ENABLE = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				ENABLE_BITCODE = NO;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
@@ -3735,7 +3753,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -4025,7 +4043,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -4106,7 +4124,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(ISACLOUD_ENTITLEMENTS_DIR)Monal.ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Monal.macos.entitlements;
 				COMPILER_INDEX_STORE_ENABLE = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				ENABLE_BITCODE = NO;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
@@ -4165,7 +4183,7 @@
 			baseConfigurationReference = 6BCB9FB4EBEA3735D24A44DF /* Pods-shareSheet.beta.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "$(ISACLOUD_ENTITLEMENTS_DIR)shareSheet.entitlements";
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
@@ -4197,7 +4215,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(ISACLOUD_ENTITLEMENTS_DIR)NotificationService/NotificationService.ios.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = NotificationService/NotificationService.macos.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
 				INFOPLIST_FILE = NotificationService/Info.plist;
@@ -4226,7 +4244,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = "";
@@ -4460,7 +4478,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -4546,7 +4564,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMPILER_INDEX_STORE_ENABLE = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_BITCODE = NO;
@@ -4608,7 +4626,7 @@
 			baseConfigurationReference = 6015D382ABCE0D788029D7A3 /* Pods-shareSheet.alpha.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Alpha.shareSheet.entitlements;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
@@ -4639,7 +4657,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = NotificationService/Alpha.NotificationService.ios.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = NotificationService/Alpha.NotificationService.macos.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited)";
 				INFOPLIST_FILE = NotificationService/Alpha.Info.plist;
@@ -4667,7 +4685,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CURRENT_PROJECT_VERSION = 156;
+				CURRENT_PROJECT_VERSION = 157;
 				DEAD_CODE_STRIPPING = NO;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = "";

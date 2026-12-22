@@ -2,7 +2,12 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build (não publicado)
+## 0.0.1 (build 157) — 22/12/2026
+
+### Novidades
+- **Amigos do fediverso (`urn:xmpp:isacloud:fediverse:0`).** A pessoa vincula o endereço do fediverso à conta XMPP e descobre quais mútuos também estão no isaCloud. Tela em `FediverseView.swift`, aberta pelo botão de molécula em Contatos, entre o botão de círculos e o "+" (mesma ordem do Android), e pela linha "Fediverso" nas configurações da conta. A lista de quem a pessoa segue é lida direto da instância (`FediverseInstanceClient`, escopo `read:accounts`, token revogado no fim) e fica só no aparelho, fora do backup e do App Group; a comparação com o diretório do servidor é feita no aparelho, por códigos SHA-256. `FediverseService` confirma sozinho quem perguntou, ao conectar e a cada `<changed/>`, só no app principal. Não aparece em conta supervisionada nem em servidor sem a feature. `ISACLOUD_DISCO_GENERATION` 4. Contrato em `docs/contrato-fediverso.md`, plano em `docs/implementacao-fediverso-ios.md`.
+- **Diagnóstico do fediverso no log longo.** Linhas `isaCloud fediverse:` com etapa, tempo, motivo da falha e, nos pedidos à instância, domínio, código HTTP e sinais de bloqueio (`FediverseInstanceClient.trace`). Como ler: `docs/contrato-fediverso.md`, "Diagnóstico nos apps".
+- **Log sem dados do fediverso.** Os pedidos da feature entram no log só com o nome do elemento, inclusive no log dos bytes recebidos (`isaCloudFediverseLogText:`, `isaCloudFediverseRedactedRawText:`).
 
 ### Correções
 - **Crash no topo do chat quando o "visto por último" sumia (C52).** O bloco do `TimelineView` no cabeçalho do `ChatView` relia `contact.lastInteractionTime` como `Date` não opcional; se o campo já era `nil`, o `ObservableKVOWrapper` lançava `ObservableKVOWrapperCastingError`. Agora o bloco usa a data já lida pelo cabeçalho. Relatório de um usuário no build 156 (21/12/2026, iPhone11,8, iOS 18.7.11).

@@ -226,6 +226,7 @@ A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23
 | 207 | ~~Status de envio na prévia da lista de conversas (como no Android)~~ | **feito (build 150, 10/12/2026; testado no simulador XR e no `.dev`)** | Quando a última mensagem é minha, a prévia mostra os ícones do chat: reloginho cinza (enviando), check cinza no círculo vazado (servidor), check vazado e cheio na cor do balão (entregue e lida), exclamação vermelha (erro). A lista acompanha os avisos de status sem reabrir. Limites: mensagem mandada de outro aparelho fica no check cinza; anexo subindo mostra o reloginho, não o spinner. |
 | 208 | ~~Cadastro sem convite com mais provedores e "Outro provedor" no fim da lista~~ | **feito (build 152, 14/12/2026; PR 124; testado no `.dev`)** | voz.social.br (pré-selecionado), conversations.im, yax.im, xmpp.cc e xmpp.earth; suchat.org ficou fora porque só aceita cadastro pelo site. |
 | 209 | ~~Círculos: copiar de novo o link do convite pendente, descrição do convite, data de criação e marca de supervisionada~~ | **feito (build 152, 14/12/2026; PR 125)** | Depende das features `#invite-link` e `#invite-label` do servidor; `ISACLOUD_DISCO_GENERATION` 3. |
+| 210 | Amigos do fediverso: vincular o endereço e encontrar os mútuos que estão no isaCloud | **no build 157 (22/12/2026), em validação** | Servidor em produção e Android validado. Contrato em `docs/contrato-fediverso.md`. Falta: teste com conta real no iPhone e teste das contas supervisionadas. |
 
 ## Aguardando o Monal
 

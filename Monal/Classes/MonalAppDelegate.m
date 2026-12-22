@@ -273,6 +273,9 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     //stay forever): mark it as failed so the chat offers the retry button. Anything younger than a minute may still be in flight.
     //isaCloud: C31, it runs 15 s after the launch (see isaCloudScheduleStaleMessagesCleanupAfter:), not together with connectIfNecessary
     [self isaCloudScheduleStaleMessagesCleanupAfter:15.0];
+
+    //isaCloud fediverse: the friends of the fediverse start once, here (only the main app runs this, never the notification extension)
+    [FediverseLauncher start];
     
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(handleScheduleBackgroundTaskNotification:) name:kScheduleBackgroundTask object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(nowIdle:) name:kMonalIdle object:nil];

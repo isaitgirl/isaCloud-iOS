@@ -1104,6 +1104,8 @@ static void isaCloudPingOrReconnect(xmpp* account, BOOL networkCameBack, BOOL le
     [[DataLayer sharedInstance] removeAccount:accountID];
     [SAMKeychain deletePasswordForService:kMonalKeychainName account:accountID.stringValue];
     [HelperTools removeAllShareInteractionsForAccountID:accountID];
+    //isaCloud fediverse: the local list of the fediverse of this account goes away with it (after the removal)
+    [[MLNotificationQueue currentQueue] postNotificationName:kMonalIsaCloudAccountRemoved object:nil userInfo:@{@"accountID": accountID}];
     // trigger UI removal
     [[MLNotificationQueue currentQueue] postNotificationName:kMonalRefresh object:nil userInfo:nil];
 }

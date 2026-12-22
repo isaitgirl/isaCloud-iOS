@@ -134,6 +134,7 @@ static NSRegularExpression* fastTokenRemovalRegex;
     CFAbsoluteTime _isaCloudSpinWindowStart;
     CFAbsoluteTime _isaCloudBacklogStart;
     NSUInteger _isaCloudBacklogStanzas;
+    BOOL _isaCloudFediverseRawOpen;         //isaCloud fediverse: the raw log is in the middle of an answer of the feature (only used on _xmlParserFeedingQueue)
     NSUInteger _isaCloudBacklogMax;
     BOOL _isaCloudThrottleActive;
     double _reconnectBackoffTime;
@@ -2570,7 +2571,7 @@ static NSLock* isaCloudTimeoutsLock(void)
             //sanity: check if iq from and to attributes are valid and throw it away if not
             if([@"" isEqualToString:iqNode.from] || [@"" isEqualToString:iqNode.to] || [iqNode.fromHost containsString:@"@"] || [iqNode.toHost containsString:@"@"])
             {
-                DDLogError(@"sanity check failed for iq node, ignoring iq: %@", iqNode);
+                DDLogError(@"sanity check failed for iq node, ignoring iq: %@", [self isaCloudFediverseLogText:iqNode] ?: iqNode);      //isaCloud fediverse: no address in the log
                 //mark stanza as handled even if we don't process it further (we still received it, so we have to count it)
                 [self incrementLastHandledStanzaWithDelayedReplay:delayedReplay];
                 return;
@@ -2586,7 +2587,7 @@ static NSLock* isaCloudTimeoutsLock(void)
             //use parsedStanza instead of iqNode to be sure we get the raw values even if ids etc. get added automatically to iq stanzas if accessed as XMPPIQ* object
             if(![parsedStanza check:@"/@id"] || ![parsedStanza check:@"/@type"] || ![self.connectionProperties.identity.jid isEqualToString:iqNode.toUser])
             {
-                DDLogError(@"sanity check failed for iq node, ignoring iq: %@", iqNode);
+                DDLogError(@"sanity check failed for iq node, ignoring iq: %@", [self isaCloudFediverseLogText:iqNode] ?: iqNode);      //isaCloud fediverse: no address in the log
                 //mark stanza as handled even if we don't process it further (we still received it, so we have to count it)
                 [self incrementLastHandledStanzaWithDelayedReplay:delayedReplay];
                 return;
@@ -4211,8 +4212,37 @@ static NSLock* isaCloudTimeoutsLock(void)
     }];
 }
 
+//isaCloud fediverse: the stanzas of the feature carry addresses, the code of the authorization and who asked about whom, and the log can be exported:
+//only the name of the element goes to the log (contract, test 20). nil for every other stanza. The errors are logged by isaCloudFediverseRequest:
+-(NSString* _Nullable) isaCloudFediverseLogText:(MLXMLNode*) stanza
+{
+    for(MLXMLNode* child in stanza.children)
+        if([child.attributes[@"xmlns"] isEqualToString:@"urn:xmpp:isacloud:fediverse:0"])
+            return [NSString stringWithFormat:@"redacted fediverse %@ (type=%@, id=%@, element=%@)", stanza.element, stanza.attributes[@"type"], stanza.attributes[@"id"], child.element];
+    return nil;
+}
+
+//isaCloud fediverse: the raw bytes come in pieces, so an answer of the feature is left out from its first piece until the end of its stanza.
+//Only called on the _xmlParserFeedingQueue
+-(NSString*) isaCloudFediverseRedactedRawText:(NSString*) text
+{
+    BOOL starts = [text containsString:@"xmlns='urn:xmpp:isacloud:fediverse:0'"] || [text containsString:@"xmlns=\"urn:xmpp:isacloud:fediverse:0\""];
+    if(!starts && !_isaCloudFediverseRawOpen)
+        return text;
+    NSRange feature = starts ? [text rangeOfString:@"urn:xmpp:isacloud:fediverse:0" options:NSBackwardsSearch] : NSMakeRange(0, 0);
+    NSString* rest = [text substringFromIndex:NSMaxRange(feature)];
+    _isaCloudFediverseRawOpen = ![rest containsString:@"</iq>"] && ![rest containsString:@"</message>"];
+    return @"<redacted-fediverse/>";
+}
+
 -(void) logIncomingStanza:(MLXMLNode*) stanza withPrefix:(NSString*) prefix andLoglevel:(unsigned long) loglevel
 {
+    NSString* fediverseText = [self isaCloudFediverseLogText:stanza];
+    if(fediverseText != nil)
+    {
+        DDLogWithLevel(loglevel, @"%@: %@", prefix, fediverseText);
+        return;
+    }
 #if !TARGET_OS_SIMULATOR
     if([stanza check:@"/{urn:xmpp:sasl:2}success/{urn:xmpp:fast:0}token"])
     {
@@ -4230,6 +4260,12 @@ static NSLock* isaCloudTimeoutsLock(void)
 
 -(void) logOutgoingStanza:(MLXMLNode*) stanza withPrefix:(NSString*) prefix andLoglevel:(unsigned long) loglevel
 {
+    NSString* fediverseText = [self isaCloudFediverseLogText:stanza];
+    if(fediverseText != nil)
+    {
+        DDLogWithLevel(loglevel, @"%@: %@", prefix, fediverseText);
+        return;
+    }
 #if !TARGET_OS_SIMULATOR
     if([stanza check:@"/{urn:ietf:params:xml:ns:xmpp-sasl}*"])
         DDLogWithLevel(loglevel, @"%@: redacted sasl element: %@", prefix, [stanza findFirst:@"/{urn:ietf:params:xml:ns:xmpp-sasl}*$"]);
@@ -4864,6 +4900,281 @@ static NSLock* isaCloudTimeoutsLock(void)
 -(void) isaCloudDeleteCircle:(NSString*) circle alsoContacts:(BOOL) alsoContacts completion:(isaCloud_circle_completion_t) completion
 {
     [self isaCloudCircleCommand:@"delete" fields:@{@"circle": circle, @"scope": alsoContacts ? @"all-contacts" : @"circle-only"} completion:completion];
+}
+
+#pragma mark isaCloud: fediverse friends (urn:xmpp:isacloud:fediverse:0, docs/contrato-fediverso.md)
+
+//isaCloud fediverse: the server announces the feature in the disco#info of the account's domain (contract, section 2)
+-(BOOL) supportsFediverse
+{
+    return [self.connectionProperties.serverDiscoFeatures containsObject:@"urn:xmpp:isacloud:fediverse:0"];
+}
+
+//isaCloud fediverse: the element names of the contract (section 8) that the app turns into a text. Any other name is "generic"
+#define kIsaCloudFediverseKnownErrors [NSSet setWithObjects:@"invalid-address", @"unknown-address", @"instance-unreachable", @"unsupported-instance", @"identity-mismatch", @"session-expired", @"not-linked", @"rate-limit", @"supervised", nil]
+
+//isaCloud fediverse: the element of the feature inside <error/>, as its name (contract, section 8); "generic" when there is none
+-(NSString*) isaCloudFediverseErrorCode:(XMPPIQ*) errorIq
+{
+    MLXMLNode* errorNode = [errorIq findFirst:@"error"];
+    for(MLXMLNode* child in errorNode.children)
+    {
+        if([child.attributes[@"xmlns"] isEqualToString:@"urn:xmpp:isacloud:fediverse:0"] && [kIsaCloudFediverseKnownErrors containsObject:child.element])
+            return child.element;
+    }
+    return @"generic";
+}
+
+//isaCloud fediverse: one request of the feature, an iq for our own account (no 'to'). The completion always runs on the main queue:
+//result is the answer (nil on failure) and errorCode is nil on success, otherwise "no-connection" (not connected, or the connection dropped before the answer) or "generic" or an element of the contract
+-(void) isaCloudFediverseRequest:(NSString*) type node:(MLXMLNode*) node completion:(void (^)(XMPPIQ* _Nullable result, NSString* _Nullable errorCode)) completion
+{
+    void (^finish)(XMPPIQ* _Nullable, NSString* _Nullable) = ^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(result, errorCode);
+        });
+    };
+    if(![self supportsFediverse])
+    {
+        DDLogInfo(@"isaCloud fediverse: request not sent, the server has no feature");
+        finish(nil, @"generic");
+        return;
+    }
+    if(self.accountState < kStateBound)
+    {
+        DDLogInfo(@"isaCloud fediverse: request not sent, no connection");
+        finish(nil, @"no-connection");
+        return;
+    }
+    XMPPIQ* iq = [[XMPPIQ alloc] initWithType:type];
+    [iq addChildNode:node];
+    [self sendIq:iq withResponseHandler:^(XMPPIQ* response) {
+        [self dispatchAsyncOnReceiveQueue:^{
+            finish(response, nil);
+        }];
+    } andErrorHandler:^(XMPPIQ* error) {
+        [self dispatchAsyncOnReceiveQueue:^{
+            //a nil error means the handler was invalidated (the connection dropped before the answer came)
+            if(error == nil)
+            {
+                DDLogWarn(@"isaCloud fediverse: request lost its answer, the connection dropped");
+                finish(nil, @"no-connection");
+                return;
+            }
+            NSString* code = [self isaCloudFediverseErrorCode:error];
+            DDLogWarn(@"isaCloud fediverse: request failed with %@", code);
+            finish(nil, code);
+        }];
+    }];
+}
+
+//isaCloud fediverse: the link of a <fediverse/> element. An element without address is "not linked": an empty dictionary
+static NSDictionary* isaCloudFediverseLinkFromNode(MLXMLNode* node)
+{
+    NSString* address = node.attributes[@"address"];
+    if(address.length == 0)
+        return @{};
+    NSString* api = node.attributes[@"api"];
+    if(api.length == 0)
+    {
+        //the host of the address, when the server does not say the api
+        NSRange at = [address rangeOfString:@"@"];
+        api = at.location != NSNotFound ? [address substringFromIndex:at.location + 1] : @"";
+    }
+    NSMutableDictionary* link = [NSMutableDictionary dictionaryWithDictionary:@{
+        @"address": address,
+        @"api": api,
+        @"discoverable": [@[@"true", @"1"] containsObject:node.attributes[@"discoverable"]] ? @YES : @NO,
+    }];
+    NSDate* linked = [HelperTools parseDateTimeString:node.attributes[@"linked"]];
+    if(linked != nil)
+        link[@"linked"] = linked;
+    return link;
+}
+
+//isaCloud fediverse: the link of the account (contract, section 3); an empty dictionary when it is not linked
+-(void) isaCloudFediverseLinkWithCompletion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion
+{
+    [self isaCloudFediverseRequest:kiqGetType node:[[MLXMLNode alloc] initWithElement:@"fediverse" andNamespace:@"urn:xmpp:isacloud:fediverse:0"] completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        if(errorCode != nil)
+        {
+            completion(nil, errorCode);
+            return;
+        }
+        MLXMLNode* fediverse = [result findFirst:@"{urn:xmpp:isacloud:fediverse:0}fediverse"];
+        if(fediverse == nil)
+        {
+            completion(nil, @"generic");
+            return;
+        }
+        completion(isaCloudFediverseLinkFromNode(fediverse), nil);
+    }];
+}
+
+//isaCloud fediverse: starts the authorization (contract, section 4.1). Nothing is saved on the server's side until the finish
+-(void) isaCloudFediverseStart:(NSString*) address discoverable:(BOOL) discoverable completion:(void (^)(NSDictionary* _Nullable session, NSString* _Nullable errorCode)) completion
+{
+    MLXMLNode* start = [[MLXMLNode alloc] initWithElement:@"start" andNamespace:@"urn:xmpp:isacloud:fediverse:0" withAttributes:@{
+        @"address": address,
+        @"discoverable": discoverable ? @"true" : @"false",
+    } andChildren:@[] andData:nil];
+    [self isaCloudFediverseRequest:kiqSetType node:start completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        if(errorCode != nil)
+        {
+            completion(nil, errorCode);
+            return;
+        }
+        MLXMLNode* authorize = [result findFirst:@"{urn:xmpp:isacloud:fediverse:0}authorize"];
+        NSString* session = authorize.attributes[@"session"];
+        NSString* url = authorize.attributes[@"url"];
+        if(session.length == 0 || url.length == 0)
+        {
+            completion(nil, @"generic");
+            return;
+        }
+        NSMutableDictionary* answer = [NSMutableDictionary dictionaryWithDictionary:@{@"session": session, @"url": url}];
+        NSDate* expires = [HelperTools parseDateTimeString:authorize.attributes[@"expires"]];
+        if(expires != nil)
+            answer[@"expires"] = expires;
+        completion(answer, nil);
+    }];
+}
+
+//isaCloud fediverse: confirms the authorization with the code of the callback (contract, section 4.3). The link of the answer is the one to keep
+-(void) isaCloudFediverseFinish:(NSString*) session code:(NSString*) code completion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion
+{
+    MLXMLNode* finish = [[MLXMLNode alloc] initWithElement:@"finish" andNamespace:@"urn:xmpp:isacloud:fediverse:0" withAttributes:@{
+        @"session": session,
+        @"code": code,
+    } andChildren:@[] andData:nil];
+    [self isaCloudFediverseRequest:kiqSetType node:finish completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        if(errorCode != nil)
+        {
+            completion(nil, errorCode);
+            return;
+        }
+        NSDictionary* link = isaCloudFediverseLinkFromNode([result findFirst:@"{urn:xmpp:isacloud:fediverse:0}fediverse"]);
+        if(link.count == 0)
+        {
+            completion(nil, @"generic");
+            return;
+        }
+        completion(link, nil);
+    }];
+}
+
+//isaCloud fediverse: the salt and the codes of the people who can be found (contract, section 5.2). The bytes are checked here: count * 32
+-(void) isaCloudFediverseDirectoryWithCompletion:(void (^)(NSString* _Nullable salt, NSData* _Nullable hashes, NSString* _Nullable errorCode)) completion
+{
+    MLXMLNode* directory = [[MLXMLNode alloc] initWithElement:@"directory" andNamespace:@"urn:xmpp:isacloud:fediverse:0"];
+    [self isaCloudFediverseRequest:kiqGetType node:directory completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        if(errorCode != nil)
+        {
+            completion(nil, nil, errorCode);
+            return;
+        }
+        MLXMLNode* node = [result findFirst:@"{urn:xmpp:isacloud:fediverse:0}directory"];
+        NSString* salt = node.attributes[@"salt"];
+        NSString* countText = node.attributes[@"count"];
+        NSScanner* scanner = [NSScanner scannerWithString:countText ?: @""];
+        NSInteger count = 0;
+        BOOL countOk = [scanner scanInteger:&count] && [scanner isAtEnd] && count >= 0 && count <= 1000000;
+        NSString* text = [[node.data ?: @"" stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] copy];
+        NSData* hashes = [[NSData alloc] initWithBase64EncodedString:text options:0];
+        if(salt.length == 0 || !countOk || hashes == nil || hashes.length != (NSUInteger)count * 32)
+        {
+            DDLogWarn(@"isaCloud fediverse: the directory does not have the expected size");
+            completion(nil, nil, @"generic");
+            return;
+        }
+        completion(salt, hashes, nil);
+    }];
+}
+
+//isaCloud fediverse: asks about the addresses that were found (contract, section 5.3). The answer is always the same, so none is read
+-(void) isaCloudFediverseAsk:(NSArray<NSString*>*) addresses completion:(void (^)(NSString* _Nullable errorCode)) completion
+{
+    NSMutableArray<MLXMLNode*>* children = [NSMutableArray new];
+    for(NSString* address in addresses)
+        [children addObject:[[MLXMLNode alloc] initWithElement:@"to" withAttributes:@{@"address": address} andChildren:@[] andData:nil]];
+    MLXMLNode* ask = [[MLXMLNode alloc] initWithElement:@"ask" andNamespace:@"urn:xmpp:isacloud:fediverse:0" withAttributes:@{} andChildren:children andData:nil];
+    [self isaCloudFediverseRequest:kiqSetType node:ask completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        completion(errorCode);
+    }];
+}
+
+//isaCloud fediverse: the questions for us and our confirmed friends (contract, section 5.4). The order of the elements does not matter
+-(void) isaCloudFediverseInboxWithCompletion:(void (^)(NSArray<NSString*>* _Nullable questions, NSArray<NSDictionary*>* _Nullable matches, NSString* _Nullable errorCode)) completion
+{
+    MLXMLNode* inbox = [[MLXMLNode alloc] initWithElement:@"inbox" andNamespace:@"urn:xmpp:isacloud:fediverse:0"];
+    [self isaCloudFediverseRequest:kiqGetType node:inbox completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        if(errorCode != nil)
+        {
+            completion(nil, nil, errorCode);
+            return;
+        }
+        MLXMLNode* node = [result findFirst:@"{urn:xmpp:isacloud:fediverse:0}inbox"];
+        if(node == nil)
+        {
+            completion(nil, nil, @"generic");
+            return;
+        }
+        NSMutableArray<NSString*>* questions = [NSMutableArray new];
+        NSMutableArray<NSDictionary*>* matches = [NSMutableArray new];
+        for(MLXMLNode* child in node.children)
+        {
+            if(![child.attributes[@"xmlns"] isEqualToString:@"urn:xmpp:isacloud:fediverse:0"] && child.attributes[@"xmlns"] != nil)
+                continue;
+            if([child.element isEqualToString:@"question"] && child.attributes[@"address"] != nil)
+                [questions addObject:child.attributes[@"address"]];
+            else if([child.element isEqualToString:@"match"] && child.attributes[@"jid"] != nil && child.attributes[@"address"] != nil)
+                [matches addObject:@{@"jid": [child.attributes[@"jid"] lowercaseString], @"address": child.attributes[@"address"]}];
+        }
+        completion(questions, matches, nil);
+    }];
+}
+
+//isaCloud fediverse: confirms that we follow the people who asked (contract, section 5.5)
+-(void) isaCloudFediverseConfirm:(NSArray<NSString*>*) addresses completion:(void (^)(NSString* _Nullable errorCode)) completion
+{
+    NSMutableArray<MLXMLNode*>* children = [NSMutableArray new];
+    for(NSString* address in addresses)
+        [children addObject:[[MLXMLNode alloc] initWithElement:@"to" withAttributes:@{@"address": address} andChildren:@[] andData:nil]];
+    MLXMLNode* confirm = [[MLXMLNode alloc] initWithElement:@"confirm" andNamespace:@"urn:xmpp:isacloud:fediverse:0" withAttributes:@{} andChildren:children andData:nil];
+    [self isaCloudFediverseRequest:kiqSetType node:confirm completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        completion(errorCode);
+    }];
+}
+
+//isaCloud fediverse: turns "me encontrem" on or off (contract, section 6). The link is the one of the answer
+-(void) isaCloudFediverseSetDiscoverable:(BOOL) discoverable completion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion
+{
+    MLXMLNode* settings = [[MLXMLNode alloc] initWithElement:@"settings" andNamespace:@"urn:xmpp:isacloud:fediverse:0" withAttributes:@{
+        @"discoverable": discoverable ? @"true" : @"false",
+    } andChildren:@[] andData:nil];
+    [self isaCloudFediverseRequest:kiqSetType node:settings completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        if(errorCode != nil)
+        {
+            completion(nil, errorCode);
+            return;
+        }
+        NSDictionary* link = isaCloudFediverseLinkFromNode([result findFirst:@"{urn:xmpp:isacloud:fediverse:0}fediverse"]);
+        if(link.count == 0)
+        {
+            completion(nil, @"generic");
+            return;
+        }
+        completion(link, nil);
+    }];
+}
+
+//isaCloud fediverse: unlinks the account (contract, section 6): it leaves the directory and the questions and confirmations of it go away
+-(void) isaCloudFediverseUnlinkWithCompletion:(void (^)(NSString* _Nullable errorCode)) completion
+{
+    MLXMLNode* unlink = [[MLXMLNode alloc] initWithElement:@"unlink" andNamespace:@"urn:xmpp:isacloud:fediverse:0"];
+    [self isaCloudFediverseRequest:kiqSetType node:unlink completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
+        completion(errorCode);
+    }];
 }
 
 #pragma mark isaCloud: scheduled messages (urn:isacloud:schedule:0, docs/analise-mensagem-agendada.md)
@@ -6820,7 +7131,7 @@ static NSLock* isaCloudTimeoutsLock(void)
                     return;
                 }
                 buffer[readLen] = '\0';      //null termination for log output of raw string
-                DDLogVerbose(@"RECV(%ld): %@", (long)readLen, [fastTokenRemovalRegex stringByReplacingMatchesInString:[NSString stringWithFormat:@"%s", buffer] options:0 range:NSMakeRange(0, readLen) withTemplate:@"<redacted-fast-element/>"]);
+                DDLogVerbose(@"RECV(%ld): %@", (long)readLen, [self isaCloudFediverseRedactedRawText:[fastTokenRemovalRegex stringByReplacingMatchesInString:[NSString stringWithFormat:@"%s", buffer] options:0 range:NSMakeRange(0, readLen) withTemplate:@"<redacted-fast-element/>"]]);
                 //this is zero-copy (but only valid for the lifetime of this function call)
                 //only a single copy is made, when the VecDequeue buffer gets extended on the rust side
                 [self.xmlParser feedData:buffer withLength:readLen];

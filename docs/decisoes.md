@@ -1347,3 +1347,14 @@ Como no Android (`isaCloudMessenger/docs/decisoes-faixa-tipo-sala.md`): o badge 
 - **`encryptMessage:withMessage:toContact:` devolve `BOOL`:** no Monal é `void`. NO quando há texto, o destino tem devices conhecidos e nenhum deles recebeu `<key>` (as de devices nossos não contam). `xmpp.m` (`sendMessage:` e `scheduledMessageNodeForText:`) usa o retorno. `encryptString:toDeviceids:` ficou igual, porque `MLCall.m` o usa para a impressão digital do DTLS. Em merges do upstream, conferir os chamadores novos de `encryptMessage:`.
 - **Contagem pelos filhos, não por `find:` (build 156):** o envelope é montado localmente e os `<key>` não herdam o namespace do `<encrypted>`, então `find:@"header/key"` volta vazio. O build 155 recusou toda mensagem cifrada por isso. Não trocar de volta por uma consulta `find:` sem testar com uma mensagem real.
 - **Por que recusar em vez de mandar:** sem `<key>`, ninguém decifra; a mensagem se perdia em silêncio (o Gajim registra `no keys found`). Com o erro e "Enviar novamente", a sessão pedida durante a tentativa costuma estar pronta no reenvio.
+
+## Amigos do fediverso (22/12/2026, branch `feature/amigos-fediverso`)
+
+- **O quê:** vincular o endereço do fediverso à conta e ver quais mútuos estão no isaCloud. Só mútuos, e "me encontrem" começa desligado. Contrato em `docs/contrato-fediverso.md`; interfaces em `docs/implementacao-fediverso-ios.md`, seção 6.
+- **A lista fica só no aparelho (Isadora):** o servidor nunca recebe quem a pessoa segue. O app baixa códigos de quem quer ser encontrado e compara localmente. O servidor vê só os endereços que bateram, por até 30 dias.
+- **Só o app principal confirma:** a lista fica fora do App Group, então a extensão de notificação não a alcança. Consequência: no iPhone, a confirmação sai em geral quando a pessoa abre o app.
+- **Volta do navegador sem esquema no `Info.plist`:** a sessão web do sistema entrega a volta a quem a abriu, e o `.dev` e o app oficial não disputam o link.
+- **Duas autorizações:** uma para o servidor (só `profile`), outra para o app (`read:accounts`). O GoToSocial pede o login nas duas, e o texto avisa.
+- **Log:** os pedidos da feature entram só com o nome do elemento, porque o log pode ser exportado. Etapas, tempos e respostas da instância (domínio e código HTTP) entram, para descobrir bloqueios. Limite aceito: se o começo do elemento vier partido entre dois blocos da rede, o log dos bytes recebidos pode guardar um pedaço dele.
+- **Sair da tela durante a carga:** a leitura termina em segundo plano, e o token é revogado do mesmo jeito.
+- **Descartado:** push silencioso para confirmar em segundo plano (a Apple não garante a entrega) e aviso de "amigo encontrado", que podem vir depois.
