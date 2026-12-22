@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "build": 157,
+      "date": "22/12/2026",
+      "sections": [
+        {
+          "title": "Novidades",
+          "items": [
+            "🐘 Descubra quais amigos do fediverso também estão por aqui e chame todo mundo para conversar!"
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "👀 Conversar ficou mais tranquilo: o \"visto por último\" no topo da conversa agora se atualiza sem sustos.",
+            "🛠️ Mais estabilidade por dentro, para o app ficar redondinho."
+          ]
+        }
+      ]
+    },
+    {
       "build": 156,
       "date": "18/12/2026",
       "sections": [

@@ -4,6 +4,8 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ## 0.0.1 (build 157) — 22/12/2026
 
+Enviado ao TestFlight às 20:10 e instalado no `.dev` do iPhone. Amigos do fediverso (branch `feature/amigos-fediverso`) e C52 (branch `fix/c52-visto-por-ultimo-nil`), mescladas direto na `isaCloud`. No Android, a mesma feature saiu no mesmo dia na 2.21.2-110, só no canal beta.
+
 ### Novidades
 - **Amigos do fediverso (`urn:xmpp:isacloud:fediverse:0`).** A pessoa vincula o endereço do fediverso à conta XMPP e descobre quais mútuos também estão no isaCloud. Tela em `FediverseView.swift`, aberta pelo botão de molécula em Contatos, entre o botão de círculos e o "+" (mesma ordem do Android), e pela linha "Fediverso" nas configurações da conta. A lista de quem a pessoa segue é lida direto da instância (`FediverseInstanceClient`, escopo `read:accounts`, token revogado no fim) e fica só no aparelho, fora do backup e do App Group; a comparação com o diretório do servidor é feita no aparelho, por códigos SHA-256. `FediverseService` confirma sozinho quem perguntou, ao conectar e a cada `<changed/>`, só no app principal. Não aparece em conta supervisionada nem em servidor sem a feature. `ISACLOUD_DISCO_GENERATION` 4. Contrato em `docs/contrato-fediverso.md`, plano em `docs/implementacao-fediverso-ios.md`.
 - **Diagnóstico do fediverso no log longo.** Linhas `isaCloud fediverse:` com etapa, tempo, motivo da falha e, nos pedidos à instância, domínio, código HTTP e sinais de bloqueio (`FediverseInstanceClient.trace`). Como ler: `docs/contrato-fediverso.md`, "Diagnóstico nos apps".
