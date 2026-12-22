@@ -706,6 +706,7 @@
 /* isaCloud fediverse: amigos do fediverso (docs/contrato-fediverso.md, secoes 8 e 9; textos iguais aos do Android) */
 "Fediverse" = "Fediverso";
 "Find friends on the fediverse" = "Encontrar amigos no fediverso";
+"Connected to the fediverse" = "Conectada ao fediverso";
 "Connect your Mastodon or other fediverse account to see who you follow, and who follows you back, that is also here." = "Conecte sua conta do Mastodon ou de outra rede do fediverso e veja quem você segue, e segue você de volta, que também está por aqui.";
 "Your fediverse address" = "Seu endereço no fediverso";
 "@username@instance.com" = "@usuario@instancia.com";
