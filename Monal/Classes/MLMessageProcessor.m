@@ -587,7 +587,8 @@ static NSMutableDictionary* _typingNotifications;
         else
         {
             //isaCloud: a live message is decrypted with the session repair, but never with an error text (MLOMEMO isaCloudDecryptLiveMessage)
-            decrypted = [account.omemo isaCloudDecryptLiveMessage:messageNode withMucParticipantJid:participantJid];
+            BOOL isaCloudDuplicate = NO;
+            decrypted = [account.omemo isaCloudDecryptLiveMessage:messageNode withMucParticipantJid:participantJid isDuplicate:&isaCloudDuplicate];
             if(decrypted == nil)
             {
                 //a key transport element (no payload) is not a message for the chat
@@ -605,6 +606,21 @@ static NSMutableDictionary* _typingNotifications;
                 }
                 else
                 {
+                    //isaCloud: a message sent by this account to itself comes in two copies with the same id (a carbon 'sent' and the direct
+                    //delivery). The first one is decrypted and stored; the second one can't be decrypted again (duplicate). If the message is
+                    //already in the chat it is not lost, so there is no line for it. A correction has no line of its own: it changes the original
+                    if(isaCloudDuplicate)
+                    {
+                        NSMutableArray<NSString*>* isaCloudIdsOfMessage = [NSMutableArray arrayWithObject:messageId];
+                        NSString* isaCloudReplacedId = [messageNode findFirst:@"{urn:xmpp:message-correct:0}replace@id"];
+                        if(isaCloudReplacedId)
+                            [isaCloudIdsOfMessage addObject:isaCloudReplacedId];
+                        if([[DataLayer sharedInstance] isaCloudHasMessageWithId:isaCloudIdsOfMessage inChat:buddyName onAccount:account.accountID])
+                        {
+                            DDLogInfo(@"isaCloud: repeated copy of OMEMO message %@ of %@, already in the chat: ignoring it", messageId, buddyName);
+                            return nil;
+                        }
+                    }
                     [self isaCloudUndecryptableLineForChat:buddyName stanzaId:stanzaid date:[messageNode findFirst:@"{urn:xmpp:delay}delay@stamp|datetime"] historyId:historyIdToUse account:account];
                     return nil;
                 }

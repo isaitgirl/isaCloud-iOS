@@ -2,6 +2,16 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## 0.0.1 (build 159) — 24/12/2026
+
+Branch `fix/omemo-aviso-mensagem-duplicada`, mesclada direto na `isaCloud`.
+
+### Correções
+- **Identidade OMEMO refeita a cada início em instalações novas.** O modelo do banco (`Monal/sworim.sqlite`, trocado no Monal em 07/11/2026) nasce com `dbversion=7.013` e sem a linha `device_id`, que só o degrau 5.305 do Monal insere, e esse degrau não roda em banco novo. A checagem de aparelho em `DataLayerMigrations` fazia `UPDATE flags ... WHERE name='device_id'`, sem efeito sem a linha, então apagava `signalIdentity`, `signalSignedPreKey`, `signalPreKey` e `signalContactSession` a cada início do processo (app, extensão de notificação, share sheet). Correção: `DataLayer isaCloudStoreDeviceId:inDatabase:` faz `INSERT ... ON CONFLICT(name) DO UPDATE`. A comparação e o apagamento não mudaram, de propósito: quem já foi afetado passa por uma última troca de identidade e depois fica estável. A migração 15 (`+migrateISACloudDB:`) também acrescenta a flag `autodecrement~message_history` quando falta (menor `message_history_id`, ou 0), com `INSERT OR IGNORE`. Afetados: instalações novas do build 100 (09/11/2026) em diante, o primeiro com esse modelo. Bancos antigos e o `.dev` com APNS sandbox não passam por essa checagem. O build 155 gravava a identidade ao criá-la, mas o início seguinte a apagava: não resolvia a causa. Testes: `IsaCloudFreshInstallDatabaseTests` (cópia do modelo real).
+- **Aviso falso "A message could not be opened on this device" nas Notas para si mesmo.** Uma mensagem OMEMO enviada do Android para a própria conta chega ao iPhone em duas cópias com o mesmo id: o carbon `sent` (decifrado e gravado) e a entrega direta. A segunda cópia não decifra de novo (libsignal, código 3, "Duplicate Message"), e desde o commit 59be2b7ad (build 142) `MLMessageProcessor` gravava a linha de aviso para qualquer falha de 1:1 com payload. Agora `isaCloudDecryptLiveMessage:withMucParticipantJid:isDuplicate:` (MLOMEMO) informa a duplicata, e `MLMessageProcessor` só ignora a cópia (com log `isaCloud: repeated copy of OMEMO message`) quando a mensagem, ou a que ela corrige (`replace@id`), já está no chat. Mensagem duplicada que não está no histórico continua gerando o aviso (perda real).
+- **Migração 14 do banco isaCloud (`+migrateISACloudDB:`).** Apaga uma vez as linhas `isaCloud-undecryptable` gravadas desde o build 142 em chats com o jid da própria conta, da mesma conta (`DataLayer isaCloudRemoveFalseUndecryptableLinesInDatabase:`). Nenhuma outra conversa, mensagem ou conta é tocada.
+- Testes: `IsaCloudOmemoDuplicateTests` (busca por id, limpeza por conta e chat, maiúsculas no jid).
+
 ## 0.0.1 (build 158) — 22/12/2026
 
 Enviado ao TestFlight às 20:48 e instalado no `.dev` do iPhone. Branch `feature/icone-fediverso-menu`, mesclada direto na `isaCloud`. No Android, a mesma mudança saiu no mesmo dia na 2.21.2-111, só no canal beta.

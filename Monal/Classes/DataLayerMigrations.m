@@ -1191,7 +1191,8 @@
                 [db executeNonQuery:@"DELETE FROM signalPreKey;"];
                 [db executeNonQuery:@"DELETE FROM signalSignedPreKey;"];
                 //update device id in db
-                [db executeNonQuery:@"UPDATE flags SET value=? WHERE name='device_id';" andArguments:@[current_id]];
+                //isaCloud: insert or update, the Monal model database has no device_id row (see DataLayer.m)
+                [DataLayer isaCloudStoreDeviceId:current_id inDatabase:db];
             }
             else
                 DDLogInfo(@"Device id not changed: %@", current_id);
@@ -1417,6 +1418,18 @@
             [db executeNonQuery:@"ALTER TABLE account ADD COLUMN isacloud_supervised BOOL DEFAULT false;"];
         if(![[db executeScalar:@"SELECT count(*) FROM pragma_table_info('account') WHERE name='isacloud_safety_tips_seen';"] boolValue])
             [db executeNonQuery:@"ALTER TABLE account ADD COLUMN isacloud_safety_tips_seen BOOL DEFAULT false;"];
+    }];
+
+    //isaCloud: a build before the duplicate check showed "A message could not be opened on this device" for the second copy of an OMEMO message
+    //sent by an account to itself ("Notas para si mesmo"), a false alarm. These lines are removed once: only the chats with the account's own jid
+    [self updateISACloudDB:db toVersion:14 withBlock:^{
+        [DataLayer isaCloudRemoveFalseUndecryptableLinesInDatabase:db];
+    }];
+
+    //isaCloud: the model database of the Monal (07/11/2026 on) has no device_id row nor the autodecrement flag of message_history. Without them the
+    //device id was never kept (a new OMEMO identity at every start) and the autodecrement was guessed at every read. Databases that have them keep them.
+    [self updateISACloudDB:db toVersion:15 withBlock:^{
+        [DataLayer isaCloudAddMissingAutodecrementFlagInDatabase:db];
     }];
 
     //...and at every start it indexes what the hooks of the DataLayer did not see (messages written by an older build, for example)

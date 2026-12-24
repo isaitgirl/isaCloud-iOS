@@ -41,7 +41,8 @@ NS_ASSUME_NONNULL_BEGIN
 //isaCloud: decrypts an old message loaded from the archive (scrolling back) without touching the session; nil when it can't be decrypted
 -(NSString* _Nullable) isaCloudDecryptHistoryMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid;
 //isaCloud: a live message: same repair as decryptMessage:, but never an error text; nil when it can't be decrypted
--(NSString* _Nullable) isaCloudDecryptLiveMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid;
+//isDuplicate is set to YES only when the message was already decrypted before (the same message came as a second copy, e.g. a carbon and the direct delivery)
+-(NSString* _Nullable) isaCloudDecryptLiveMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid isDuplicate:(BOOL* _Nullable) isDuplicate;
 
 -(NSSet<NSNumber*>*) knownDevicesForAddressName:(NSString*) addressName;
 -(NSSet<NSNumber*>*) knownDevicesForAddressName:(NSString*) addressName withRemovedDevices:(BOOL) removed;

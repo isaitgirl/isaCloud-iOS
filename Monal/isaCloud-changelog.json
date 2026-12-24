@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "build": 159,
+      "date": "24/12/2026",
+      "sections": [
+        {
+          "title": "Correções",
+          "items": [
+            "🔐 Conversas protegidas mais confiáveis e conexão mais rápida ao abrir o app, para quem instalou o isaCloud há pouco tempo.",
+            "🔐 Suas notas para si mesmo ficaram mais limpinhas: nada de aviso de mensagem que não abriu à toa."
+          ]
+        }
+      ]
+    },
+    {
       "build": 158,
       "date": "22/12/2026",
       "sections": [
