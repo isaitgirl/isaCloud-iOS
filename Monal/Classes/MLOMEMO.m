@@ -144,9 +144,9 @@ static NSDictionary* trustLevels2Text = nil;
         self.monalSignalStore.signedPreKey = [signalHelper generateSignedPreKeyWithIdentity:self.monalSignalStore.identityKeyPair signedPreKeyId:1];
         //isaCloud: persist the new identity (signalIdentity) and its signed prekey right away. Before, they were only written by
         //generateNewKeysIfNeeded (saveValues:), which runs only when prekeys are missing; the prekeys are stored per account, not per
-        //identity, so an account that lost its signalIdentity row but kept its prekeys never saved the new identity again and created
-        //another one at every new process (a new OMEMO device at every full login: goticodocalypso, 12 devices on 17/12/2026, and the
-        //first message of each one went out without keys). Same code in Monal upstream (develop, 18/12/2026).
+        //identity, so an account that lost its signalIdentity row but kept its prekeys never saved the new identity again.
+        //This is a safety net only: what removed the row at every start was the device_id missing in the model database
+        //(fixed in build 159, see isaCloudStoreDeviceId:inDatabase: and docs/regressoes.md).
         [self.monalSignalStore saveValues:@[]];
         SignalAddress* address = [[SignalAddress alloc] initWithName:self.account.connectionProperties.identity.jid deviceId:self.monalSignalStore.deviceid];
         [self.monalSignalStore saveIdentity:address identityKey:self.monalSignalStore.identityKeyPair.publicKey];
@@ -1455,13 +1455,13 @@ $$
 
 -(NSString* _Nullable) decryptOmemoEnvelope:(MLXMLNode*) envelope forSenderJid:(NSString*) senderJid inMuc:(NSString* _Nullable) mucJid andReturnErrorString:(BOOL) returnErrorString
 {
-    return [self decryptOmemoEnvelope:envelope forSenderJid:senderJid inMuc:mucJid andReturnErrorString:returnErrorString isaCloudHistory:NO];
+    return [self decryptOmemoEnvelope:envelope forSenderJid:senderJid inMuc:mucJid andReturnErrorString:returnErrorString isaCloudHistory:NO isDuplicate:NULL];
 }
 
 //isaCloud: isaCloudHistory YES is the quiet mode for old messages loaded from the archive when a chat is scrolled back (MLhistory): it never
 //returns an error text, never repairs the session, never sends a key transport element and never posts a warning in the chat. An old message
 //must not touch the session of the conversation going on now; when it can't be decrypted it is simply hidden (see MLMessageProcessor).
--(NSString* _Nullable) decryptOmemoEnvelope:(MLXMLNode*) envelope forSenderJid:(NSString*) senderJid inMuc:(NSString* _Nullable) mucJid andReturnErrorString:(BOOL) returnErrorString isaCloudHistory:(BOOL) isaCloudHistory
+-(NSString* _Nullable) decryptOmemoEnvelope:(MLXMLNode*) envelope forSenderJid:(NSString*) senderJid inMuc:(NSString* _Nullable) mucJid andReturnErrorString:(BOOL) returnErrorString isaCloudHistory:(BOOL) isaCloudHistory isDuplicate:(BOOL* _Nullable) isDuplicate
 {
     if(isaCloudHistory)
         returnErrorString = NO;
@@ -1598,6 +1598,9 @@ $$
             if([@"org.whispersystems.SignalProtocol" isEqualToString:error.domain] && error.code == 3)
             {
                 DDLogDebug(@"Deduplicated %@ message via omemo...", isKeyTransportElement ? @"key transport" : @"normal");
+                //isaCloud: tell the caller it is a second copy (MLMessageProcessor decides if the message is already in the chat)
+                if(isDuplicate)
+                    *isDuplicate = YES;
                 return nil;
             }
             //don't report a generic signal error if this was a identity key attack
@@ -1732,7 +1735,7 @@ $$
         senderJid = mucParticipantJid;
         mucJid = messageNode.fromUser;
     }
-    return [self decryptOmemoEnvelope:[messageNode findFirst:@"{eu.siacs.conversations.axolotl}encrypted"] forSenderJid:senderJid inMuc:mucJid andReturnErrorString:NO isaCloudHistory:YES];
+    return [self decryptOmemoEnvelope:[messageNode findFirst:@"{eu.siacs.conversations.axolotl}encrypted"] forSenderJid:senderJid inMuc:mucJid andReturnErrorString:NO isaCloudHistory:YES isDuplicate:NULL];
 }
 
 -(NSString* _Nullable) decryptMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid
@@ -1761,8 +1764,10 @@ $$
 
 //isaCloud: a live message (not from the archive): same as decryptMessage:, including the session repair, but it never returns an error text.
 //Returns nil when the message can't be decrypted, the caller decides what to show (MLMessageProcessor)
--(NSString* _Nullable) isaCloudDecryptLiveMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid
+-(NSString* _Nullable) isaCloudDecryptLiveMessage:(XMPPMessage*) messageNode withMucParticipantJid:(NSString* _Nullable) mucParticipantJid isDuplicate:(BOOL* _Nullable) isDuplicate
 {
+    if(isDuplicate)
+        *isDuplicate = NO;
     NSString* senderJid = nil;
     NSString* mucJid = nil;
     if([messageNode check:@"/<type=groupchat>"])
@@ -1778,7 +1783,7 @@ $$
     else
         senderJid = messageNode.fromUser;
 
-    return [self decryptOmemoEnvelope:[messageNode findFirst:@"{eu.siacs.conversations.axolotl}encrypted"] forSenderJid:senderJid inMuc:mucJid andReturnErrorString:NO];
+    return [self decryptOmemoEnvelope:[messageNode findFirst:@"{eu.siacs.conversations.axolotl}encrypted"] forSenderJid:senderJid inMuc:mucJid andReturnErrorString:NO isaCloudHistory:NO isDuplicate:isDuplicate];
 }
 
 $$instance_handler(handleDevicelistUnsubscribe, account.omemo, $$ID(xmpp*, account), $$ID(NSString*, jid), $$BOOL(success), $_ID(XMPPIQ*, errorIq), $_ID(NSString*, errorReason))

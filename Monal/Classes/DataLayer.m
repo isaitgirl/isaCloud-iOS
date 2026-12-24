@@ -3015,6 +3015,48 @@ static NSNumber* isacloudNowMillis(void)
     }];
 }
 
+//isaCloud: YES when the chat already has a message with one of these ids. No direction filter: the first copy of an OMEMO message sent by
+//this account to itself is stored as sent, the second copy (the direct delivery) arrives as received
++(BOOL) isaCloudHasMessageWithId:(NSArray<NSString*>*) messageIds inChat:(NSString*) buddyName onAccount:(NSNumber*) accountID inDatabase:(MLSQLite*) db
+{
+    if(messageIds.count == 0 || buddyName == nil || accountID == nil)
+        return NO;
+    for(NSString* messageId in messageIds)
+    {
+        if(messageId == nil)
+            continue;
+        NSNumber* count = (NSNumber*)[db executeScalar:@"SELECT COUNT(*) FROM message_history WHERE account_id=? AND buddy_name=? AND messageid=?;" andArguments:@[accountID, buddyName, messageId]];
+        if(count != nil && count.integerValue > 0)
+            return YES;
+    }
+    return NO;
+}
+
+-(BOOL) isaCloudHasMessageWithId:(NSArray<NSString*>*) messageIds inChat:(NSString*) buddyName onAccount:(NSNumber*) accountID
+{
+    return [self.db boolReadTransaction:^{
+        return [DataLayer isaCloudHasMessageWithId:messageIds inChat:buddyName onAccount:accountID inDatabase:self.db];
+    }];
+}
+
+//isaCloud: only the lines of the chat with the account's own jid (Notas para si mesmo), of the same account. Nothing else is touched
++(void) isaCloudRemoveFalseUndecryptableLinesInDatabase:(MLSQLite*) db
+{
+    [db executeNonQuery:@"DELETE FROM message_history WHERE messageid=? AND EXISTS (SELECT 1 FROM account WHERE account.account_id = message_history.account_id AND lower(account.username || '@' || account.domain) = lower(message_history.buddy_name));" andArguments:@[kIsaCloudUndecryptableMessageId]];
+}
+
+//isaCloud: the device id is inserted when the row is missing, so it is kept from one start to the next (an UPDATE does nothing without the row)
++(void) isaCloudStoreDeviceId:(NSString*) deviceId inDatabase:(MLSQLite*) db
+{
+    [db executeNonQuery:@"INSERT INTO flags (name, value) VALUES('device_id', ?) ON CONFLICT(name) DO UPDATE SET value=excluded.value;" andArguments:@[deviceId]];
+}
+
+//isaCloud: the autodecrement of message_history is the lowest id, or 0, when the row is missing (the model database of the Monal has none)
++(void) isaCloudAddMissingAutodecrementFlagInDatabase:(MLSQLite*) db
+{
+    [db executeNonQuery:@"INSERT OR IGNORE INTO flags (name, value) SELECT 'autodecrement~message_history', MIN(0, IFNULL((SELECT MIN(message_history_id) FROM message_history), 0));"];
+}
+
 //isaCloud: how many pending invites the enabled accounts have (the badge of the contacts button)
 //isaCloud circles: without the circle invites that expired, like the list of isaCloudPendingInvites
 -(NSUInteger) isaCloudPendingInviteCount

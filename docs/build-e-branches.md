@@ -145,3 +145,13 @@ strings -a build/isaCloud-AppStore.xcarchive/Products/Applications/*.app/Framewo
 - [ ] `Package.resolved` sem mudanças que eu não queria (`git diff` do arquivo)?
 - [ ] `project.pbxproj` sem reordenação do `pod install` e sem o requisito provisório do fork?
 - [ ] Para TestFlight: número do build igual nos 25 lugares e FTS5 `= 1` (o script confere).
+
+### Banco modelo do Monal (em todo merge do `upstream/develop`)
+
+`Monal/sworim.sqlite` só é usado em instalação nova, então um erro nele não aparece nos nossos aparelhos nem no `.dev`. Em 09/11/2026 isso deixou passar uma regressão que apagava as chaves OMEMO a cada início do app (ver [regressoes.md](regressoes.md)).
+
+- [ ] O merge mudou o modelo? `git diff --stat <antes>..<depois> -- Monal/sworim.sqlite`
+- [ ] Se mudou, listar o que ele traz: `sqlite3 -readonly Monal/sworim.sqlite "SELECT name, value FROM flags;"`
+- [ ] Toda linha criada por `INSERT` nos degraus que o modelo pula está no modelo, ou o código funciona sem ela? Procurar `INSERT INTO flags` em `DataLayerMigrations.m` e os `UPDATE flags` em `Monal/Classes`.
+- [ ] `IsaCloudFreshInstallDatabaseTests` passa?
+- [ ] Depois do envio, instalar **do zero pelo TestFlight** (não pelo `.dev`), abrir e fechar o app por completo duas vezes e conferir no log que a partir da segunda aparece `Device id not changed`.

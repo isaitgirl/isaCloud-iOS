@@ -21,6 +21,8 @@ extern NSString* const kMonalMucHatsUpdated;
 //isaCloud: an avatar of a person who is not our contact was fetched or removed (userInfo: owner, see getRemoteAvatarInfoForOwner:)
 extern NSString* const kMonalRemoteAvatarUpdated;
 
+@class MLSQLite;
+
 @interface DataLayer : NSObject
 
 extern NSString* const kAccountID;
@@ -409,6 +411,15 @@ extern NSString* const kMessageTypeFiletransfer;
 -(BOOL) isaCloudHasHistoryStartLineInChat:(NSString*) buddyName onAccount:(NSNumber*) accountID;
 //isaCloud: YES when the last message stored in the chat has this messageid (used to show the undecryptable line only once in a row)
 -(BOOL) isaCloudLastMessageInChat:(NSString*) buddyName onAccount:(NSNumber*) accountID hasMessageId:(NSString*) messageId;
+//isaCloud: YES when the chat already has a message with one of these ids, in any direction (a copy sent by this account is stored as sent, the other copy as received)
+-(BOOL) isaCloudHasMessageWithId:(NSArray<NSString*>*) messageIds inChat:(NSString*) buddyName onAccount:(NSNumber*) accountID;
++(BOOL) isaCloudHasMessageWithId:(NSArray<NSString*>*) messageIds inChat:(NSString*) buddyName onAccount:(NSNumber*) accountID inDatabase:(MLSQLite*) db;
+//isaCloud: removes the false "could not be opened" lines of the chats of each account with itself ("Notas para si mesmo"), written by an older build
++(void) isaCloudRemoveFalseUndecryptableLinesInDatabase:(MLSQLite*) db;
+//isaCloud: stores the device id in flags, inserting the row when a model database has none (the Monal model of 07/11/2026 has no device_id)
++(void) isaCloudStoreDeviceId:(NSString*) deviceId inDatabase:(MLSQLite*) db;
+//isaCloud: adds the autodecrement flag of message_history when it is missing (the Monal model of 07/11/2026 has none); existing values are kept
++(void) isaCloudAddMissingAutodecrementFlagInDatabase:(MLSQLite*) db;
 -(void) isaCloudSavePendingInviteForRoom:(NSString*) room account:(NSNumber*) accountID invitedBy:(NSString*) invitedBy password:(NSString* _Nullable) password receivedAt:(NSNumber*) receivedAtMillis mediated:(BOOL) mediated;
 //YES if there was a pending invite for the room
 -(BOOL) isaCloudDeletePendingInviteForRoom:(NSString*) room andAccount:(NSNumber*) accountID;
