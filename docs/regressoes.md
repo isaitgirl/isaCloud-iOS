@@ -27,7 +27,9 @@ Erros que já funcionavam e voltaram a falhar, por mudança nossa ou vinda do Mo
 - **Correção:** o id passa a ser gravado mesmo quando a linha não existe. Quem já foi afetado ganha um último aparelho novo e depois para. A migração 15 do isaCloud cria também a linha `autodecrement~message_history`, que falta no mesmo modelo. O teste `IsaCloudFreshInstallDatabaseTests` usa o banco modelo real.
 - **Como perceber se voltou:** no log, `Device id has changed ((null) --> …)`. O `(null)` indica que a linha não existe. Ela pode aparecer uma vez, no primeiro início depois de instalar; em mais de um início, a regressão voltou. O normal é `Device id not changed`. `Created new omemo identity` em inícios seguidos é o mesmo sinal.
 - **Como evitar:** seguir "Banco modelo do Monal" na lista de conferência de [build-e-branches.md](build-e-branches.md), em todo merge que mude `Monal/sworim.sqlite` ou a escada de migrações.
-- **Para quem foi afetado:** instalar o build corrigido, conferir que a lista parou de crescer e só então usar Depuração → "Limpar outros aparelhos OMEMO…".
+- **Em uso real (24/12/2026):** no iPhone que mostrou o defeito, a lista cresceu até 80 aparelhos no build 158. Com o 159 e a lista limpa, ficou em 1: as mensagens voltaram a abrir e nenhum aparelho novo nasceu depois de a pessoa fechar e abrir o app duas vezes. **Pendência de teste nosso:** notificação recebida com o app dele fechado (a Isadora acompanha com a pessoa) e instalação do zero pelo TestFlight.
+- **Sintoma com o app aberto:** cada notificação inicia a extensão, que apagava as chaves; o app continuava cifrando com a identidade que tinha na memória, e quem recebia via `Bad Mac` e não abria nada.
+- **Para quem foi afetado:** instalar o build corrigido, conferir que a lista parou de crescer e só então usar Ajustes → Sobre → Logs e diagnóstico → "Aparelhos da sua conta" → "Remover aparelhos antigos…" (a partir do próximo build; antes, o caminho era Depuração → "Limpar outros aparelhos OMEMO…").
 
 ## Aviso falso de mensagem que não abriu em Notas para si mesmo
 

@@ -571,6 +571,135 @@ static NSMutableSet<NSString*>* crashOutboxInFlight = nil;
         [self releaseBatch:batch];
 }
 
+#pragma mark - isaCloud: log archives
+
+//isaCloud: the upload of an archive keeps the whole file in memory, so bigger archives are not tried
+#define LOG_ARCHIVE_MAX_BYTES (100LL * 1024 * 1024)
+//isaCloud: the time of the upload of an archive: 60 s and 1 s per 100 KB, at most 15 minutes
+#define LOG_ARCHIVE_TIME_BASE 60.0
+#define LOG_ARCHIVE_TIME_MAX (15.0 * 60.0)
+
++(NSTimeInterval) logArchiveTimeLimitForSize:(long long) size
+{
+    NSTimeInterval limit = LOG_ARCHIVE_TIME_BASE + (NSTimeInterval)(size / (100 * 1024));
+    return MIN(limit, LOG_ARCHIVE_TIME_MAX);
+}
+
+//a temporary copy named "keepname.<name>" (see MLFiletransfer): the file arrives with its own name; nil if it fails
++(NSURL* _Nullable) copyWithKeepnameOfFile:(NSURL*) file
+{
+    NSFileManager* fm = [NSFileManager defaultManager];
+    NSURL* copy = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES] URLByAppendingPathComponent:[@"keepname." stringByAppendingString:file.lastPathComponent]];
+    [fm removeItemAtURL:copy error:nil];
+    NSError* error = nil;
+    if(![fm copyItemAtURL:file toURL:copy error:&error])
+    {
+        DDLogWarn(@"Could not copy the log archive with its name: %@", error);
+        return nil;
+    }
+    return copy;
+}
+
+//the text line with the version and build of the app, then the link to the encrypted file (OMEMO), like a crash report
++(BOOL) sendLogMessagesOfUrl:(NSString*) url mimeType:(NSString* _Nullable) mimeType size:(NSNumber* _Nullable) size contact:(MLContact*) contact
+{
+    NSString* version = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"?";
+    NSString* build = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"?";
+    NSString* line = [NSString stringWithFormat:NSLocalizedString(@"Diagnostic logs of isaCloud %@ (build %@)", @"text sent with the log archive: version and build of the app"), version, build];
+    MLMessage* textMessage = [[MLXMPPManager sharedInstance] sendMessageAndAddToHistory:line havingType:kMessageTypeText toContact:contact isEncrypted:YES uploadInfo:nil];
+    NSDictionary* uploadInfo = @{
+        @"mimeType": mimeType ?: @"application/octet-stream",
+        @"size": size ?: @0,
+    };
+    MLMessage* fileMessage = [[MLXMPPManager sharedInstance] sendMessageAndAddToHistory:url havingType:kMessageTypeFiletransfer toContact:contact isEncrypted:YES uploadInfo:uploadInfo];
+    if(textMessage == nil || fileMessage == nil)
+    {
+        DDLogError(@"Could not send the log archive message");
+        return NO;
+    }
+    return YES;
+}
+
+//isaCloud: sends one archive (a .tar.gz) to reports@ with one attempt: no outbox, no retry. The file is not read in
+//clear; completion runs on the main queue with sent YES, or NO and a short reason for the person. A late upload is not sent.
++(void) sendLogArchive:(NSURL*) file completion:(void (^)(BOOL sent, NSString* _Nullable reason)) completion
+{
+    NSNumber* fileSize = [[NSFileManager defaultManager] attributesOfItemAtPath:file.path error:nil][NSFileSize];
+    long long size = fileSize.longLongValue;
+    if(size <= 0)
+    {
+        completion(NO, NSLocalizedString(@"The logs could not be read.", @"log archive: the file to send is missing or empty"));
+        return;
+    }
+    if(size > LOG_ARCHIVE_MAX_BYTES)
+    {
+        completion(NO, NSLocalizedString(@"The logs are bigger than 100 MB. Share them instead.", @"log archive: too big to send by XMPP"));
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self waitForReportAccount:^(xmpp* account) {
+            if(account == nil)
+            {
+                completion(NO, NSLocalizedString(@"There is no connected account to send the logs. Connect an account and try again.", @"log archive: no connected account"));
+                return;
+            }
+            [self prepareOMEMOOfAccount:account completion:^(BOOL ok) {
+                if(!ok)
+                {
+                    completion(NO, NSLocalizedString(@"The team's keys could not be fetched. Check the connection and try again.", @"log archive: the reports account keys were not fetched"));
+                    return;
+                }
+                NSInteger uploadLimit = account.connectionProperties.uploadSize;
+                if(uploadLimit > 0 && size > uploadLimit)
+                {
+                    completion(NO, NSLocalizedString(@"The server does not accept files this big. Share them instead.", @"log archive: bigger than the server upload limit"));
+                    return;
+                }
+                //the conversation shows up in the list of chats (a local entry only), like a crash report
+                [[DataLayer sharedInstance] addActiveBuddies:CRASH_REPORTS_JID forAccount:account.accountID];
+                MLContact* contact = [MLContact createContactFromJid:CRASH_REPORTS_JID andAccountID:account.accountID];
+
+                //one answer only: the time limit or the upload, whichever comes first; a late upload sends no message
+                __block BOOL answered = NO;
+                void (^finish)(BOOL, NSString* _Nullable) = ^(BOOL sent, NSString* _Nullable reason) {
+                    if(answered)
+                        return;
+                    answered = YES;
+                    completion(sent, reason);
+                };
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)([self logArchiveTimeLimitForSize:size] * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    if(answered)
+                        return;
+                    DDLogWarn(@"Upload of the log archive timed out");
+                    finish(NO, NSLocalizedString(@"The upload took too long. Check the connection and try again.", @"log archive: the upload did not finish in time"));
+                });
+                NSURL* namedCopy = [self copyWithKeepnameOfFile:file];
+                [MLFiletransfer uploadFile:namedCopy ?: file onAccount:account withEncryption:YES andCompletion:^(NSString* url, NSString* mimeType, NSNumber* uploadedSize, NSError* error) {
+                    if(namedCopy != nil)
+                        [[NSFileManager defaultManager] removeItemAtURL:namedCopy error:nil];
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        if(answered)
+                            return;
+                        if(url == nil || error != nil)
+                        {
+                            DDLogError(@"Upload of the log archive failed: %@", error);
+                            finish(NO, NSLocalizedString(@"The upload failed. Check the connection and try again.", @"log archive: the upload failed"));
+                            return;
+                        }
+                        if(![self sendLogMessagesOfUrl:url mimeType:mimeType size:uploadedSize contact:contact])
+                        {
+                            finish(NO, NSLocalizedString(@"The message with the logs could not be sent. Try again.", @"log archive: the link message was not sent"));
+                            return;
+                        }
+                        DDLogInfo(@"Log archive sent to the reports account");
+                        finish(YES, nil);
+                    });
+                }];
+            }];
+        }];
+    });
+}
+
 +(UIViewController* _Nullable) topViewControllerIfNoPresentation
 {
     UIViewController* top = [(MonalAppDelegate*)[[UIApplication sharedApplication] delegate] getTopViewController];

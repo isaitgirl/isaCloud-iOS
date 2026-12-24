@@ -50,13 +50,10 @@ enum SettingsAboutRows {
     OpenSourceRow,
     PrivacyRow,
     AboutRow,
-#ifdef DEBUG
-    LogRow,
-#endif
     IsaCloudNewsRow,        //isaCloud: "Novidades do isaCloud" (every release, see IsaCloudChangelogAll)
+    LogRow,                 //isaCloud: "Logs and diagnostics" (always shown, the advanced options stay hidden, see DebugView)
     VersionRow,
-    SettingsAboutRowsCntORLogRow,
-    SettingsAboutRowsWithLogCnt
+    SettingsAboutRowsCnt
 };
 
 //this will hold all disabled rows of all enums (this is needed because the code below still references these rows)
@@ -169,11 +166,7 @@ enum DummySettingsRows {
         case kSettingSectionAccounts: return [self getAccountNum] + ([IsaCloudSupervision hasSupervisedAccount] ? 0 : SettingsAccountRowsCnt);
         case kSettingSectionApp: return SettingsAppRowsCnt;
         case kSettingSectionSupport: return SettingsSupportRowCnt;
-#ifndef DEBUG
-        case kSettingSectionAbout: return [[HelperTools defaultsDB] boolForKey:@"showLogInSettings"] ? SettingsAboutRowsWithLogCnt : SettingsAboutRowsCntORLogRow;
-#else
-        case kSettingSectionAbout: return SettingsAboutRowsCntORLogRow;
-#endif
+        case kSettingSectionAbout: return SettingsAboutRowsCnt;
         default:
             unreachable();
     }
@@ -317,15 +310,13 @@ enum DummySettingsRows {
                     [cell initTapCell:NSLocalizedString(@"isaCloud news", @"")];
                     break;
                 }
-                case VersionRow: {
-                    [cell initCell:NSLocalizedString(@"Version", @"") withLabel:[HelperTools appBuildVersionInfoFor:MLVersionTypeIQ]];
+                //isaCloud: the logs and the diagnostics are one row above the version, in debug and release builds
+                case LogRow: {
+                    [cell initTapCell:NSLocalizedString(@"Logs and diagnostics", @"")];
                     break;
                 }
-#ifdef DEBUG
-                case LogRow:
-#endif
-                case SettingsAboutRowsCntORLogRow: {
-                    [cell initTapCell:NSLocalizedString(@"Debug", @"")];
+                case VersionRow: {
+                    [cell initCell:NSLocalizedString(@"Version", @"") withLabel:[HelperTools appBuildVersionInfoFor:MLVersionTypeIQ]];
                     break;
                 }
                 default: {
@@ -472,24 +463,26 @@ enum DummySettingsRows {
                     [self.navigationController pushViewController:newsViewController animated:YES];
                     break;
                 }
-#ifdef DEBUG
-                case LogRow:
-#endif
-                case SettingsAboutRowsCntORLogRow:{
+                case LogRow:{
                     UIViewController* logView = [[SwiftuiInterface new] makeViewWithName:@"DebugView"];
                     [self showDetailViewController:logView sender:self];
                     break;
                 }
                 case VersionRow: {
-#ifndef DEBUG
-                    if(_tappedVersionInfo >= 16)
+                    //isaCloud: 17 taps unlock the advanced options of the debug screen, in debug builds too (the .dev build tests the same way)
+                    if(![[HelperTools defaultsDB] boolForKey:@"showLogInSettings"])
                     {
-                        [[HelperTools defaultsDB] setBool:YES forKey:@"showLogInSettings"];
-                        [tableView reloadData];
+                        if(_tappedVersionInfo >= 16)
+                        {
+                            [[HelperTools defaultsDB] setBool:YES forKey:@"showLogInSettings"];
+                            [tableView reloadData];
+                            UIAlertController* alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"Advanced options unlocked", @"isaCloud: shown when the 17th tap on the version unlocks the advanced debug options") message:nil preferredStyle:UIAlertControllerStyleAlert];
+                            [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"OK", @"") style:UIAlertActionStyleDefault handler:nil]];
+                            [self presentViewController:alert animated:YES completion:nil];
+                        }
+                        else
+                            _tappedVersionInfo++;
                     }
-                    else
-                        _tappedVersionInfo++;
-#endif
                     UIPasteboard* pastboard = UIPasteboard.generalPasteboard;
                     pastboard.string = [HelperTools appBuildVersionInfoFor:MLVersionTypeIQ];
                     break;

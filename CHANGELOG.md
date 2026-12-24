@@ -2,6 +2,22 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## 0.0.1 (build 160) — 24/12/2026
+
+Branch `feature/logs-para-suporte`, mesclada direto na `isaCloud`.
+
+### Novidades
+- **Logs para suporte sempre à mão.** A tela de Depuração agora aparece em Ajustes → Sobre, como "Logs e diagnóstico", em todos os builds. As opções avançadas (UDP, Crash Testing, Extra Settings e Reconnect All) continuam escondidas e liberam com 17 toques na versão, também em DEBUG (com um aviso). Sem liberar, a tela mostra só os logs, as medições, as métricas e a remoção de aparelhos OMEMO.
+- **Log longo ligado por padrão, sem texto de mensagens.** `IsaCloudLogLongo` vem `YES` (quem desligou na mão continua desligado). Limite de 10 arquivos de 25 MB por pasta, cota de 250 MB (app e extensões somam até cerca de 500 MB). `MLLongLog isaCloudRedactedText:` troca por `[redacted N]` o conteúdo de `body`, `subject`, `html`, `reaction`, `url`, `password`, `token` e dos elementos SASL (mantendo tags e atributos), os valores das consultas ao banco, a chave dos links `aesgcm://`, o valor de `token=` e o texto das linhas `Decrypted:`, `notification manager should show notification`, `Not showing preview for`, `Deleting file for url` e `Got direct text file item:`. Os bytes crus (`RECV(n):`) não entram mais no log longo. O rawlog não muda.
+- **Vários logs de uma vez.** A lista de logs mostra nome curto numa linha (origem e data local, tamanho à direita), com caixa de marcação, "Selecionar tudo" e uma linha "Log longo (últimas N h)", marcada por padrão quando o log longo está ligado. Os botões "Enviar para a equipe do isaCloud" e "Compartilhar…" geram um único `isacloud-logs-b<build>-<data>Z.tar.gz` (`IsaCloudLogArchive`: tar ustar escrito em blocos de 1 MB, gzip nível 6), com conferência de espaço livre (1,3 × o tamanho) e trabalho fora da thread principal.
+- **Envio para reports@.** `MLCrashReporter sendLogArchive:completion:` manda o arquivo cifrado por OMEMO, uma tentativa, sem a outbox de crash. Limite de 100 MB e do upload do servidor; tempo limite de 60 s + 1 s a cada 100 KB (máximo 15 min); resposta atrasada não gera mensagem. Confirmação antes do envio; falha oferece "Compartilhar…" com o mesmo arquivo.
+- **Título e grupos.** A tela mostra o título "Logs e diagnóstico"; a lista traz o log longo primeiro (com o tamanho antes do gzip, `MLLongLog sizeForHours:`), depois os logs do App, das Notificações e das demais extensões, um box por origem.
+- **Visual igual ao das Configurações Gerais.** As listas da tela "Logs e diagnóstico" (e das abas avançadas) usam `insetGrouped`, com margens e cantos arredondados, sem a margem extra em volta da tela.
+- **Remoção de aparelhos OMEMO antigos na mesma tela.** A `OmemoClearDevicesRow` saiu do Extra Settings e fica em "Aparelhos da sua conta", sempre visível. O botão "Remover aparelhos antigos…" só fica ativo com a conta conectada e mais de um aparelho na lista; a contagem é atualizada a cada 4 s. `isaCloudClearOtherOwnDevices` não mudou.
+
+### Testes
+- `IsaCloudLogArchiveTests` (Swift Testing): redação do log longo, nomes da lista, nomes e cabeçalhos do tar, e ida e volta de um tar com arquivos vazio, de 1000 bytes e de 1025 bytes.
+
 ## 0.0.1 (build 159) — 24/12/2026
 
 Enviado ao TestFlight às 10:17 e instalado no `.dev` do iPhone. Branch `fix/omemo-aviso-mensagem-duplicada`, mesclada direto na `isaCloud`.

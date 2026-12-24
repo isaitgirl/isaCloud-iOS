@@ -2802,7 +2802,7 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
         db = [[MonalUserDefaults alloc] initWithSuiteName:kAppGroup];
         //isaCloud: defaults of the debug screen keys (registered in memory only, nothing is written); the @defaultsDB
         //wrapper throws for a key without a value (C18), so the log longo keys always have one
-        [db registerDefaults:@{@"IsaCloudLogLongo": @NO, @"IsaCloudLogLongoHours": @12}];
+        [db registerDefaults:@{@"IsaCloudLogLongo": @YES, @"IsaCloudLogLongoHours": @12}];
     });
     return db;
 }
@@ -3520,7 +3520,7 @@ static char _isaCloudHangNames[ISA_HANG_MAX_THREADS][48];
     for(NSString* file in directoryContents)
         DDLogVerbose(@"File %@/%@", containerUrl, file);
 
-    //isaCloud: optional long log (off by default), added after the rawlog so the rawlog stays the same
+    //isaCloud: optional long log (on by default, no message content, see MLLongLog), added after the rawlog so the rawlog stays the same
     [MLLongLog startIfEnabled];
 }
 

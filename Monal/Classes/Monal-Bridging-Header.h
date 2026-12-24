@@ -2,3 +2,4 @@
 #import "ActiveChatsViewController.h"
 #import "ChatViewHelpers.h"
 #import "MetricsCollector.h"
+#import "MLCrashReporter.h"
