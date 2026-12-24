@@ -4,7 +4,7 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ## 0.0.1 (build 160) — 24/12/2026
 
-Branch `feature/logs-para-suporte`, mesclada direto na `isaCloud`.
+Enviado ao TestFlight às 11:04 e instalado no `.dev` do iPhone. Branch `feature/logs-para-suporte`, mesclada direto na `isaCloud`; a correção do C53 entrou direto na `isaCloud`.
 
 ### Novidades
 - **Logs para suporte sempre à mão.** A tela de Depuração agora aparece em Ajustes → Sobre, como "Logs e diagnóstico", em todos os builds. As opções avançadas (UDP, Crash Testing, Extra Settings e Reconnect All) continuam escondidas e liberam com 17 toques na versão, também em DEBUG (com um aviso). Sem liberar, a tela mostra só os logs, as medições, as métricas e a remoção de aparelhos OMEMO.
