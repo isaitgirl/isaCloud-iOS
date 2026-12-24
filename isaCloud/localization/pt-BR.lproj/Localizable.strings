@@ -126,10 +126,6 @@
 "Clear share sheet queue" = "Limpar a fila de compartilhamento";
 "Share sheet queue cleared" = "Fila de compartilhamento limpa";
 "%lld items removed" = "%lld itens removidos";
-"Clear Other OMEMO Devices…" = "Limpar outros aparelhos OMEMO…";
-"Clear devices of %@?" = "Limpar aparelhos de %@?";
-"All other devices leave the OMEMO list of this account. Devices still in use add themselves back when they connect, but may not receive messages sent meanwhile." = "Todos os outros aparelhos saem da lista OMEMO desta conta. Os que ainda estão em uso voltam sozinhos quando conectarem, mas podem não receber as mensagens enviadas nesse meio-tempo.";
-"Clear" = "Limpar";
 "%lld devices removed." = "%lld aparelhos removidos.";
 "%lld devices" = "%lld aparelhos";
 "Pin Chat" = "Fixar Conversa";
@@ -209,7 +205,7 @@
 "No measurements yet" = "Ainda não há medições";
 "Use the app for a while (open it, send a message or a photo) and try again." = "Use o app um pouco (abra, mande uma mensagem ou uma foto) e tente de novo.";
 "Long Log" = "Log longo";
-"Only turn this on when the team asks for it. It takes extra disk space (up to about 1 GB). It applies from the next time you open the app: close it and open it again." = "Ligue só quando a equipe pedir. Ocupa espaço extra no aparelho (até cerca de 1 GB). Vale a partir da próxima vez que você abrir o app: feche e abra de novo.";
+"It is on by default and keeps the recent activity of the app and its extensions, without the text of messages. It uses up to about 500 MB in total. Turning it on or off applies from the next time you open the app: close it and open it again." = "Vem ligado e guarda a atividade recente do app e das extensões, sem o texto das mensagens. Usa até cerca de 500 MB no total. Ligar ou desligar vale a partir da próxima vez que você abrir o app: feche e abra de novo.";
 "Enable long log" = "Ativar log longo";
 "Period" = "Período";
 "2 h" = "2 h";
@@ -744,3 +740,52 @@
 "Too many attempts in a row. Try again in an hour." = "Muitas tentativas seguidas. Tente de novo daqui a uma hora.";
 "This account is supervised and cannot do that." = "Esta conta é supervisionada e não pode fazer isso.";
 "You did not authorize access. Nothing was changed." = "Você não autorizou o acesso. Nada foi alterado.";
+
+/* isaCloud: Ajustes → Sobre, linha de logs (sempre visível) e liberação das opções avançadas com 17 toques na versão */
+"Logs and diagnostics" = "Logs e diagnóstico";
+"Advanced options unlocked" = "Opções avançadas liberadas";
+
+/* isaCloud: Depuração → lista de logs com seleção, envio para a equipe e compartilhamento (um arquivo .tar.gz) */
+"Long log (last %ld h)" = "Log longo (últimas %ld h)";
+"Logfiles" = "Arquivos de log";
+"Select all" = "Selecionar tudo";
+"Unselect all" = "Desmarcar tudo";
+"Send or share" = "Enviar ou compartilhar";
+"Send to the isaCloud team" = "Enviar para a equipe do isaCloud";
+"Send" = "Enviar";
+"Send the logs to the isaCloud team?" = "Enviar os logs para a equipe do isaCloud?";
+"The logs are encrypted for reports@isacloud.im and deleted within 30 days." = "Os logs vão cifrados para reports@isacloud.im e são apagados em até 30 dias.";
+"The rawlog files can contain text of messages." = "Os arquivos rawlog podem conter texto de mensagens.";
+"The rawlog files can contain text of messages and addresses. The long log does not contain text of messages." = "Os arquivos rawlog podem conter texto de mensagens e endereços. O log longo não contém texto de mensagens.";
+"Preparing the logs…" = "Preparando os logs…";
+"Sending the logs…" = "Enviando os logs…";
+"Logs sent. Thank you!" = "Logs enviados. Obrigado!";
+"The logs were not sent" = "Os logs não foram enviados";
+"Not enough free space" = "Pouco espaço livre";
+"There is not enough free space on the phone to prepare the logs. Free some space and try again." = "Não há espaço livre suficiente no aparelho para preparar os logs. Libere um pouco de espaço e tente de novo.";
+"The logs could not be prepared" = "Não foi possível preparar os logs";
+"Try again. If it keeps happening, select fewer logs." = "Tente de novo. Se continuar, marque menos logs.";
+"App" = "App";
+"Notifications" = "Notificações";
+"Sharing" = "Compartilhar";
+
+/* isaCloud: envio do arquivo de logs para reports@ (MLCrashReporter sendLogArchive) */
+"Diagnostic logs of isaCloud %@ (build %@)" = "Logs de diagnóstico do isaCloud %@ (build %@)";
+"The logs could not be read." = "Não foi possível ler os logs.";
+"The logs are bigger than 100 MB. Share them instead." = "Os logs têm mais de 100 MB. Compartilhe-os.";
+"There is no connected account to send the logs. Connect an account and try again." = "Não há conta conectada para enviar os logs. Conecte uma conta e tente de novo.";
+"The team's keys could not be fetched. Check the connection and try again." = "Não foi possível obter as chaves da equipe. Verifique a conexão e tente de novo.";
+"The server does not accept files this big. Share them instead." = "O servidor não aceita arquivos desse tamanho. Compartilhe-os.";
+"The upload took too long. Check the connection and try again." = "O envio demorou demais. Verifique a conexão e tente de novo.";
+"The upload failed. Check the connection and try again." = "O envio falhou. Verifique a conexão e tente de novo.";
+"The message with the logs could not be sent. Try again." = "Não foi possível enviar a mensagem com os logs. Tente de novo.";
+
+/* isaCloud: Logs e diagnóstico → aparelhos OMEMO da conta (sempre visível) */
+"Devices of your account" = "Aparelhos da sua conta";
+"Use if the list grew for no reason, for example after reinstalling the app. Your chats are not deleted." = "Use se a lista cresceu sem motivo, por exemplo depois de reinstalar o app. Suas conversas não são apagadas.";
+"Remove old devices…" = "Remover aparelhos antigos…";
+"Remove the old devices of %@?" = "Remover os aparelhos antigos de %@?";
+"Remove" = "Remover";
+"Only this iPhone stays in the list. The other devices you still use come back by themselves when they connect, but may not be able to read what is sent in the meantime. Open each of them soon after." = "Só este iPhone continua na lista. Os outros aparelhos que você ainda usa voltam sozinhos quando conectarem, mas podem não conseguir ler o que for enviado nesse meio-tempo. Abra cada um deles logo depois.";
+"Only this device" = "Só este aparelho";
+"Connect this account first" = "Conecte esta conta primeiro";

@@ -10,6 +10,12 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - Nada de texto sério ou técnico: sem jargão (OMEMO, SASL, WAL, 0xdead10cc, background task, thread), sem número de crash (C20), sem "passamos a registrar…". Detalhe técnico fica no [CHANGELOG.md](CHANGELOG.md).
 - Se a correção for interna e a pessoa não percebe, escreva algo leve como "🛠️ Mais estabilidade por dentro, para o app ficar redondinho."
 
+## Build 160 · 24/12/2026
+
+### Novidades
+- 📋 Mandar os logs para a equipe ficou fácil: em Ajustes → Sobre, toque em "Logs e diagnóstico", marque o que quer enviar e toque em "Enviar para a equipe do isaCloud".
+- 🧹 Remover aparelhos antigos da sua conta agora fica na mesma tela de logs, sempre à vista, com uma explicação clara do que acontece.
+
 ## Build 159 · 24/12/2026
 
 ### Correções

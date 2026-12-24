@@ -1,5 +1,7 @@
 # Log por perfil: o que guardar para 12 h ou mais (19/11/2026)
 
+> **Nota (24/12/2026):** o padrão mudou. O log longo vem ligado (`IsaCloudLogLongo` = `YES`), sem o texto das mensagens (`MLLongLog isaCloudRedactedText:`), com 10 arquivos de 25 MB por pasta (250 MB). O texto abaixo é o de 19/11/2026, mantido como histórico.
+
 **Estado:** implementado na branch `fix/c32-timeouts-e-log-longo` (build 118 no .dev). A lista completa está em `docs/log-perfil-12h-classificacao.csv` (uma linha por tipo de mensagem, com decisão, categoria, ocorrências e bytes).
 
 ## Como ficou
