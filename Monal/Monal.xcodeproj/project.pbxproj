@@ -143,6 +143,7 @@
 		A1C0FFEE00000000000001F7 /* MucHatRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001F6 /* MucHatRulesTests.swift */; };
 		A1C0FFEE0000000000000206 /* MessageSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000205 /* MessageSearchTests.swift */; };
 		A1C0FFEE0000000000DD0A04 /* IsaCloudOmemoDuplicateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000DD0A02 /* IsaCloudOmemoDuplicateTests.swift */; };
+		A1C0FFEE0000000000F00A04 /* IsaCloudAvatarRaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000F00A02 /* IsaCloudAvatarRaceTests.swift */; };
 		A1C0FFEE0000000000DE0A04 /* IsaCloudFreshInstallDatabaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000DE0A02 /* IsaCloudFreshInstallDatabaseTests.swift */; };
 		1A0C0FFEE00000000000B001 /* IsaCloudLogArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0C0FFEE00000000000F001 /* IsaCloudLogArchive.swift */; };
 		1A0C0FFEE00000000000B002 /* IsaCloudLogArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0C0FFEE00000000000F002 /* IsaCloudLogArchiveTests.swift */; };
@@ -652,6 +653,7 @@
 		A1C0FFEE00000000000001F6 /* MucHatRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MucHatRulesTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000205 /* MessageSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageSearchTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000DD0A02 /* IsaCloudOmemoDuplicateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudOmemoDuplicateTests.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000F00A02 /* IsaCloudAvatarRaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudAvatarRaceTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000DE0A02 /* IsaCloudFreshInstallDatabaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudFreshInstallDatabaseTests.swift; sourceTree = "<group>"; };
 		1A0C0FFEE00000000000F001 /* IsaCloudLogArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudLogArchive.swift; sourceTree = "<group>"; };
 		1A0C0FFEE00000000000F002 /* IsaCloudLogArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudLogArchiveTests.swift; sourceTree = "<group>"; };
@@ -1731,6 +1733,7 @@
 				A1C0FFEE00000000000001F6 /* MucHatRulesTests.swift */,
 				A1C0FFEE0000000000000205 /* MessageSearchTests.swift */,
 				A1C0FFEE0000000000DD0A02 /* IsaCloudOmemoDuplicateTests.swift */,
+				A1C0FFEE0000000000F00A02 /* IsaCloudAvatarRaceTests.swift */,
 				A1C0FFEE0000000000DE0A02 /* IsaCloudFreshInstallDatabaseTests.swift */,
 				1A0C0FFEE00000000000F002 /* IsaCloudLogArchiveTests.swift */,
 				A1C0FFEE0000000000000211 /* MessageForwardTests.swift */,
@@ -2735,6 +2738,7 @@
 				A1C0FFEE00000000000001F7 /* MucHatRulesTests.swift in Sources */,
 				A1C0FFEE0000000000000206 /* MessageSearchTests.swift in Sources */,
 				A1C0FFEE0000000000DD0A04 /* IsaCloudOmemoDuplicateTests.swift in Sources */,
+				A1C0FFEE0000000000F00A04 /* IsaCloudAvatarRaceTests.swift in Sources */,
 				A1C0FFEE0000000000DE0A04 /* IsaCloudFreshInstallDatabaseTests.swift in Sources */,
 				1A0C0FFEE00000000000B002 /* IsaCloudLogArchiveTests.swift in Sources */,
 				A1C0FFEE00000000000001E7 /* ChatLocationTests.swift in Sources */,

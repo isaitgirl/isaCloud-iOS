@@ -78,7 +78,7 @@ The of the message in the DB , should be int
 
 @property (nonatomic, copy) NSString* messageText;
 
-@property (nonatomic, copy) NSArray<MLReactionsEntry*>* reactions;
+@property (atomic, copy) NSArray<MLReactionsEntry*>* reactions;     //isaCloud C53: atomic, the chat list reads it in the background too
 
 @property (nonatomic, assign) BOOL retracted;
 

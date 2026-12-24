@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "build": 160,
+      "date": "24/12/2026",
+      "sections": [
+        {
+          "title": "Novidades",
+          "items": [
+            "📋 Mandar os logs para a equipe ficou fácil: em Ajustes → Sobre, toque em \"Logs e diagnóstico\", marque o que quer enviar e toque em \"Enviar para a equipe do isaCloud\".",
+            "🧹 Remover aparelhos antigos da sua conta agora fica na mesma tela de logs, sempre à vista, com uma explicação clara do que acontece."
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "💬 Abrir canais movimentados, cheios de mensagens novas e reações, ficou mais estável."
+          ]
+        }
+      ]
+    },
+    {
       "build": 159,
       "date": "24/12/2026",
       "sections": [

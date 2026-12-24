@@ -28,6 +28,7 @@ Comando para conferir: `git log --oneline -3 && git status --porcelain`.
 
 - **Logs para suporte:** tela "Logs e diagnóstico" sempre visível em Ajustes → Sobre, log longo ligado por padrão e sem texto de mensagens, vários logs num `.tar.gz` só, para compartilhar ou enviar cifrado a `reports@isacloud.im`. Motivos em `docs/decisoes.md`. **A validar:** o envio a `reports@` de ponta a ponta.
 - **Aparelhos da sua conta:** a contagem e o botão "Remover aparelhos antigos…" ficam na mesma tela, sem os 17 toques. É o caminho para quem ficou com a lista cheia pelo defeito corrigido no 159.
+- **C53:** crash ao abrir um canal com muitas não lidas e reações (avatar de participante criado por duas threads).
 
 ## O que entrou no build 159 (sobre o 158)
 

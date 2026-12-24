@@ -15,7 +15,11 @@ Branch `feature/logs-para-suporte`, mesclada direto na `isaCloud`.
 - **Visual igual ao das Configurações Gerais.** As listas da tela "Logs e diagnóstico" (e das abas avançadas) usam `insetGrouped`, com margens e cantos arredondados, sem a margem extra em volta da tela.
 - **Remoção de aparelhos OMEMO antigos na mesma tela.** A `OmemoClearDevicesRow` saiu do Extra Settings e fica em "Aparelhos da sua conta", sempre visível. O botão "Remover aparelhos antigos…" só fica ativo com a conta conectada e mais de um aparelho na lista; a contagem é atualizada a cada 4 s. `isaCloudClearOtherOwnDevices` não mudou.
 
+### Correções
+- **C53: crash ao abrir um canal com muitas não lidas.** O avatar com iniciais de um participante era criado sem trava, e a lista do chat o lê ao mesmo tempo na thread principal e na comparação em segundo plano. `MLChannelContact` e `MLContact` agora protegem o avatar guardado, `generateColorFromJid:` protege as cores e `MLMessage.reactions` é `atomic`. Análise em `docs/analises-crashes.md`.
+
 ### Testes
+- `IsaCloudAvatarRaceTests` (Swift Testing): leitura do avatar por várias threads, com e sem troca de nick.
 - `IsaCloudLogArchiveTests` (Swift Testing): redação do log longo, nomes da lista, nomes e cabeçalhos do tar, e ida e volta de um tar com arquivos vazio, de 1000 bytes e de 1025 bytes.
 
 ## 0.0.1 (build 159) — 24/12/2026

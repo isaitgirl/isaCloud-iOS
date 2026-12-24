@@ -2261,8 +2261,12 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
     dispatch_once(&onceToken, ^{
         cache = [NSMutableDictionary new];
     });
-    if(cache[jid] != nil)
-        return cache[jid];
+    //isaCloud C53: the chat list asks for colors from the main thread and from a background task at the same time
+    @synchronized(cache) {
+        UIColor* cached = cache[jid];
+        if(cached != nil)
+            return cached;
+    }
     
     //XEP-0392 implementation
     NSData* hash = [self sha1:[jid dataUsingEncoding:NSUTF8StringEncoding]];
@@ -2273,7 +2277,11 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
     
     double r, g, b;
     hsluv2rgb(hue, saturation, lightness, &r, &g, &b);
-    return cache[jid] = [UIColor colorWithRed:r green:g blue:b alpha:1];
+    UIColor* color = [UIColor colorWithRed:r green:g blue:b alpha:1];
+    @synchronized(cache) {
+        cache[jid] = color;
+    }
+    return color;
 }
 
 +(NSString*) stringFromToken:(NSData*) tokenIn

@@ -26,7 +26,7 @@ static NSMutableDictionary* _singletonCache;
     NSString* _avatarNick;      //isaCloud: nick the cached avatar was generated for
 }
 @property (nonatomic, assign) BOOL isSelf;
-@property (nonatomic) NSString* nick;
+@property (atomic) NSString* nick;
 @property (nonatomic) NSString* occupantId;
 @property (nonatomic) MLContact* mucContact;
 @end
@@ -179,18 +179,34 @@ static NSMutableDictionary* _singletonCache;
     if(remoteAvatar != nil)
         return remoteAvatar;
     //isaCloud: initials on a XEP-0392 color (no real jid in channels, so the occupant jid room@service/nick is used as color input)
-    if(_avatar == nil || ![_avatarNick isEqualToString:self.nick])
-    {
-        _avatarNick = self.nick;
-        _avatar = [[MLImageManager sharedInstance] generateDummyIconWithName:self.nick andColorInput:[NSString stringWithFormat:@"%@/%@", self.mucContact.contactJid, nilDefault(self.nick, @"")]];
-    }
-    return _avatar;
+    return [self isaCloudInitialsAvatar];
 //     // return already cached image
 //     if(_avatar != nil)
 //         return _avatar;
 //     // load avatar from MLImageManager (use self.avatar instead of _avatar to make sure KVO works properly)
 //     self.avatar = [[MLImageManager sharedInstance] getIconForContact:self];
 //     return _avatar;
+}
+
+//isaCloud C53: the chat view compares its rows in the main thread and in a background task at the same time, and both read the
+//avatar of the people who reacted. This object is shared by both (singleton), so the two ivars are only touched inside the lock:
+//without it, two first reads release the same image twice (EXC_BAD_ACCESS). The image is drawn outside the lock.
+-(UIImage*) isaCloudInitialsAvatar
+{
+    NSString* nick = self.nick;
+    @synchronized(self) {
+        if(_avatar != nil && [_avatarNick isEqualToString:nick])
+            return _avatar;
+    }
+    UIImage* generated = [[MLImageManager sharedInstance] generateDummyIconWithName:nick andColorInput:[NSString stringWithFormat:@"%@/%@", self.mucContact.contactJid, nilDefault(nick, @"")]];
+    @synchronized(self) {
+        //another thread was faster: everybody gets the same image (the rows compare the images by identity)
+        if(_avatar != nil && [_avatarNick isEqualToString:nick])
+            return _avatar;
+        _avatarNick = nick;
+        _avatar = generated;
+        return generated;
+    }
 }
 
 +(NSSet*) keyPathsForValuesAffectingAvatar
@@ -201,10 +217,9 @@ static NSMutableDictionary* _singletonCache;
 
 -(void) setAvatar:(UIImage*) avatar
 {
-    if(avatar != nil)
-        _avatar = avatar;
-    else
-        _avatar = [UIImage new];           //empty dummy image, to not save nil (should never happen, MLImageManager has default images)
+    @synchronized(self) {
+        _avatar = avatar != nil ? avatar : [UIImage new];           //empty dummy image, to not save nil (should never happen, MLImageManager has default images)
+    }
 }
 
 -(BOOL) hasAvatar

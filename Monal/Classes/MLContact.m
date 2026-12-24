@@ -362,10 +362,11 @@ static NSMutableDictionary* _singletonCache;
     [self refresh];
     [self updateUnreadCount];
     //only handle avatar updates if the property was already used and the old avatar is cached in this contact
-    if(_avatar != nil)
+    UIImage* oldAvatar = [self cachedAvatar];
+    if(oldAvatar != nil)
     {
         UIImage* newAvatar = [[MLImageManager sharedInstance] getIconForContact:self];
-        if(newAvatar != self->_avatar)
+        if(newAvatar != oldAvatar)
         {
             DDLogDebug(@"Setting new avatar for %@", self);
             self.avatar = newAvatar;            //use self.avatar instead of _avatar to make sure KVO works properly
@@ -542,22 +543,31 @@ static NSMutableDictionary* _singletonCache;
     return [NSSet setWithObjects:@"fullName", nil];
 }
 
+//isaCloud C53: the ivar is only touched inside the lock (the chat view reads avatars from the main thread and from a background
+//task at the same time, see MLChannelContact isaCloudInitialsAvatar); the KVO setter is called outside of it
+-(UIImage* _Nullable) cachedAvatar
+{
+    @synchronized(self) {
+        return _avatar;
+    }
+}
+
 -(UIImage*) avatar
 {
     // return already cached image
-    if(_avatar != nil)
-        return _avatar;
+    UIImage* cached = [self cachedAvatar];
+    if(cached != nil)
+        return cached;
     // load avatar from MLImageManager (use self.avatar instead of _avatar to make sure KVO works properly)
     self.avatar = [[MLImageManager sharedInstance] getIconForContact:self];
-    return _avatar;
+    return [self cachedAvatar];
 }
 
 -(void) setAvatar:(UIImage*) avatar
 {
-    if(avatar != nil)
-        _avatar = avatar;
-    else
-        _avatar = [UIImage new];           //empty dummy image, to not save nil (should never happen, MLImageManager has default images)
+    @synchronized(self) {
+        _avatar = avatar != nil ? avatar : [UIImage new];           //empty dummy image, to not save nil (should never happen, MLImageManager has default images)
+    }
 }
 
 -(BOOL) hasAvatar
