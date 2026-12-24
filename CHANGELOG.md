@@ -4,7 +4,7 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ## 0.0.1 (build 159) — 24/12/2026
 
-Branch `fix/omemo-aviso-mensagem-duplicada`, mesclada direto na `isaCloud`.
+Enviado ao TestFlight às 10:17 e instalado no `.dev` do iPhone. Branch `fix/omemo-aviso-mensagem-duplicada`, mesclada direto na `isaCloud`.
 
 ### Correções
 - **Identidade OMEMO refeita a cada início em instalações novas.** O modelo do banco (`Monal/sworim.sqlite`, trocado no Monal em 07/11/2026) nasce com `dbversion=7.013` e sem a linha `device_id`, que só o degrau 5.305 do Monal insere, e esse degrau não roda em banco novo. A checagem de aparelho em `DataLayerMigrations` fazia `UPDATE flags ... WHERE name='device_id'`, sem efeito sem a linha, então apagava `signalIdentity`, `signalSignedPreKey`, `signalPreKey` e `signalContactSession` a cada início do processo (app, extensão de notificação, share sheet). Correção: `DataLayer isaCloudStoreDeviceId:inDatabase:` faz `INSERT ... ON CONFLICT(name) DO UPDATE`. A comparação e o apagamento não mudaram, de propósito: quem já foi afetado passa por uma última troca de identidade e depois fica estável. A migração 15 (`+migrateISACloudDB:`) também acrescenta a flag `autodecrement~message_history` quando falta (menor `message_history_id`, ou 0), com `INSERT OR IGNORE`. Afetados: instalações novas do build 100 (09/11/2026) em diante, o primeiro com esse modelo. Bancos antigos e o `.dev` com APNS sandbox não passam por essa checagem. O build 155 gravava a identidade ao criá-la, mas o início seguinte a apagava: não resolvia a causa. Testes: `IsaCloudFreshInstallDatabaseTests` (cópia do modelo real).
