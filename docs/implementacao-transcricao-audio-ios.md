@@ -43,11 +43,11 @@ implementar. O que está como **[EXISTE HOJE]** foi conferido no repositório iO
 | Leve (`base`) | `ggml-base-q5_1.bin` | 59.707.625 bytes (~57 MiB) | `422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898` |
 | Preciso (`small`) | `ggml-small-q5_1.bin` | 190.085.487 bytes (~181 MiB) | `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb` |
 
-- Base URL: **`https://isacloud.com.br/install/models/`**. O diretório **ainda será publicado**
-  (publicação pendente, fora do escopo da implementação); **não usar `dl.isacloud.cc`**, que não
-  existe. Em produção, só HTTPS; em builds `.dev`/teste local, permitir override explícito só
-  para `localhost`/`127.0.0.1` (ex.: `http://127.0.0.1:<porta>/models/`), nunca para outro host
-  ou HTTP público.
+- Base URL: **`https://isacloud.com.br/install/models/`** — os dois arquivos já estão publicados
+  em 26/12/2026 (SHA-256 conferidos, HTTP 200 e `Content-Length` corretos). **Não usar
+  `dl.isacloud.cc`**, que não existe. Em produção, só HTTPS; em builds `.dev`/teste local,
+  permitir override explícito só para `localhost`/`127.0.0.1` (ex.:
+  `http://127.0.0.1:<porta>/models/`), nunca para outro host ou HTTP público.
 - Os dois arquivos são **imutáveis**. A base da URL, os nomes, os tamanhos e os hashes vivem no
   binário do app (catálogo fixo, sem catálogo remoto mutável). Mesmos arquivos/hashes para
   Android e iOS.
@@ -929,9 +929,10 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
    (comportamento atual do Monal); a feature não deve copiar o áudio para lugar novo, nem logar
    transcrição/áudio, nem enviar nada. O download do modelo é a única requisição nova (HTTPS
    para `isacloud.com.br`, ou loopback em `.dev`); não usar `dl.isacloud.cc`.
-10. **Modelos ainda não publicados**: a base `https://isacloud.com.br/install/models/` está
-    pendente de publicação. Desenvolver/testar com servidor local + override validado (loopback)
-    e não deixar URL/hash alternativos no binário de produção.
+10. **Modelos publicados em 26/12/2026**: `https://isacloud.com.br/install/models/` já serve
+    `ggml-base-q5_1.bin` e `ggml-small-q5_1.bin` com os hashes da tabela. Para desenvolvimento
+    local ainda se pode usar servidor local + override validado (loopback), sem deixar URL/hash
+    alternativos no binário de produção; conferir os hashes baixados contra a tabela.
 11. **Retratação/gap-fill**: áudio retratado tem o arquivo apagado; transcrição presa ao
     `message_history_id` deve ser movida no gap-fill do canal leve e apagada em retração/remoção
     de conta/conversa; senão sobra órfã ou some do balão.
