@@ -1396,9 +1396,16 @@ Guia e decisões comuns com o Android: `docs/implementacao-transcricao-audio-ios
 
 ## Velocidade do áudio (26/12/2026)
 
-- **1x, 1,5x e 2x numa pílula que alterna a cada toque**, visível só no áudio tocando ou pausado no meio, para não encher a conversa de botões. A última escolha vale para todos os áudios.
+- **1x, 1,5x e 2x numa pílula que alterna a cada toque**, visível só no áudio tocando ou pausado no meio, para não encher a conversa de botões. A escolha vale só para aquele áudio e fica só em memória, até sair da conversa: a Isadora pediu assim depois de usar o build 161, onde valia para todos e era gravada.
 - **O tempo restante é o do áudio**, não o do relógio: em 2x a contagem anda duas vezes mais rápido.
 - Entrou na branch da transcrição a pedido da Isadora, para testar tudo junto no iPhone. Detalhes em `docs/exytechat-fork.md`, nº 31.
+
+## Linha do andamento no áudio (26/12/2026)
+
+- **Linha com bolinha, não onda sonora.** Pedido da Isadora. O app não calcula as amostras da onda (`waveformSamples`), e fazer isso exigiria decodificar cada áudio; quando houver amostras, a onda volta a aparecer.
+- **A linha só recebe toque com o áudio iniciado.** Antes disso, deslizar sobre ela responde a mensagem e o toque longo abre o menu, como no resto do balão.
+- **A bolinha tem uma área de toque própria** (`AudioTimelineTouchView`), que o deslizar para responder e o toque longo ignoram. Soltar a bolinha com o áudio pausado começa a tocar dali.
+- Detalhes em `docs/exytechat-fork.md`, nº 32.
 
 ## Tipo de chamada em folha própria (26/12/2026)
 

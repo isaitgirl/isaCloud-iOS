@@ -10,6 +10,12 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - Nada de texto sério ou técnico: sem jargão (OMEMO, SASL, WAL, 0xdead10cc, background task, thread), sem número de crash (C20), sem "passamos a registrar…". Detalhe técnico fica no [CHANGELOG.md](CHANGELOG.md).
 - Se a correção for interna e a pessoa não percebe, escreva algo leve como "🛠️ Mais estabilidade por dentro, para o app ficar redondinho."
 
+## Próximo build
+
+### Novidades
+- 🎚️ Agora você vê o áudio andar! Uma bolinha percorre a linha enquanto toca, e é só arrastar para ouvir de novo aquele pedacinho.
+- ⏩ Cada áudio no seu ritmo: a velocidade que você escolhe vale só para aquele áudio, e os outros continuam no tempo normal.
+
 ## Build 161 · 26/12/2026
 
 ### Novidades

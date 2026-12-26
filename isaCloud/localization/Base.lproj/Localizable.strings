@@ -57,6 +57,7 @@
 
 /* isaCloud: velocidade de reprodução do áudio no balão (ExyteChat, RecordWaveform) */
 "Playback speed" = "Playback speed";
+"Playback position" = "Playback position";
 
 /* isaCloud: sheet de tipo de chamada no iPhone (AVCallUI, CallTypeSheet) */
 "Audio" = "Audio";

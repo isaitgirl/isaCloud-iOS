@@ -2,6 +2,20 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+### Novidades
+- **Linha do andamento no áudio.** O balão ganhou uma linha com uma bolinha que anda junto com a reprodução, em qualquer velocidade. Com o áudio iniciado, dá para arrastar a bolinha ou tocar num ponto da linha. O ExyteChat só desenhava a onda sonora, que o app nunca preenche, e o espaço ficava vazio. Fork do ExyteChat na revisão `3733a3e`.
+
+### Melhorias
+- **Velocidade por áudio.** O 1,5x ou 2x vale só para o balão em que foi escolhido, e os outros tocam em 1x. A escolha fica só na memória do player, até sair da conversa (no build 161 era geral e gravada).
+
+### Correções
+- **Ir para um ponto do áudio** usa a duração do arquivo, e não a da mensagem, que pode faltar, e não aplica mais a posição ao áudio que estava aberto antes.
+
+### Testes
+- `AudioSpeedTests` (fork): posição do toque na linha, limites do andamento, ponto de destino e velocidade mantida depois do salto.
+
 ## 0.0.1 (build 161) — 26/12/2026
 
 Enviado ao TestFlight às 15:28 e instalado no `.dev` do iPhone. Branch `feature/transcricao-audio`, mesclada direto na `isaCloud`. Fork do ExyteChat na revisão `0d849a0`. Testado nos simuladores iOS 18.6 e 27.0.
