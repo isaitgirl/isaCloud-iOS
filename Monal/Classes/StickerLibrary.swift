@@ -280,12 +280,130 @@ final class StickerLibrary: ObservableObject {
         return found
     }
 
-    private func save() {
+    /// false when the index could not be written (the library then still has the change in memory: see importEntries)
+    @discardableResult
+    private func save() -> Bool {
         do {
             let data = try JSONEncoder().encode(entries)
             try data.write(to: indexURL, options: .atomic)
+            return true
         } catch {
             DDLogError("Stickers: could not write the index: \(error)")
+            return false
+        }
+    }
+}
+
+/// isaCloud: one picture of a file to import, with the id it gets in the library (see StickerLibrary.importEntries)
+fileprivate struct ImportJob: Sendable {
+    let source: URL
+    let sha256: String
+    /// "png" or "gif", the extension of the picture in the library
+    let format: String
+    let id: String
+    let created: Date
+    let lastUsed: Date
+    let favorite: Bool
+}
+
+extension StickerLibrary {
+
+    /// isaCloud: adds the stickers of a file that was inspected (StickerArchive.inspect) and that are not in the library yet. A picture already
+    /// there (same SHA-256) is not changed: its favorite and dates stay. The id of a sticker is kept when nothing uses it, otherwise a new one is
+    /// made. The pictures are read and written off the main thread; the index is saved once. nil when the library cannot be read now or its index
+    /// cannot be written, and then nothing is kept.
+    @MainActor
+    func importEntries(_ selected: [StickerArchive.Entry]) async -> StickerArchive.ImportResult? {
+        guard loadIfNeeded() else {
+            return nil
+        }
+        var result = StickerArchive.ImportResult(imported: 0, alreadyThere: 0, invalid: 0)
+        var known = Set(entries.map { $0.sha256 })
+        var reserved = Set<String>()
+        var jobs: [ImportJob] = []
+        for entry in selected {
+            guard !known.contains(entry.sha256) else {
+                result.alreadyThere += 1
+                continue
+            }
+            known.insert(entry.sha256)
+            let id = freeID(preferred: entry.stickerID, reserved: &reserved)
+            jobs.append(ImportJob(source: entry.url, sha256: entry.sha256, format: entry.format, id: id, created: entry.created,
+                                  lastUsed: entry.lastUsed, favorite: entry.favorite))
+        }
+        let folder = self.folder
+        let copied: [Bool] = await Task.detached(priority: .userInitiated) { () -> [Bool] in
+            return jobs.map { StickerLibrary.copyPicture($0, into: folder) }
+        }.value
+        var written: [URL] = []
+        var added = Set<String>()
+        for (job, ok) in zip(jobs, copied) {
+            let target = folder.appendingPathComponent("\(job.id).\(job.format)")
+            guard ok else {
+                result.invalid += 1
+                continue
+            }
+            //the same picture may have come into the library while the file was being copied
+            guard !entries.contains(where: { $0.sha256 == job.sha256 }) else {
+                try? FileManager.default.removeItem(at: target)
+                result.alreadyThere += 1
+                continue
+            }
+            let stored: String? = job.format == "gif" ? "gif" : nil
+            entries.append(StickerEntry(id: job.id, created: job.created, lastUsed: job.lastUsed, favorite: job.favorite, sha256: job.sha256,
+                                        format: stored))
+            written.append(target)
+            added.insert(job.id)
+            result.imported += 1
+        }
+        guard save() else {
+            //only what this import added: something else may have changed in the library while the pictures were copied
+            entries.removeAll { added.contains($0.id) }
+            for url in written {
+                try? FileManager.default.removeItem(at: url)
+            }
+            return nil
+        }
+        return result
+    }
+
+    /// the id a sticker gets when it is imported: its own, when no sticker or picture file uses it (in any letter case) and no other sticker of
+    /// the same import has it; otherwise a new UUID
+    private func freeID(preferred: String, reserved: inout Set<String>) -> String {
+        var candidate = preferred
+        while !isFreeID(candidate, reserved: reserved) {
+            candidate = UUID().uuidString
+        }
+        reserved.insert(candidate.lowercased())
+        return candidate
+    }
+
+    private func isFreeID(_ id: String, reserved: Set<String>) -> Bool {
+        let lowered = id.lowercased()
+        guard !reserved.contains(lowered), !entries.contains(where: { $0.id.lowercased() == lowered }) else {
+            return false
+        }
+        return !["png", "gif"].contains { ext in
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(id).\(ext)").path)
+        }
+    }
+
+    /// reads the picture of a job, checks its size, format and SHA-256, and writes it into the library folder. False when anything is wrong.
+    fileprivate static func copyPicture(_ job: ImportJob, into folder: URL) -> Bool {
+        return autoreleasepool { () -> Bool in
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: job.source.path),
+                  let size = (attributes[.size] as? NSNumber)?.intValue, size > 0, size <= maxFileBytes,
+                  let data = try? Data(contentsOf: job.source), data.count == size,
+                  format(of: data) == job.format, sha256Hex(data) == job.sha256 else {
+                return false
+            }
+            do {
+                try data.write(to: folder.appendingPathComponent("\(job.id).\(job.format)"), options: .atomic)
+                return true
+            } catch {
+                DDLogError("Stickers: could not copy an imported picture: \(error)")
+                return false
+            }
         }
     }
 }

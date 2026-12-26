@@ -6,16 +6,19 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ### Novidades
 - **Linha do andamento no áudio.** O balão ganhou uma linha com uma bolinha que anda junto com a reprodução, em qualquer velocidade. Com o áudio iniciado, dá para arrastar a bolinha ou tocar num ponto da linha. O ExyteChat só desenhava a onda sonora, que o app nunca preenche, e o espaço ficava vazio. Fork do ExyteChat na revisão `3733a3e`.
+- **Exportar e importar figurinhas em ZIP, compatível com o Android.** Menu "⋯" na folha de figurinhas (e botão na biblioteca vazia), com seleção, contagem e resultado. Formato `isacloud-stickers` v1 (`manifest.json` + `images/<sha256>`), o mesmo do Android; nada muda no XMPP. `StickerZip.swift` lê e grava o ZIP com o zlib do sistema, sem dependência nova; `StickerArchive.swift` valida o contrato e os limites (2000 figurinhas, 16 MiB por imagem, 256 MiB no total); `StickerLibrary.importEntries` preserva id, datas e favorito, e não duplica imagem.
 
 ### Melhorias
 - **Velocidade por áudio.** O 1,5x ou 2x vale só para o balão em que foi escolhido, e os outros tocam em 1x. A escolha fica só na memória do player, até sair da conversa (no build 161 era geral e gravada).
 
 ### Correções
 - **Ir para um ponto do áudio** usa a duração do arquivo, e não a da mensagem, que pode faltar, e não aplica mais a posição ao áudio que estava aberto antes.
+- **GIF em branco ao abrir uma folha.** O primeiro quadro se perdia quando a visão mudava de tamanho e só voltava quando a animação avançava; `GifImageView` o desenha de novo depois do layout (visto no simulador do iOS 18).
 - **Biblioteca de figurinhas protegida** (`StickerLibrary.swift`, separado de `Stickers.swift`). Um `index.json` que não pôde ser lido abria a biblioteca vazia, e a figurinha seguinte gravava por cima dele. Agora nada é gravado enquanto o índice não for lido, e a leitura é refeita quando o aparelho é desbloqueado ou a folha é aberta. O índice danificado vira `index.json.corrupt` e é refeito pelas imagens da pasta, com as datas dos arquivos e sem as favoritas. Imagens fora do índice voltam à biblioteca.
 
 ### Testes
 - `AudioSpeedTests` (fork): posição do toque na linha, limites do andamento, ponto de destino e velocidade mantida depois do salto.
+- `StickerArchiveTests` (app): ida e volta, ZIP com deflate como o do Android, arquivos hostis, cortados e adulterados.
 - `StickerLibraryTests` (app): índice ilegível, danificado e com imagens de fora, exclusão. `StickerFormatTests` entrou no alvo de testes.
 
 ## 0.0.1 (build 161) — 26/12/2026

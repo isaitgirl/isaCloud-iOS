@@ -88,6 +88,8 @@ struct StickerPickerView: View {
 
     @State private var tab: Tab = .all
     @State private var showEditor = false
+    /// isaCloud: the export or import screen opened from the menu (nil when closed)
+    @State private var transferMode: StickerTransferView.Mode?
     /// isaCloud: the choice of the Create button: a GIF sticker (the GIF picker opens) or a sticker from an image (the editor)
     @State private var showCreateChoice = false
     @State private var pendingDelete: Sticker?
@@ -143,12 +145,36 @@ struct StickerPickerView: View {
                     .tint(Color("isaCloudPink"))
                     .accessibilityLabel(Text("Create sticker"))
                 }
+                //isaCloud: export and import of the library as a ZIP file (see StickerTransferView)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            transferMode = .export
+                        } label: {
+                            Label("Export stickers…", systemImage: "square.and.arrow.up")
+                        }
+                        .disabled(library.all.isEmpty)
+                        Button {
+                            transferMode = .importing
+                        } label: {
+                            Label("Import stickers…", systemImage: "square.and.arrow.down")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .foregroundStyle(Color("isaCloudPink"))
+                    }
+                    .tint(Color("isaCloudPink"))
+                    .accessibilityLabel(Text("More"))
+                }
             }
             .onAppear {
                 library.loadIfNeeded()
             }
             .sheet(isPresented: $showEditor) {
                 StickerEditorView()
+            }
+            .sheet(item: $transferMode) { mode in
+                StickerTransferView(mode: mode)
             }
             .confirmationDialog("Delete sticker?", isPresented: deleteDialogBinding, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
@@ -240,6 +266,10 @@ struct StickerPickerView: View {
                     showCreateChoice = true
                 }
                 .buttonStyle(.borderedProminent)
+                Button("Import stickers…") {
+                    transferMode = .importing
+                }
+                .buttonStyle(.bordered)
             }
         } else if shown.isEmpty {
             ContentUnavailableView("No favorite stickers yet", systemImage: "star")

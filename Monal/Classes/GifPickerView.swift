@@ -36,6 +36,17 @@ struct AnimatedGifView: View {
     }
 }
 
+/// isaCloud: UIImageView drops the first frame when its size changes (it has no `image` of its own here), and the GIF stayed blank until the
+/// animation moved on. The frame is drawn again after the layout.
+private final class GifImageView: FLAnimatedImageView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if animatedImage != nil, layer.contents == nil {
+            layer.setNeedsDisplay()
+        }
+    }
+}
+
 private struct AnimatedGifRepresentable: UIViewRepresentable {
     let data: Data
     let loops: Int?
@@ -54,7 +65,7 @@ private struct AnimatedGifRepresentable: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> FLAnimatedImageView {
-        let view = FLAnimatedImageView()
+        let view = GifImageView()
         // isaCloud: the chat bubble shows the whole GIF; the thumbnails keep filling their square
         view.contentMode = fit ? .scaleAspectFit : .scaleAspectFill
         view.clipsToBounds = true
