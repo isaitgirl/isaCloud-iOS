@@ -86,8 +86,9 @@ implementar. O que está como **[EXISTE HOJE]** foi conferido no repositório iO
     houver modelo instalado) — não é necessário toque longo; o atalho some quando a transcrição
     já existe ou enquanto o job roda; no Android o rodapé assume a largura do player de áudio
     só quando o atalho aparece, para alinhar à borda oposta sem esticar o balão;
-  - rótulo pequeno **"Transcrição no aparelho"** e texto entre aspas (`“texto”`), itálico, até
-    6 linhas com reticências; o texto completo fica em **Copiar transcrição**;
+  - rótulo pequeno **"Transcrição no aparelho"** e texto entre aspas (`“texto”`), itálico,
+    **sem limite de linhas/reticências** (o texto completo aparece no balão); o texto completo
+    também fica em **Copiar transcrição**;
   - **ao final do texto, depois de fechar as aspas, o tempo total que a transcrição levou entre
     parênteses**: `“texto” (7,9 s)`. Medir do início do trabalho (decode + carga do modelo +
     inferência) até o fim, em milissegundos, salvar em `duration_ms` e formatar no locale do
@@ -388,7 +389,8 @@ Levantamento feito em `/home/isadora/projects/isaCloud/isaCloud-iOS`, branch `is
     (no balão de saída à esquerda; no de entrada à direita; largura do rodapé alinhada ao player
     de áudio enquanto o atalho aparece); com transcrição, rótulo pequeno "Transcrição no
     aparelho" + texto em itálico entre aspas com o tempo entre parênteses no fim
-    (`“texto” (7,9 s)`, até 6 linhas, lineLimit/truncation); rodando mostra "Transcrevendo… X%";
+    (`“texto” (7,9 s)`, **sem lineLimit/reticências**: texto completo no balão); rodando mostra
+    "Transcrevendo… X%";
     em erro mostra a frase curta e o atalho no rodapé de novo; usar
     `theme.colors.messageText(message.user.type)`/cor secundária do balão para legibilidade no
     balão rosa/colorido e no cinza; o atalho precisa de ação (callback/fechamento) que o app
@@ -869,7 +871,7 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
    fechadas; `messageMenuAction` executa; diálogo sem modelo com duas opções (download + aviso,
    sem auto-chain); copiar com `UIPasteboard` + aviso; cancelar.
 3. Validar visual nos dois tipos de balão (próprio rosa/colorido e cinza de outro), claro/escuro,
-   1:1/grupo/canal, com OMEMO, texto longo (6 linhas + copiar).
+   1:1/grupo/canal, com OMEMO, texto longo (sem corte + copiar).
 
 ### Fase 5 — Polimento, backup/restore, testes e documentação
 
@@ -964,8 +966,8 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
       Transcrever (mostrar/baixar normalmente pelo fluxo existente).
 - [ ] Balão: atalho "Transcrever" visível em áudio local sem transcrição e ausente quando já há
       transcrição/está rodando; tocar no atalho inicia a transcrição (ou abre o diálogo de modelos);
-      rótulo "Transcrição no aparelho" + texto entre aspas abaixo do player, até 6 linhas, com o
-      tempo entre parênteses depois das aspas (`“texto” (7,9 s)` em pt-BR; `1 min 05 s` acima de
+      rótulo "Transcrição no aparelho" + texto entre aspas abaixo do player, sem limite de linhas
+      (texto completo), com o tempo entre parênteses depois das aspas (`“texto” (7,9 s)` em pt-BR; `1 min 05 s` acima de
       1 min; linha antiga com `duration_ms=0` só com aspas); texto completo em Copiar transcrição;
       legível no balão rosa/cor personalizada e no cinza, modo claro e escuro; VoiceOver lê a
       transcrição; mensagem/lista não entram em busca nem alteram `message_history`; nenhuma
