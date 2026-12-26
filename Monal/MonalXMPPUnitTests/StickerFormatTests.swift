@@ -2,8 +2,7 @@
 //  StickerFormatTests.swift
 //  MonalXMPPUnitTests
 //
-//  isaCloud: the format of a sticker comes from its bytes (StickerLibrary.format(of:)). This file is NOT in the MonalXMPPUnitTests target yet:
-//  add it to that target together with Monal/Classes/Stickers.swift before running it.
+//  isaCloud: the format of a sticker comes from its bytes (StickerLibrary.format(of:)).
 //
 
 import Foundation

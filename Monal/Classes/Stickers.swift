@@ -5,191 +5,16 @@
 //  isaCloud: stickers (figurinhas) made from a photo. The library is kept on the device (in the group folder of the app). The picker
 //  opens from the attachment menu of the chat (Favorites, All, Create) and sends a sticker at once. The editor crops the photo to a
 //  square, can remove the background (Vision) and adds texts. The sticker goes out as a 512x512 PNG, uploaded like a
-//  photo, with the XEP-0449 marker (see MLXMPPManager sendMessageAndAddToHistory and xmpp.m sendMessage). Only SwiftUI, Vision and CryptoKit.
+//  photo, with the XEP-0449 marker (see MLXMPPManager sendMessageAndAddToHistory and xmpp.m sendMessage). Only SwiftUI and Vision.
+//  The library itself is in StickerLibrary.swift.
 //
 
 import CoreImage
-import CryptoKit
 import PhotosUI
 import SwiftUI
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 import Vision
-
-// MARK: - Library
-
-/// isaCloud: one sticker of the library. `url` is its file: a PNG (512x512, transparent where there is no picture) or an animated GIF.
-struct Sticker: Identifiable, Equatable {
-    let id: String
-    let created: Date
-    let lastUsed: Date
-    let favorite: Bool
-    let sha256: String
-    let url: URL
-    /// true for an animated GIF sticker (see StickerLibrary.add(data:))
-    let isAnimated: Bool
-}
-
-/// isaCloud: what index.json keeps for one sticker (its picture is `<id>.png`, or `<id>.gif` next to the index)
-private struct StickerEntry: Codable {
-    let id: String
-    var created: Date
-    var lastUsed: Date
-    var favorite: Bool
-    let sha256: String
-    /// nil for a PNG, "gif" for an animated GIF. Indexes saved before GIF stickers have no field, so they are PNGs.
-    var format: String? = nil
-}
-
-/// isaCloud: the stickers the person made, kept in `<app group>/stickers/`: one `<id>.png` or `<id>.gif` per sticker and an `index.json` with the
-/// creation date, the last use, the favorite flag and the hash (so the same picture is not kept twice). The index is written atomically.
-/// A damaged index starts the library empty, and an entry whose PNG is gone is dropped.
-final class StickerLibrary: ObservableObject {
-    static let shared = StickerLibrary()
-
-    /// the stickers in no particular order (see `all`)
-    @Published private var entries: [StickerEntry] = []
-    private let folder: URL
-
-    private var indexURL: URL {
-        return folder.appendingPathComponent("index.json")
-    }
-
-    private init() {
-        folder = HelperTools.getContainerURL(forPathComponents: ["stickers"])
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        load()
-    }
-
-    /// all stickers, the last used first (then the newest)
-    var all: [Sticker] {
-        return entries
-            .sorted { ($0.lastUsed, $0.created) > ($1.lastUsed, $1.created) }
-            .map { sticker(for: $0) }
-    }
-
-    /// the favorite stickers, in the order of `all`
-    var favorites: [Sticker] {
-        return all.filter { $0.favorite }
-    }
-
-    /// keeps a PNG in the library (the sticker editor makes PNGs); see add(data:)
-    @discardableResult
-    func add(pngData: Data) -> Sticker? {
-        return add(data: pngData)
-    }
-
-    /// keeps a PNG or an animated GIF in the library. The format is read from the bytes (GIF8 or the PNG signature), not from a name,
-    /// so a GIF saved from a chat is kept as a GIF. nil for any other data. A picture already there (same hash) is not kept twice: its
-    /// sticker comes back instead.
-    @discardableResult
-    func add(data: Data) -> Sticker? {
-        guard let format = StickerLibrary.format(of: data) else {
-            DDLogError("Stickers: the data is neither a PNG nor a GIF")
-            return nil
-        }
-        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        if let existing = entries.first(where: { $0.sha256 == hash }) {
-            return sticker(for: existing)
-        }
-        let id = UUID().uuidString
-        // a PNG keeps no format (nil), so an index read by the builds before GIF stickers stays valid
-        let stored: String? = format == "gif" ? "gif" : nil
-        do {
-            try data.write(to: fileURL(for: id, format: stored), options: .atomic)
-        } catch {
-            DDLogError("Stickers: could not write the picture: \(error)")
-            return nil
-        }
-        let now = Date()
-        let entry = StickerEntry(id: id, created: now, lastUsed: now, favorite: false, sha256: hash, format: stored)
-        entries.append(entry)
-        save()
-        return sticker(for: entry)
-    }
-
-    /// the format of a picture from its first bytes: "gif" for GIF8, "png" for the PNG signature, nil for anything else
-    static func format(of data: Data) -> String? {
-        if data.starts(with: [0x47, 0x49, 0x46, 0x38]) {
-            return "gif"
-        }
-        if data.starts(with: [0x89, 0x50, 0x4E, 0x47]) {
-            return "png"
-        }
-        return nil
-    }
-
-    func toggleFavorite(_ id: String) {
-        mutate(id) { $0.favorite.toggle() }
-    }
-
-    /// a sticker that was sent goes to the top of `all`
-    func markUsed(_ id: String) {
-        mutate(id) { $0.lastUsed = Date() }
-    }
-
-    func delete(_ id: String) {
-        guard let entry = entries.first(where: { $0.id == id }) else {
-            return
-        }
-        try? FileManager.default.removeItem(at: fileURL(for: id, format: entry.format))
-        entries.removeAll { $0.id == id }
-        save()
-    }
-
-    func url(of sticker: Sticker) -> URL {
-        return sticker.url
-    }
-
-    private func mutate(_ id: String, _ change: (inout StickerEntry) -> Void) {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-        change(&entries[index])
-        save()
-    }
-
-    private func sticker(for entry: StickerEntry) -> Sticker {
-        return Sticker(id: entry.id, created: entry.created, lastUsed: entry.lastUsed, favorite: entry.favorite, sha256: entry.sha256,
-                       url: fileURL(for: entry.id, format: entry.format), isAnimated: entry.format == "gif")
-    }
-
-    /// the file of a sticker: `<id>.gif` for an animated GIF, `<id>.png` otherwise (a nil format is a PNG)
-    private func fileURL(for id: String, format: String?) -> URL {
-        return folder.appendingPathComponent("\(id).\(format ?? "png")")
-    }
-
-    private func load() {
-        guard let data = try? Data(contentsOf: indexURL) else {
-            //no index yet: an empty library
-            entries = []
-            return
-        }
-        do {
-            var loaded = try JSONDecoder().decode([StickerEntry].self, from: data)
-            let count = loaded.count
-            //a sticker whose picture is gone is dropped from the index
-            loaded.removeAll { !FileManager.default.fileExists(atPath: fileURL(for: $0.id, format: $0.format).path) }
-            entries = loaded
-            if loaded.count != count {
-                save()
-            }
-        } catch {
-            //a damaged index starts the library empty (the pictures stay on disk)
-            DDLogError("Stickers: the index is damaged, starting empty: \(error)")
-            entries = []
-        }
-    }
-
-    private func save() {
-        do {
-            let data = try JSONEncoder().encode(entries)
-            try data.write(to: indexURL, options: .atomic)
-        } catch {
-            DDLogError("Stickers: could not write the index: \(error)")
-        }
-    }
-}
 
 /// isaCloud: the decoded stickers, so the grids and the chat do not read the PNG again on every redraw
 enum StickerImageCache {
@@ -318,6 +143,9 @@ struct StickerPickerView: View {
                     .tint(Color("isaCloudPink"))
                     .accessibilityLabel(Text("Create sticker"))
                 }
+            }
+            .onAppear {
+                library.loadIfNeeded()
             }
             .sheet(isPresented: $showEditor) {
                 StickerEditorView()
