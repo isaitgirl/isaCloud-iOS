@@ -833,6 +833,7 @@
 
 /* isaCloud: velocidade de reprodução do áudio no balão (ExyteChat, RecordWaveform) */
 "Playback speed" = "Velocidade de reprodução";
+"Playback position" = "Posição da reprodução";
 
 /* isaCloud: sheet de tipo de chamada no iPhone (AVCallUI, CallTypeSheet) */
 "What call do you want to place?" = "Que tipo de chamada você quer fazer?";
