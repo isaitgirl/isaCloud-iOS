@@ -17,6 +17,24 @@ implementar. O que está como **[EXISTE HOJE]** foi conferido no repositório iO
 > os trechos dele citados foram conferidos na revisão fixada em `Package.resolved`
 > (`a14ca1b0d493bf553d44f7fa7acaaa77d8a62fb3`), conforme `docs/exytechat-fork.md`.
 
+> **Revisão no lado iOS (26/12/2026)**, feita no Mac contra a branch `isaCloud` do build 160:
+> - a escada `isacloud_dbversion` já está em **15**; a tabela nova entra no passo **16** (§2.5);
+> - o iOS **lê Ogg/Opus** com o AVFoundation; não vendorizar `libogg`/`libopus`/`libopusfile` (§1.5);
+> - o motor e o decodificador ficam **só no app `Monal`**, fora do `monalxmpp`, que a extensão de
+>   notificações também carrega (§1.5);
+> - threads a medir no iPhone (§1.4), ida para segundo plano sem cancelamento obrigatório (§1.6) e
+>   troca de ID do canal leve com job em andamento (§2.5);
+> - comparação com a transcrição nativa da Apple na fase 1 (§3).
+
+> **Situação (26/12/2026):** implementado e mesclado na `isaCloud` do app e do fork, fases 1 a 4,
+> e testado nos simuladores iOS 18.6 e 27.0. As marcas [IMPLEMENTAR] abaixo são do plano original. Falta
+> validar no iPhone, medir threads (§1.4) e comparar com a transcrição da Apple (§3). O que mudou em
+> relação ao plano está em `docs/decisoes.md`, "Transcrição de áudio no aparelho".
+>
+> **Ajustes da Isadora no mesmo dia, que valem sobre o texto abaixo (§1.3, §2.9 e checklists):** o atalho
+> "Transcrever" usa a fonte da hora, sem negrito; e, sem modelo instalado, o diálogo só explica que o recurso
+> se habilita no menu principal → Configurações Gerais → Anexos, sem oferecer o download ali.
+
 ---
 
 ## 1. Visão geral e decisões compartilhadas com o Android
@@ -132,8 +150,10 @@ implementar. O que está como **[EXISTE HOJE]** foi conferido no repositório iO
 - **Um job por vez**; cancelamento aborta o nativo, libera o contexto e não salva nada parcial.
 - Carregar o modelo por job e liberar ao finalizar (memória). **Threads**: no Android medido no
   Moto G56 5G (8 núcleos), usar até 8 threads foi ~27% mais rápido que 4 no `small` (15,6 s vs
-  21,5 s) e ~20% no `base` (4,9 s vs 6,1 s); portanto usar `min(8, núcleos)` no iOS também (ou
-  ajustar/medir no aparelho: em SoCs com poucos núcleos grandes, validar 4 vs 6 vs 8). Manter
+  21,5 s) e ~20% no `base` (4,9 s vs 6,1 s); isso **não vale
+  direto para o iPhone**, que tem poucos núcleos rápidos (o XR tem 2 rápidos e 4 econômicos). No iOS,
+  medir 2, 4 e 6 threads em aparelho real (inclusive o XR) e fixar o valor pela medição; até lá,
+  usar `min(4, núcleos)`. Manter
   `greedy.best_of = 1` no `whisper_full_params` (o padrão 5 só age no fallback de temperatura;
   evita picos de 5 decoders). Não foi benéfico adicionar `initial_prompt` pt-BR (piorou a
   pontuação/truncou em teste ruidoso) nem `suppress_nst` (neutro); não adotar sem medir.
@@ -200,14 +220,13 @@ Mesma API lógica do Android (`eu.siacs.conversations.transcription`):
 - **Build nativo iOS** — [PROPOSTA iOS a confirmar]:
   - compilar whisper.cpp como **XCFramework** estático (device `arm64` + simulador `arm64`/`x86_64`)
     via script no repo (ex.: `scripts/build-whisper-ios.sh`), desligando testes/exemplos/servidor
-    e, no MVP, mantendo **CPU**; avaliar **Metal** e Accelerate depois, atrás de flag, medindo
-    ganho/tamanho/limitações no simulador;
-  - O target `monalxmpp` **não tem bridging header** (`SWIFT_OBJC_BRIDGING_HEADER = ""` no
-    `project.pbxproj`), enquanto o app `Monal` usa `Monal/Classes/Monal-Bridging-Header.h`. Para
-    o núcleo ficar no framework e testável, o encaixe mais limpo é um **facade Objective-C++**
-    (`.h/.mm`, ex.: `Transcription/WhisperEngine.h/.mm`) dentro de `monalxmpp` que inclui
-    `whisper.h`, com um wrapper Swift por cima se desejado; alternativa: linkar a XCFramework só
-    no app `Monal` e expor `whisper.h` no bridging header do app. Confirmar na primeira fase;
+    e, no MVP, mantendo **CPU** (sem **Metal**, ver §1.6); medir com e sem Accelerate na fase 1;
+  - **linkar a XCFramework só no app `Monal`**, não no `monalxmpp`: o framework também é carregado
+    pela `NotificationService`, que tem pouca memória e já teve problema de tempo de início, e pela
+    `shareSheet`. Nenhuma das duas transcreve;
+  - expor um **facade Objective-C++** (`WhisperEngine.h/.mm`) no `Monal/Classes/Monal-Bridging-Header.h`;
+    o `.mm` inclui `whisper.h`, e o resto do app não o vê. No `monalxmpp` ficam só a tabela
+    (`DataLayer`) e as regras puras, sem dependência do whisper.cpp;
   - atenção ao tamanho da XCFramework/framework e ao símbolo final do build; medir no archive.
 - **Decodificação de áudio** — [PROPOSTA iOS a confirmar]:
   - `.m4a`/AAC (gravações do próprio isaCloud iOS em `ChatAudioRecorder.swift`, 32 kHz mono AAC;
@@ -215,12 +234,15 @@ Mesma API lógica do Android (`eu.siacs.conversations.transcription`):
     `AVAudioConverter`/`AVAudioProcessingSettings` ou `AVAssetReader` + `AVAssetReaderTrackOutput`)
     para PCM float mono 16 kHz; não ativar sessão de áudio de reprodução (decodificação offline não
     precisa de `AVAudioSession` ativa).
-  - `.oga`/`.ogg`/`.opus` (Opus do Conversations/Android): **o AVFoundation/CoreAudio do iOS não
-    faz demux de Ogg/Opus**. Isto é uma **divergência técnica obrigatória do iOS**: para transcrever
-    os áudios recebidos do Android é preciso um decodificador Ogg/Opus adicional (ex.: vendorizar
-    `libogg` + `libopus` + `libopusfile` com ponte Objective-C/Swift, ou um pacote SPM que os
-    encapsule). Validar com arquivos `.oga` reais do Android. Não supor que `AVAudioFile` abre
-    `.oga`.
+  - `.oga`/`.ogg`/`.opus` (Opus do Conversations/Android): **o mesmo caminho do AVFoundation**, sem
+    biblioteca adicional. Testado em 26/12/2026 com o `pt-br.oga` das fixtures do Android (Opus 48 kHz
+    mono, 10,3 s, gerado com ffmpeg) nos simuladores com iOS 18.6 e 27.0: `AVAudioFile` leu os
+    495.360 quadros e `AVAssetReader` entregou PCM float mono 16 kHz.
+    - Preferir `AVAudioFile`: abriu o arquivo mesmo com extensão desconhecida, como a do nosso cache.
+      `AVURLAsset` sem extensão conhecida falhou (`-11828`) e só abriu com
+      `AVURLAssetOverrideMIMETypeKey` (`audio/ogg`).
+    - Ainda a validar na fase 1: iPhone real, iOS 17 (nosso mínimo) e áudio gravado de fato no Android.
+      Só se algum desses falhar, reavaliar um decodificador próprio.
   - Separar a parte pura de downmix/resample/energia/trim/sem-fala/limite em helpers testáveis
     (como `PcmSignal` no Android), independentes do AVFoundation.
   - Se o arquivo for corrompido/não decodificável: erro amigável "Não foi possível ler este
@@ -242,10 +264,14 @@ Mesma API lógica do Android (`eu.siacs.conversations.transcription`):
   No iOS:
   - o **download** do modelo pode continuar em segundo plano com `URLSession` background;
   - a **transcrição** roda enquanto o app está ativo; ao ir para segundo plano o sistema suspende
-    a execução (usar `UIApplication.beginBackgroundTask` só dá uma janela curta e não garante
-    terminar). Portanto o MVP deve **não prometer** transcrição em segundo plano/notificação; se o
-    app for suspenso, o job é interrompido/cancelado e pode ser refeito ao tocar em Transcrever
-    de novo. Evolução possível (não MVP): `BGProcessingTask` para trabalho oportunista.
+    a execução (`UIApplication.beginBackgroundTask` só dá uma janela curta). O MVP **não promete**
+    concluir em segundo plano, mas também **não precisa cancelar**: só com CPU, o processo suspenso
+    congela e o job continua quando o app volta. Se o sistema encerrar o app, o job se perde e é
+    refeito por ação explícita. Não gravar no banco com o app congelado (risco de `0xdead10cc`):
+    guardar o resultado em memória e salvar na volta. O tempo suspenso não conta em `duration_ms`.
+  - **Metal fora do MVP**: ir para segundo plano com trabalho na GPU pode derrubar o app
+    (<https://github.com/ggml-org/whisper.cpp/issues/3531>). Se for adotado depois, o job tem de
+    parar antes de o app sair do primeiro plano.
   - progresso e estados aparecem no balão e em Anexos; se precisar de aviso, usar os padrões
     existentes de notificação local, sem depender disso para a feature funcionar.
 - **Modelo é dado, não código executável**, baixado por HTTPS separado do auto-update; não há
@@ -455,7 +481,8 @@ Levantamento feito em `/home/isadora/projects/isaCloud/isaCloud-iOS`, branch `is
     **`isacloud_dbversion`**, via
     `+ (BOOL) updateISACloudDB:(MLSQLite*) db toVersion:(int) version withBlock:(monal_void_block_t) block`
     (`DataLayerMigrations.m:1227`) e `+ (void) migrateISACloudDB:(MLSQLite*) db`
-    (`:1257`). A escada isaCloud está hoje em **`toVersion:13`** (`:1415`, supervision);
+    (`:1257`). A escada isaCloud está hoje em **`toVersion:15`** (`:1431`; 13 =
+    supervision, 14 = aviso falso no Notas, 15 = flag de autodecrement, no build 159);
     `migrateISACloudDB:` roda dentro da transação de `migrateDB:withDataLayer:` (~1169) com
     `PRAGMA foreign_keys=off` antes e `on` depois (~1204–1215).
   - Cada passo é **aditivo/idempotente**: `IF NOT EXISTS` para tabelas/índices e checagem
@@ -486,7 +513,7 @@ Levantamento feito em `/home/isadora/projects/isaCloud/isaCloud-iOS`, branch `is
 
 **Modelo de dados proposto — [PROPOSTA iOS a confirmar]:**
 
-Criar a tabela na escada isaCloud (**`isacloud_dbversion` 13 → 14**; não mexer na escada do
+Criar a tabela na escada isaCloud (**`isacloud_dbversion` 15 → 16**; não mexer na escada do
 Monal). Espelha o Android, adaptada à chave real do iOS:
 
 ```sql
@@ -516,12 +543,14 @@ CREATE INDEX IF NOT EXISTS isacloud_transcription_chat
   `created_at` em epoch segundos (padrão das tabelas isaCloud; ou millis como no Android se
   preferirem — escolher um e documentar). O Android também adicionou `duration_ms` na v4 sem
   bump de versão porque a v4 ainda não tinha sido publicada, com auto-cura da coluna em bancos
-  `.dev` existentes; no iOS a tabela já nasce com a coluna na migration 14 (não há banco v14
+  `.dev` existentes; no iOS a tabela já nasce com a coluna na migration 16 (não há banco v16
   publicado) e a auto-cura pode usar `pragma_table_info` para adicionar a coluna se um build
   local anterior à coluna existir.
-- **Migration 14** em `DataLayerMigrations.m`, dentro de `migrateISACloudDB:`:
+- **Migration 16** em `DataLayerMigrations.m`, dentro de `migrateISACloudDB:`, depois do passo 15 e
+  antes do `MLMessageSearch catchUpIndexInDatabase:`. Conferir o último número antes de codar: um
+  passo com número já usado **não roda** em quem já atualizou:
   ```objc
-  [self updateISACloudDB:db toVersion:14 withBlock:^{
+  [self updateISACloudDB:db toVersion:16 withBlock:^{
       [db executeNonQuery:@"CREATE TABLE IF NOT EXISTS isacloud_transcription (...) ;"];
       [db executeNonQuery:@"CREATE INDEX IF NOT EXISTS isacloud_transcription_chat ON isacloud_transcription(account_id, buddy_name);"];
   }];
@@ -533,6 +562,10 @@ CREATE INDEX IF NOT EXISTS isacloud_transcription_chat
 - **Gap-fill**: em `isaCloudMoveLiveMessagesAfterGapFillInChat:...` (`DataLayer.m:1788`), junto
   das linhas que movem `filetransfer_info` e `reactions` (~1823), adicionar
   `UPDATE isacloud_transcription SET message_history_id=? WHERE message_history_id=?`.
+  **Job em andamento e estado em memória** também usam o ID antigo: o `TranscriptionManager` deve
+  escutar `kIsaCloudMessagesMovedNotice` (postada em `MLMucProcessor.m`, com `oldIds`/`newIds` na
+  mesma ordem) e trocar o ID do job, do progresso/erro e do cache. Ao salvar, conferir se a mensagem
+  ainda existe e não foi retratada; se não, descartar o resultado sem erro.
 - **Limpezas** (coerentes com o Android):
   - `deleteMessageHistoryLocally:`, `clearMessagesWithBuddy:`, `autoDeleteMessagesAfterInterval:`
     — a FK `ON DELETE CASCADE` limpa junto; ainda assim, manter transações existentes com
@@ -551,17 +584,17 @@ CREATE INDEX IF NOT EXISTS isacloud_transcription_chat
   `monalxmpp`); uma camada Swift `TranscriptionStore` (cache em memória por historyId + leitura
   lazy, padrão do `TranscriptionStore` Android) pode ficar em `monalxmpp` por cima desses
   métodos. Não usar `MLMessage`/`message_history` para guardar o texto.
-- **Downgrade seguro**: um app antigo (que só conhece até a versão 13 da escada isaCloud) não roda
-  nenhum passo novo e ignora a tabela; a flag `isacloud_dbversion` fica em 14 e o app novo não
+- **Downgrade seguro**: um app antigo (que só conhece até a versão 15 da escada isaCloud) não roda
+  nenhum passo novo e ignora a tabela; a flag `isacloud_dbversion` fica em 16 e o app novo não
   re-roda passos já feitos (a tabela continua lá). Se o banco antigo voltar de backup para a
-  versão nova, a escada roda de 13 → 14 e cria a tabela. Não usar `ALTER` destrutivo.
+  versão nova, a escada roda até a 16 e cria a tabela. Não usar `ALTER` destrutivo.
 - **Testes** — [IMPLEMENTAR]: `MonalXMPPUnitTests` com Swift Testing, no padrão de
   `MessageSearchTests.swift` (banco temporário `MLSQLite.sharedInstance(forFile:)`, transação,
-  `CREATE TABLE`/linhas antigas). Adicionar testes para: banco no esquema v13 sem a tabela →
-  passa a rodar o passo 14 e cria tabela/índice preservando mensagens/reações/filetransfer;
+  `CREATE TABLE`/linhas antigas). Adicionar testes para: banco no esquema v15 sem a tabela →
+  passa a rodar o passo 16 e cria tabela/índice preservando mensagens/reações/filetransfer;
   idempotência (rodar duas vezes); CRUD incluindo `duration_ms` (round-trip e formato de exibição
   com vírgula em pt-BR e `min`/`s` a partir de 60 s); `ON DELETE CASCADE` ao apagar mensagem;
-  retratação; `removeAccount`; gap-fill move a transcrição; `pruneOrphans`; downgrade (flag 14,
+  retratação; `removeAccount`; gap-fill move a transcrição; `pruneOrphans`; downgrade (flag 16,
   tabela existente → nenhum passo re-executa). Pode ser necessário expor o passo/helper de teste em
   `DataLayerMigrations` (ex.: um método de classe para rodar a escada num `MLSQLite` de teste,
   mantendo `migrateDB:withDataLayer:` intacto).
@@ -571,8 +604,9 @@ CREATE INDEX IF NOT EXISTS isacloud_transcription_chat
 **O que existe hoje no iOS:**
 - Não há um "backup próprio" do app como o `.ceb` do Android.
 - O **backup do sistema (iCloud/iTunes)** inclui o container do app group onde está
-  `sworim.sqlite` por padrão: o repositório **não usa `NSURLIsExcludedFromBackupKey`** em
-  nenhum arquivo hoje, e `PasswordMigration.swift` confirma que restaurar backup do iCloud desativa
+  `sworim.sqlite` por padrão: **nada exclui o banco** do backup (o único uso de
+  `isExcludedFromBackup` hoje é o da lista do fediverso, em `FediverseCore.swift:625`, padrão a
+  reaproveitar para os modelos), e `PasswordMigration.swift` confirma que restaurar backup do iCloud desativa
   contas até reentrar a senha (o banco volta, o Keychain não).
 - O **export/import de banco** existe em `DebugView.swift` (`LogFilesView`, seção "Database
   Files", linha ~93): **"Main Database"** chama `DataLayer.exportDB()` (`DataLayer.m:355` —
@@ -612,7 +646,7 @@ CREATE INDEX IF NOT EXISTS isacloud_transcription_chat
    esperado, limpar a preferência de modelo ativo se o arquivo não existir, apagar `.part`
    órfãos e mostrar "Toque para baixar" em Anexos. As transcrições antigas continuam visíveis no
    balão/menu; o usuário baixa o modelo de novo para transcrever novos áudios. Se o banco for
-   restaurado em versão antiga (v13), a escada 13 → 14 cria a tabela.
+   restaurado em versão antiga (v15 ou anterior), a escada até a 16 cria a tabela.
 5. Se no futuro o produto quiser excluir transcrições do backup do sistema, isso exigiria
    arquivo separado fora do SQLite ou exclusão explícita do banco — decisão diferente da acima;
    registrar em `docs/decisoes.md` se mudar.
@@ -647,7 +681,7 @@ CREATE INDEX IF NOT EXISTS isacloud_transcription_chat
   chama o completion correspondente (via notificação/delegate próprio, seguindo o padrão do
   `MLFiletransfer`, que já lida com freeze/desfrio).
 - **Gerenciador de modelos** — [PROPOSTA] `TranscriptionModels.swift` +
-  `TranscriptionModelManager.swift` em `monalxmpp` (ou app `Monal` se preferirem manter
+  `TranscriptionModelManager.swift` no app `Monal` (o catálogo pode ficar em `monalxmpp`; manter
   URLSession/UI juntos; ver §2.11):
   - catálogo fixo `TranscriptionModels`: dois modelos (`base`/"Leve"/`ggml-base-q5_1.bin`/tamanho/
     SHA-256, `small`/"Preciso"/`ggml-small-q5_1.bin`/tamanho/SHA-256), base URL e validação de
@@ -777,7 +811,7 @@ CREATE INDEX IF NOT EXISTS isacloud_transcription_chat
   - máquina de estados do manager: não baixado → baixando → baixado/ativo → erro; cancelamento
     limpa `.part`; remover modelos limpa ativos; hash/tamanho errado não instala; restauração
     com modelo ausente vira não baixado;
-  - migration 14/CRUD/limpezas/gap-fill/downgrade (ver §2.5);
+  - migration 16/CRUD/limpezas/gap-fill/downgrade (ver §2.5);
   - se possível, teste da transcrição de uma fixture curta real (`.m4a` e `.oga`) **sem** incluir
     modelo no repo (modelo fica fora do git; teste de engine pode ser manual/integrado, não
     depende de baixar 59 MB no CI).
@@ -791,10 +825,10 @@ CREATE INDEX IF NOT EXISTS isacloud_transcription_chat
 | `TranscriptionModels.swift` | `monalxmpp` (+ testes via `import monalxmpp`) | catálogo fixo, URL, tamanhos, SHA-256, validação, strings de modelo/erro? (strings de UI ficam nas `.strings`) |
 | `TranscriptionStore.swift` / métodos em `DataLayer.h/.m` | `monalxmpp` | tabela `isacloud_transcription`, cache em memória/lazy, CRUD |
 | `TranscriptionAudio.swift` (ou helpers equivalentes) | `monalxmpp` | identifica áudio local, regra de idioma, PCM signal helpers (downmix/resample/energia/trim) |
-| `WhisperEngine.h/.mm` (facade ObjC++ sobre `whisper.cpp`) + `../../whisper.cpp/` (vendorizado) | `monalxmpp` (ou app, ver §1.5) | engine nativo, `load`/`transcribe`/`cancel`/`close` |
-| `TranscriptionDecoder.swift` (+ ponte `libogg`/`libopus`/`libopusfile` para `.oga`) | `monalxmpp` | decodifica `.m4a` via AVFoundation e `.oga/.opus` via Ogg/Opus → PCM 16 kHz mono float, 10 min, trim, sem fala |
-| `TranscriptionManager.swift` | `monalxmpp` ou `Monal` | fila/um job por vez, estado em memória, progresso/cancelamento, listener, salva no store |
-| `TranscriptionModelManager.swift` | `monalxmpp` ou `Monal` | download background próprio, progresso/estado, hash/tamanho, `.part`, storage excluído do backup, modelo ativo |
+| `WhisperEngine.h/.mm` (facade ObjC++ sobre `whisper.cpp`) + `../../whisper.cpp/` (vendorizado) | `Monal` (app) | engine nativo, `load`/`transcribe`/`cancel`/`close` |
+| `TranscriptionDecoder.swift` | `Monal` (app; + Sources dos testes) | decodifica `.m4a` e `.oga/.opus` via AVFoundation (`AVAudioFile`) → PCM 16 kHz mono float, 10 min, trim, sem fala |
+| `TranscriptionManager.swift` | `Monal` (app) | fila/um job por vez, estado em memória, progresso/cancelamento, listener, salva no store |
+| `TranscriptionModelManager.swift` | `Monal` (app) | download background próprio, progresso/estado, hash/tamanho, `.part`, storage excluído do backup, modelo ativo |
 | `GeneralSettings.swift` (alterar `AttachmentSettings`) | `Monal` | nova Section de transcrição |
 | `ChatView.swift` (alterar `MessageAction`, `menuItems`, `messageMenuAction`, `ChatViewMessage`, `.onReceive`) | `Monal` | menu/diálogo/estado no balão |
 | Fork `isaitgirl/ExyteChat`: `Message.swift`, `MessageView.swift` (e localização se preciso) | fork `isaCloud` | desenhar transcrição abaixo do player dentro do balão |
@@ -818,16 +852,25 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
 
 1. Vendorizar `whisper.cpp` no commit fixado `c331e9ca30b539cb5104150cabd654b6d6cd011c` (com
    `LICENSE`, sem exemplos/testes/modelos); script de build XCFramework/estática no Mac; ligar
-   ao target escolhido (provável `monalxmpp` via facade ObjC++); medir tamanho e memória.
+   ao app `Monal` via facade ObjC++ (§1.5); medir tamanho e memória.
 2. `WhisperEngine` (load/transcribe/progress/cancel/close) com parâmetros do §1.4; carregar
    modelo de um arquivo local (PoC pode usar modelo obtido manualmente para teste, nunca
    commitado); rodar em thread de background, não na main.
 3. Decodificação: `.m4a` AAC via AVFoundation (incluindo gravação do `ChatAudioRecorder.swift`);
-   implementar/validar decodificação Ogg/Opus (`.oga`/`.opus`) com as bibliotecas escolhidas;
+   validar `.oga`/`.opus` pelo mesmo caminho em iPhone real, no iOS 17 e com áudio gravado no Android;
    ponta a ponta: arquivo → PCM 16 kHz mono float → trim/sem fala/limite 10 min → Whisper →
    texto. Medir tempo realista por minuto de áudio (não prometer "alguns segundos").
 4. Testes unitários dos helpers puros (PCM, idioma, sem fala, limite) e fixtures curtas; validar
    cancelamento no meio do `whisper_full` (não deixar thread/contexto vazando).
+5. Medir 2, 4 e 6 threads, com `base` e `small`, em iPhone real (inclusive o XR) e registrar tempo e
+   memória em `docs/decisoes.md`.
+6. **Comparar com a transcrição nativa da Apple antes de fazer as telas.** Num Mac com macOS 26.7,
+   `SpeechTranscriber` (iOS 26+) lista `pt_BR`, e `SFSpeechRecognizer` pt-BR informa suporte no
+   aparelho; nada foi medido em iPhone. Usar cerca de 10 áudios reais (limpos, com ruído, curtos e
+   longos) e comparar texto, tempo, memória e disponibilidade por aparelho. No `SFSpeechRecognizer`,
+   exigir `requiresOnDeviceRecognition = true`, senão o áudio pode ir para a Apple.
+   - O plano continua sendo o **Whisper**: cobre o iPhone XR (iOS 18) e fica igual ao Android.
+   - Trocar ou combinar motores é decisão da Isadora, com os números na mão.
 
 ### Fase 2 — Modelos, download e Configurações → Anexos
 
@@ -842,21 +885,21 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
    thread; persistir modelo ativo.
 3. Strings em `isaCloud/localization/{Base,pt-BR}.lproj/Localizable.strings` (§2.9).
 4. Testes do catálogo/validação/estado; validar download real contra um servidor local em
-   `.dev` (loopback) e depois contra `https://isacloud.com.br/install/models/` quando o
-   diretório existir; conferir `isExcludedFromBackup` (ex.: backup do simulador/arquivo
+   `.dev` (loopback) e depois contra `https://isacloud.com.br/install/models/` (já publicado);
+   conferir `isExcludedFromBackup` (ex.: backup do simulador/arquivo
    `Attributes`), comportamento offline/erro/cancelar/remover.
 
 ### Fase 3 — Cache local, migration e fila de transcrição
 
-1. `DataLayerMigrations.m`: passo `isacloud_dbversion` 14 + auto-cura idempotente; schema,
+1. `DataLayerMigrations.m`: passo `isacloud_dbversion` 16 + auto-cura idempotente; schema,
    métodos no `DataLayer.h/.m` (`TranscriptionStore`), gap-fill, retract, removeAccount, prune;
    testes de migration/CRUD/limpezas.
 2. `TranscriptionManager` (fila um job por vez, estado em memória por `message_history_id`,
    apenas em runtime), `TranscriptionAudio` (condição de áudio local/baixado + idioma),
    `TranscriptionDecoder` + engine; worker em background thread com progresso 0..1, salva no
    store ao finalizar, descarta parcial em erro/cancelamento; erros amigáveis.
-3. Integração com ciclo de vida do app: ao entrar em background durante um job, encerrar/cancelar
-   com estado coerente (ou concluir se couber na janela curta) e permitir refazer; nada de logar
+3. Integração com ciclo de vida do app: em segundo plano o job congela e continua na volta (§1.6);
+   permitir refazer se o app tiver sido encerrado; trocar o ID no canal leve (§2.5); nada de logar
    texto. Testar memória com `small` em aparelho real/simulador.
 
 ### Fase 4 — Menu, diálogo e balão (app + fork ExyteChat)
@@ -892,15 +935,14 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
 
 ### 4.1 Riscos e divergências (leia antes de codar)
 
-1. **Ogg/Opus não é decodificável nativamente no iOS.** É a maior diferença em relação ao
-   Android. O Conversations/isaCloud Android grava `.oga`/Opus; `AVAudioFile`/`AVAudioConverter`
-   não abrem Ogg. Sem um decoder Ogg/Opus (libogg + libopus + libopusfile ou equivalente), só
-   `.m4a`/AAC do iOS funciona. Testar arquivos `.oga` reais do Android.
+1. **Ogg/Opus**: o AVFoundation leu o `.oga` de teste nos simuladores com iOS 18.6 e 27.0, sem
+   biblioteca extra (§1.5). O risco que resta é iPhone real, iOS 17 e áudio gravado no Android:
+   validar na fase 1.
 2. **Segundo plano**: não existe foreground service/notificação de progresso como no Android.
    Download de modelo pode usar `URLSession` background (com sessão própria e app delegate
    ajustado); transcrição é só com o app ativo (janela curta de `beginBackgroundTask`). Não
-   prometer transcrição concluindo com o app fechado. Se o app for suspenso, o job deve ser
-   interrompido de forma limpa e refeito por ação explícita.
+   prometer transcrição concluindo com o app fechado. Só com CPU, o job congela com
+   o app suspenso e continua na volta; se o app for encerrado, é refeito por ação explícita (§1.6).
 3. **Backup do iOS inclui o banco por padrão**: o container do app group (onde está
    `sworim.sqlite`) entra no backup do sistema, e o export do DebugView faz VACUUM do banco
    inteiro. Se a tabela for criada em `sworim.sqlite`, transcrições irão junto (decisão
@@ -913,20 +955,19 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
    para não liberar o handler errado. (Alternativa de MVP: URLSession foreground, mas menos
    robusta para 190 MB.)
 5. **Memória/thermal/AParelhos modestos**: `small` (~190 MB de arquivo) + Whisper consome
-   bastante RAM; carregar/liberar por job, `min(4, núcleos)`, um job por vez, sinos de
+   bastante RAM; carregar/liberar por job, threads conforme a medição da §1.4, um job por vez, sinos de
    `didReceiveMemoryWarning`, aviso de espaço livre; medir em aparelho real e documentar tempos
    realistas.
-6. **Metal/Accelerate (whisper.cpp)**: opcional e não é requisito do MVP; pode melhorar tempo no
-   aparelho, mas aumenta build/tamanho e diferenças simulador vs device. Se adotar, atrás de flag
-   e medindo; manter o mesmo commit do whisper.cpp e os mesmos hashes de modelos do Android.
+6. **Metal/Accelerate (whisper.cpp)**: Accelerate usa a CPU e entra na medição da fase 1. Metal fica
+   fora do MVP: além de aumentar o build, pode derrubar o app ao ir para segundo plano (§1.6). Manter
+   o mesmo commit do whisper.cpp e os mesmos hashes de modelos do Android.
 7. **Fork do ExyteChat**: o balão e o player de áudio vivem no fork; para desenhar dentro do
    balão, seguir o fluxo do `docs/exytechat-fork.md` (PR no fork antes, revisão fixada em
    `Package.resolved` atualizada; o clone do fork `~/projects/isaCloud/ExyteChat` está no Mac,
    não neste host Linux). Sem isso, o texto não aparece no lugar certo ou o app compila a versão
    antiga do pacote.
-8. **Sem bridging header no `monalxmpp`**: se o engine/decoder ficar no framework, usar facade
-   ObjC/ObjC++ em vez de tentar `import whisper` direto em Swift do framework; se ficar no app,
-   usar `Monal-Bridging-Header.h`. Escolher e documentar antes de começar a codar.
+8. **Motor só no app `Monal`**: não linkar whisper.cpp no `monalxmpp`, que a `NotificationService` e a
+   `shareSheet` também carregam. O facade ObjC++ entra pelo `Monal-Bridging-Header.h` (§1.5).
 9. **Privacidade**: a transcrição é local, mas o áudio já decifrado fica no cache `documentCache`
    (comportamento atual do Monal); a feature não deve copiar o áudio para lugar novo, nem logar
    transcrição/áudio, nem enviar nada. O download do modelo é a única requisição nova (HTTPS
@@ -937,7 +978,8 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
     alternativos no binário de produção; conferir os hashes baixados contra a tabela.
 11. **Retratação/gap-fill**: áudio retratado tem o arquivo apagado; transcrição presa ao
     `message_history_id` deve ser movida no gap-fill do canal leve e apagada em retração/remoção
-    de conta/conversa; senão sobra órfã ou some do balão.
+    de conta/conversa; senão sobra órfã ou some do balão. O job em andamento também precisa trocar de
+    ID (`kIsaCloudMessagesMovedNotice`, §2.5).
 12. **Expectativa de tempo**: `small` em celular pode levar dezenas de segundos por minuto de
     áudio; a UI deve mostrar progresso e permitir cancelar, sem prometer "alguns segundos".
 13. **Catálogo/DebugView/Backup**: o fluxo "Importar do Monal" (`ImportFromMonalView`) também usa
@@ -959,7 +1001,7 @@ Cada fase é entregável e testável; o fork do ExyteChat pode andar em paralelo
       mostra aviso; **não** transcreve sozinho ao terminar; depois de baixado, tocar em
       Transcrever inicia e mostra "Transcrevendo… X%".
 - [ ] Formatos: `.m4a`/AAC gravado no próprio iOS; `.m4a`/AAC recebido; `.oga`/Opus recebido do
-      Conversations/isaCloud Android; `.opus`/`.ogg` se possível; áudio inválido/corrompido →
+      Conversations/isaCloud Android, em iPhone real e no iOS 17; `.opus`/`.ogg` se possível; áudio inválido/corrompido →
       erro "Não foi possível ler este áudio.".
 - [ ] Conversas: 1:1, grupo OMEMO, canal público; mensagem enviada e recebida; áudio próprio
       pendente de upload não mostra Transcrever até baixar/salvar; áudio não baixado não mostra

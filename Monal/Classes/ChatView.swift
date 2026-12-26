@@ -170,7 +170,7 @@ struct ChatView: View {
     @StateObject var voipProcessor: ObservableKVOWrapper<MLVoIPProcessor>
     @StateObject var contact: ObservableKVOWrapper<MLContact>
     @State private var selectedContactForContactDetails: ObservableKVOWrapper<MLContact>?
-    @State private var alertPrompt: AlertPrompt?
+    @State var alertPrompt: AlertPrompt?      //isaCloud: not private, TranscriptionUI.swift shows its hint with it
     @State private var confirmationPrompt: ConfirmationPrompt?
     @State private var plainSendPrompt = false      //isaCloud: the "send without encryption this time" alert (see askToSendWithoutEncryption)
     @State private var plainSendAction: (() -> Void)? = nil
@@ -227,7 +227,7 @@ struct ChatView: View {
     @State private var isLoadingMamHistory = false
     @State private var messageInsertionTimer: Timer?
     @State private var ownRole = kMucRoleNone
-    @StateObject private var inputModel = ChatInputModel()
+    @StateObject var inputModel = ChatInputModel()
     @State private var showMediaPicker = false
     @State private var showCamera = false
     @State private var showCameraPermissionAlert = false
@@ -335,6 +335,8 @@ struct ChatView: View {
         case saveSticker
         //isaCloud: the creator closes its poll (<poll-closed>, see PollCardRules.canClose)
         case closePoll
+        //isaCloud: on-device transcription of an audio message (see TranscriptionUI)
+        case transcribe, copyTranscription, cancelTranscription
 
         func title() -> String {
             switch self {
@@ -342,6 +344,12 @@ struct ChatView: View {
                     NSLocalizedString("Copy", comment: "message menu")
                 case .closePoll:
                     NSLocalizedString("Close poll", comment: "message menu: the creator of a poll closes it, its results freeze for everyone")
+                case .transcribe:
+                    NSLocalizedString("Transcribe", comment: "message menu: transcribes the audio of the message on the device")
+                case .copyTranscription:
+                    NSLocalizedString("Copy transcription", comment: "message menu: copies the text of the on-device transcription")
+                case .cancelTranscription:
+                    NSLocalizedString("Cancel transcription", comment: "message menu: stops the on-device transcription in progress")
                 case .saveSticker:
                     NSLocalizedString("Save sticker", comment: "message menu: copies the sticker of the message to the sticker library")
                 case .quote:
@@ -371,6 +379,12 @@ struct ChatView: View {
                     Image(systemName: "doc.on.doc")
                 case .closePoll:
                     Image(systemName: "checkmark.circle")
+                case .transcribe:
+                    Image(systemName: "waveform")
+                case .copyTranscription:
+                    Image(systemName: "doc.on.doc")
+                case .cancelTranscription:
+                    Image(systemName: "stop.circle")
                 case .saveSticker:
                     Image(systemName: "face.smiling")
                 case .quote:
@@ -454,6 +468,9 @@ struct ChatView: View {
                (fileInfo.downloadState as DownloadState.RawValue) == DownloadState.complete.rawValue {
                 availableActions.append(.saveSticker)
             }
+
+            //isaCloud: on-device transcription of an audio message (see TranscriptionUI.menuActions)
+            availableActions.append(contentsOf: TranscriptionUI.menuActions(for: message as! ChatViewMessage))
 
             //isaCloud: a poll (or its closing) cannot be edited: see PollCardRules.allowsEdit
             if !mlMessage.inbound && DataLayer.sharedInstance().checkLMCEligible(mlMessage.messageDBId, encrypted: mlMessage.encrypted || contact.isEncrypted, historyBaseID: nil) && PollCardRules.allowsEdit(hasPoll: mlMessage.poll != nil, hasClosing: mlMessage.pollClosed != nil) {
@@ -1873,6 +1890,12 @@ struct ChatView: View {
                             Task { await shareDownloadedFile(cacheURL, filename: filename) }
                         }
                     }
+                case .transcribe:
+                    transcribeAudio(message as! ChatViewMessage)
+                case .copyTranscription:
+                    copyTranscription(message as! ChatViewMessage)
+                case .cancelTranscription:
+                    cancelTranscription(message as! ChatViewMessage)
                 case .saveSticker:
                     //isaCloud: the downloaded picture of the sticker is copied to the library (a sticker already there is not kept twice)
                     if let fileInfo = (message as! ChatViewMessage).fileInfo,
@@ -2058,6 +2081,10 @@ struct ChatView: View {
             false
         })
         .autoFocusTextInputOnChatOpen(chatViewDefaultsDB.showKeyboardOnChatOpen)
+        //isaCloud: the button under an audio bubble starts or cancels its transcription (see TranscriptionUI)
+        .onAudioTranscriptionAction { message in
+            handleAudioTranscriptionAction(message)
+        }
         .showUsername(contact.isMuc)
         .scrollTo(jumpScrollParams)      //isaCloud: see jumpToSearchedMessage()
         .messageMenuAnimationDuration(0.25)     //isaCloud: 0.4 s in all from the touch to the open menu (0.15 s long press, see UIList.swift, + 0.25 s); was 0.1 s until 03/11/2026
@@ -2764,14 +2791,16 @@ struct ChatView: View {
             //its id, position, status, reactions or `triggerRedraw` differ from the row it drew before, and it compares the *objects* in the list, so
             //changing the same object does nothing. So the sticker gets a new object with a new `triggerRedraw` when its picture arrives. Before this, a sticker
             //received with the chat open stayed a plain image until another message changed its position in the group (log of 16/11/2026).
+            //An audio message that was downloaded gets its transcription button the same way (see TranscriptionUI).
             guard let updated = notification.userInfo?["message"] as? MLMessage,
-                  updated.isSticker,
+                  updated.messageType == kMessageTypeFiletransfer,
                   updated.isEqual(self.contact.obj),
                   let index = messages.firstIndex(where: { $0.historyId == updated.messageDBId }) else {
                 return
             }
             let updatedInfo = ObservableKVOWrapper(updated.fileInfo)
-            guard (updatedInfo.downloadState as DownloadState.RawValue) == DownloadState.complete.rawValue else {
+            guard (updatedInfo.downloadState as DownloadState.RawValue) == DownloadState.complete.rawValue,
+                  updated.isSticker || (updatedInfo.isAudio && messages[index].audioTranscription == nil) else {
                 return
             }
             let redrawn = ChatViewMessage(updated)
@@ -2858,6 +2887,25 @@ struct ChatView: View {
                 let oldIds = (notification.userInfo?["oldIds"] as? [NSNumber]) ?? []
                 self.messages.removeAll { message in oldIds.contains { $0 == message.historyId } }
                 loadMissedMessages()
+            }
+        }
+        //isaCloud: a transcription moved on (see TranscriptionManager). The bubble takes the new text in place while it stays the same kind
+        //(the player is not drawn again at every percent); another kind is a new object with a new triggerRedraw, as the sticker does
+        .onReceive(NotificationCenter.default.publisher(for: TranscriptionManager.changedNotification).receive(on: RunLoop.main)) { notification in
+            guard let historyId = notification.userInfo?["historyId"] as? NSNumber,
+                  let index = messages.firstIndex(where: { $0.historyId == historyId }) else {
+                return
+            }
+            let shown = messages[index]
+            if let current = shown.audioTranscription,
+               let fresh = TranscriptionUI.bubbleTranscription(for: shown),
+               current.actionTitle == fresh.actionTitle, current.label == fresh.label, current.isTranscript == fresh.isTranscript,
+               (current.text == nil) == (fresh.text == nil) {
+                shown.audioTranscription = fresh
+            } else {
+                let redrawn = ChatViewMessage(shown.innerMessage.obj)
+                redrawn.triggerRedraw = UUID()
+                messages[index] = redrawn
             }
         }
         //isaCloud: an attachment on its way was uploaded and sent: its bubble takes the saved message (see PendingUploadQueue)
@@ -3313,6 +3361,8 @@ class ChatViewMessage: ExyteChat.Message {
         super.init(id: message.id, user: user, createdAt: Date(), text: "")
 
         observeInnerMessage()
+        //isaCloud: the transcription under the player (see TranscriptionUI.bubbleTranscription)
+        audioTranscription = TranscriptionUI.bubbleTranscription(for: self)
         //isaCloud: the thumbnail and the author of the message this one quotes (see loadQuoteOriginal)
         loadQuoteOriginal(of: message)
 
@@ -3348,6 +3398,7 @@ class ChatViewMessage: ExyteChat.Message {
         //isaCloud: the pending message was built before the id of the quoted media was saved: its thumbnail and author are looked up again now
         loadQuoteOriginal(of: saved)
         observeInnerMessage()
+        audioTranscription = TranscriptionUI.bubbleTranscription(for: self)
         objectWillChange.send()
     }
 

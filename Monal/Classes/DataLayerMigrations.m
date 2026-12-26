@@ -1432,6 +1432,14 @@
         [DataLayer isaCloudAddMissingAutodecrementFlagInDatabase:db];
     }];
 
+    //isaCloud: local transcriptions of audio messages, one row per message (foreign key with ON DELETE CASCADE, like reactions and filetransfer_info)
+    [self updateISACloudDB:db toVersion:16 withBlock:^{
+        [DataLayer isaCloudCreateTranscriptionTableInDatabase:db];
+    }];
+
+    //isaCloud: at every start, the transcription table is created again if it is missing (IF NOT EXISTS, so it is harmless when it is there)
+    [DataLayer isaCloudCreateTranscriptionTableInDatabase:db];
+
     //...and at every start it indexes what the hooks of the DataLayer did not see (messages written by an older build, for example)
     [MLMessageSearch catchUpIndexInDatabase:db];
 }

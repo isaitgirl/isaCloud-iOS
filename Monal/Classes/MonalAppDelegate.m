@@ -268,6 +268,9 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     //isaCloud: device metrics for the resource evaluation (samples + MetricKit), exported from the Debug screen
     [MetricsCollector start];
     [MetricsCollector launchStage:@"metrics_start"];
+
+    //isaCloud: takes over a transcription model that finished downloading while the app was closed (its session delivers it as soon as it exists)
+    (void)[TranscriptionModelManager shared];
     
     //isaCloud: a message that was on its way when the app died keeps sent=0 and nobody would retry it (the sending indicator would
     //stay forever): mark it as failed so the chat offers the retry button. Anything younger than a minute may still be in flight.
@@ -541,6 +544,12 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
 
 -(void) application:(UIApplication*) application handleEventsForBackgroundURLSession:(NSString*) identifier completionHandler:(monal_void_block_t) completionHandler
 {
+    //isaCloud: the download of the transcription models has a session of its own, with its own completion handler (see TranscriptionModelManager)
+    if([kIsaCloudTranscriptionURLSessionIdentifier isEqualToString:identifier])
+    {
+        [[TranscriptionModelManager shared] handleEventsForBackgroundURLSessionWithIdentifier:identifier completionHandler:completionHandler];
+        return;
+    }
     MLAssert([kBackgroundURLSessionIdentifier isEqualToString:identifier], @"BackgroundURLSession identifier unknown!", @{@"identifier": identifier});
 
     //resume upload etc.

@@ -1877,6 +1877,23 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
         [self presentCall:activeCall];
     else
     {
+        //isaCloud: on iPhone with iOS 26+ the call type is picked in a bottom sheet (CallTypeSheet); other devices keep the alert below
+        if(@available(iOS 26, *))
+        {
+            if([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPhone)
+            {
+                __weak typeof(self) weakSelf = self;
+                UIViewController* callTypeSheet = [[SwiftuiInterface new] makeCallTypeSheetWithChoose:^(NSUInteger callType) {
+                    [weakSelf dismissViewControllerAnimated:YES completion:^{
+                        [weakSelf presentCall:[appDelegate.voipProcessor initiateCallWithType:(MLCallType) callType toContact:contact]];
+                    }];
+                } cancel:^{
+                    [weakSelf dismissViewControllerAnimated:YES completion:nil];
+                }];
+                [self presentViewController:callTypeSheet animated:YES completion:nil];
+                return;
+            }
+        }
         UIAlertController* alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"Call Type", @"") message:NSLocalizedString(@"What call do you want to place?", @"") preferredStyle:UIAlertControllerStyleActionSheet];
         [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"🎵 Audio", @"") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             [self dismissViewControllerAnimated:YES completion:nil];

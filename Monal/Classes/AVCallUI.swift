@@ -786,3 +786,76 @@ struct AVCallUI_Previews: PreviewProvider {
         AVCallUI(delegate:delegate, call:MLCall.makeDummyCall(0))
     }
 }
+
+// isaCloud: the call type sheet on iPhone (iOS 26+): audio, video and cancel; only the first tap counts
+struct CallTypeSheet: View {
+    let choose: (MLCallType) -> Void
+    let cancel: () -> Void
+    @State private var chosen = false
+
+    var body: some View {
+        ScrollView {
+            CallTypeSheetBody(disabled: chosen, audio: { pick(.audio) }, video: { pick(.video) }, cancel: { if !chosen { chosen = true; cancel() } })
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func pick(_ type: MLCallType) {
+        guard !chosen else { return }
+        chosen = true
+        choose(type)
+    }
+}
+
+// isaCloud: the content of the call type sheet; it has its own height, which SwiftuiInterface.makeCallTypeSheet measures
+struct CallTypeSheetBody: View {
+    let disabled: Bool
+    let audio: () -> Void
+    let video: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 6) {
+                Text("Call Type")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text("What call do you want to place?")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.top, 28)
+            .padding(.bottom, 20)
+
+            VStack(spacing: 10) {
+                callButton("Audio", systemImage: "phone.fill", action: audio)
+                callButton("Video", systemImage: "video.fill", action: video)
+                Button(action: cancel) {
+                    Text("Cancel")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(disabled)
+            }
+            .padding(.bottom, 16)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func callButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+    }
+}

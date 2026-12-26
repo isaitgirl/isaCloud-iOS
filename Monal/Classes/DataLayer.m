@@ -586,6 +586,7 @@ static NSDateFormatter* dbFormatter;
         [self.db executeNonQuery:@"DELETE FROM isacloud_pending_invites WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: pending invites of the account (no foreign key, so not by the cascade)
         [self.db executeNonQuery:@"DELETE FROM isacloud_circles WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: cache of the circles of the account (no foreign key, so not by the cascade)
         [self.db executeNonQuery:@"DELETE FROM isacloud_circles_meta WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: invites left of the account
+        [self.db executeNonQuery:@"DELETE FROM isacloud_transcription WHERE account_id=?;" andArguments:@[accountID]];     //isaCloud: transcriptions of the account (the cascade of the messages would do it too; explicit, with secure delete on)
         BOOL accountDeleted = [self.db executeNonQuery:@"DELETE FROM account WHERE account_id=?;" andArguments:@[accountID]];
 
         // disable secure delete again
@@ -1821,6 +1822,7 @@ static NSMutableDictionary<NSString*, NSDictionary*>* _remoteAvatarCache;
             //dependents move before the old row is deleted (its foreign keys are ON DELETE CASCADE)
             [self.db executeNonQuery:@"UPDATE filetransfer_info SET message_history_id=? WHERE message_history_id=?;" andArguments:@[newId, oldId]];
             [self.db executeNonQuery:@"UPDATE reactions SET message_history_id=? WHERE message_history_id=?;" andArguments:@[newId, oldId]];
+            [self.db executeNonQuery:@"UPDATE isacloud_transcription SET message_history_id=? WHERE message_history_id=?;" andArguments:@[newId, oldId]];     //isaCloud: the transcription follows the copy
             //search index: rowid is the history id, the old one goes (while its row still exists), the new one comes in
             [MLMessageSearch removeFromIndexMessagesWhere:@"message_history_id=?" arguments:@[oldId] inDatabase:self.db];     //isaCloud: search index
             [MLMessageSearch indexNewMessageWithHistoryId:newId inDatabase:self.db];     //isaCloud: search index
@@ -2238,6 +2240,7 @@ static NSMutableDictionary<NSString*, NSDictionary*>* _remoteAvatarCache;
         [self.db executeNonQuery:@"UPDATE message_history SET message='', messageType=?, retracted=1 WHERE message_history_id=?;" andArguments:@[kMessageTypeText, messageNo]];
         [MLMessageSearch updateIndexForHistoryId:messageNo inDatabase:self.db];         //isaCloud: search index (still inside secure_delete)
         [self.db executeNonQuery:@"UPDATE filetransfer_info SET mime_type='', size=0 WHERE message_history_id=?;" andArguments:@[messageNo]];
+        [self.db executeNonQuery:@"DELETE FROM isacloud_transcription WHERE message_history_id=?;" andArguments:@[messageNo]];     //isaCloud: the transcription of the audio goes with it (still inside secure_delete)
         [self.db executeNonQuery:@"PRAGMA secure_delete=off;"];
     }];
 }
@@ -3055,6 +3058,58 @@ static NSNumber* isacloudNowMillis(void)
 +(void) isaCloudAddMissingAutodecrementFlagInDatabase:(MLSQLite*) db
 {
     [db executeNonQuery:@"INSERT OR IGNORE INTO flags (name, value) SELECT 'autodecrement~message_history', MIN(0, IFNULL((SELECT MIN(message_history_id) FROM message_history), 0));"];
+}
+
+#pragma mark isaCloud: transcriptions (table isacloud_transcription, migration 16 of +migrateISACloudDB:)
+
+//isaCloud transcriptions: the key is the history id of the message (the foreign key cascades the delete with the message)
++(void) isaCloudCreateTranscriptionTableInDatabase:(MLSQLite*) db
+{
+    [db executeNonQuery:@"CREATE TABLE IF NOT EXISTS isacloud_transcription ( \
+        message_history_id INTEGER NOT NULL PRIMARY KEY, \
+        account_id INTEGER NOT NULL, \
+        buddy_name TEXT NOT NULL, \
+        body TEXT NOT NULL, \
+        model TEXT, \
+        duration_ms INTEGER NOT NULL DEFAULT 0, \
+        created_at INTEGER NOT NULL, \
+        FOREIGN KEY(message_history_id) REFERENCES message_history(message_history_id) ON DELETE CASCADE \
+    );"];
+    [db executeNonQuery:@"CREATE INDEX IF NOT EXISTS isacloud_transcription_chat ON isacloud_transcription(account_id, buddy_name);"];
+}
+
+-(NSDictionary*) isaCloudTranscriptionForHistoryId:(NSNumber*) historyId
+{
+    return [self.db idReadTransaction:^{
+        NSArray* rows = [self.db executeReader:@"SELECT body, model, duration_ms, created_at FROM isacloud_transcription WHERE message_history_id=?;" andArguments:@[historyId]];
+        return (NSDictionary*)[rows firstObject];
+    }];
+}
+
+-(BOOL) isaCloudSaveTranscription:(NSString*) body model:(NSString*) model durationMs:(NSNumber*) durationMs forHistoryId:(NSNumber*) historyId
+{
+    return [self.db boolWriteTransaction:^{
+        //the chat of the message comes from the message itself; a message that is gone or retracted gets no transcription
+        NSArray* rows = [self.db executeReader:@"SELECT account_id, buddy_name, retracted FROM message_history WHERE message_history_id=?;" andArguments:@[historyId]];
+        if([rows count] == 0)
+            return NO;
+        NSDictionary* row = rows[0];
+        if([row[@"retracted"] boolValue] || body == nil)
+            return NO;
+        NSNumber* createdAt = [NSNumber numberWithLongLong:(long long)[[NSDate date] timeIntervalSince1970]];
+        return [self.db executeNonQuery:@"INSERT INTO isacloud_transcription (message_history_id, account_id, buddy_name, body, model, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) \
+            ON CONFLICT(message_history_id) DO UPDATE SET body=excluded.body, model=excluded.model, duration_ms=excluded.duration_ms, created_at=excluded.created_at;"
+                andArguments:@[historyId, row[@"account_id"], row[@"buddy_name"], body, nilWrapper(model), durationMs ? durationMs : @0, createdAt]];
+    }];
+}
+
+-(void) isaCloudDeleteTranscriptionForHistoryId:(NSNumber*) historyId
+{
+    [self.db voidWriteTransaction:^{
+        [self.db executeNonQuery:@"PRAGMA secure_delete=on;"];
+        [self.db executeNonQuery:@"DELETE FROM isacloud_transcription WHERE message_history_id=?;" andArguments:@[historyId]];
+        [self.db executeNonQuery:@"PRAGMA secure_delete=off;"];
+    }];
 }
 
 //isaCloud: how many pending invites the enabled accounts have (the badge of the contacts button)

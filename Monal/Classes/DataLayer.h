@@ -420,6 +420,14 @@ extern NSString* const kMessageTypeFiletransfer;
 +(void) isaCloudStoreDeviceId:(NSString*) deviceId inDatabase:(MLSQLite*) db;
 //isaCloud: adds the autodecrement flag of message_history when it is missing (the Monal model of 07/11/2026 has none); existing values are kept
 +(void) isaCloudAddMissingAutodecrementFlagInDatabase:(MLSQLite*) db;
+//isaCloud transcriptions: creates the table isacloud_transcription and its index when missing (migration 16 of +migrateISACloudDB: and every start after the ladder)
++(void) isaCloudCreateTranscriptionTableInDatabase:(MLSQLite*) db;
+//isaCloud transcriptions: the saved transcription of a message as dictionary with the keys body, model, duration_ms and created_at, or nil
+-(NSDictionary* _Nullable) isaCloudTranscriptionForHistoryId:(NSNumber*) historyId;
+//isaCloud transcriptions: saves (or replaces) the transcription of a message in one transaction; NO when the message does not exist or was retracted
+-(BOOL) isaCloudSaveTranscription:(NSString*) body model:(NSString*) model durationMs:(NSNumber*) durationMs forHistoryId:(NSNumber*) historyId;
+//isaCloud transcriptions: removes the transcription of a message (retraction)
+-(void) isaCloudDeleteTranscriptionForHistoryId:(NSNumber*) historyId;
 -(void) isaCloudSavePendingInviteForRoom:(NSString*) room account:(NSNumber*) accountID invitedBy:(NSString*) invitedBy password:(NSString* _Nullable) password receivedAt:(NSNumber*) receivedAtMillis mediated:(BOOL) mediated;
 //YES if there was a pending invite for the room
 -(BOOL) isaCloudDeletePendingInviteForRoom:(NSString*) room andAccount:(NSNumber*) accountID;

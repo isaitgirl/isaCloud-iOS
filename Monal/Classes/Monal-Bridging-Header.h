@@ -3,3 +3,4 @@
 #import "ChatViewHelpers.h"
 #import "MetricsCollector.h"
 #import "MLCrashReporter.h"
+#import "WhisperEngine.h"

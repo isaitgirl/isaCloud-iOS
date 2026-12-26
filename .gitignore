@@ -94,3 +94,6 @@ docs/prosody.cfg.lua
 # Fora do Git (decisão de 09/11/2026): infra do servidor, capturas de tela e instruções do agente
 docs/fpush/
 CLAUDE.md
+
+# isaCloud: whisper.cpp gerado localmente (scripts/build-whisper-ios.sh), nunca commitar
+whisper/build/
