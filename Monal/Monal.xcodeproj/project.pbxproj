@@ -315,6 +315,10 @@
 		A1C0FFEE00000000000001E5 /* LocationPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001E4 /* LocationPickerView.swift */; };
 		A1C0FFEE00000000000001D5 /* GifPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000001D4 /* GifPickerView.swift */; };
 		A1C0FFEE0000000000000C01 /* RecentReactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000C02 /* RecentReactions.swift */; };
+		A1C0FFEE0000000000005002 /* StickerLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000005001 /* StickerLibrary.swift */; };
+		A1C0FFEE0000000000005003 /* StickerLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000005001 /* StickerLibrary.swift */; };
+		A1C0FFEE0000000000005005 /* StickerLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000005004 /* StickerLibraryTests.swift */; };
+		A1C0FFEE0000000000005007 /* StickerFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000005006 /* StickerFormatTests.swift */; };
 		A1C0FFEE0000000000000E02 /* Stickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000E01 /* Stickers.swift */; };
 		A1C0FFEE0000000000000402 /* IsaCloudColorMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000401 /* IsaCloudColorMath.swift */; };
 		A1C0FFEE00000000000000B1 /* PublicChannelsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000A1 /* PublicChannelsView.swift */; };
@@ -723,6 +727,9 @@
 		A1C0FFEE00000000000001E4 /* LocationPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationPickerView.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000001D4 /* GifPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GifPickerView.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000C02 /* RecentReactions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentReactions.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000005001 /* StickerLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickerLibrary.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000005004 /* StickerLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickerLibraryTests.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000005006 /* StickerFormatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickerFormatTests.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000E01 /* Stickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stickers.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000401 /* IsaCloudColorMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsaCloudColorMath.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000000A1 /* PublicChannelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicChannelsView.swift; sourceTree = "<group>"; };
@@ -1390,6 +1397,7 @@
 				A1C0FFEE0000000000001F34 /* PollViews.swift */,
 				A1C0FFEE0000000000000C02 /* RecentReactions.swift */,
 				A1C0FFEE0000000000000E01 /* Stickers.swift */,
+				A1C0FFEE0000000000005001 /* StickerLibrary.swift */,
 				A1C0FFEE0000000000000401 /* IsaCloudColorMath.swift */,
 				A1C0FFEE0000000000000502 /* IsaCloudChangelog.swift */,
 				A1C0FFEE00000000000000A1 /* PublicChannelsView.swift */,
@@ -1780,6 +1788,8 @@
 				A1C0FFEE000000000000020C /* MessageSearchSnippetTests.swift */,
 				A1C0FFEE00000000000002A4 /* QuoteFormattingTests.swift */,
 				A1C0FFEE0000000000000F01 /* StickerFileSharingTests.swift */,
+				A1C0FFEE0000000000005004 /* StickerLibraryTests.swift */,
+				A1C0FFEE0000000000005006 /* StickerFormatTests.swift */,
 				A1C0FFEE0000000000001012 /* PollsTests.swift */,
 				A1C0FFEE0000000000003004 /* TranscriptionTests.swift */,
 				A1C0FFEE00000000000E0030 /* TranscriptionFileTests.swift */,
@@ -2626,6 +2636,7 @@
 				A1C0FFEE0000000000001F35 /* PollViews.swift in Sources */,
 				A1C0FFEE0000000000000C01 /* RecentReactions.swift in Sources */,
 				A1C0FFEE0000000000000E02 /* Stickers.swift in Sources */,
+				A1C0FFEE0000000000005002 /* StickerLibrary.swift in Sources */,
 				A1C0FFEE0000000000000402 /* IsaCloudColorMath.swift in Sources */,
 				A1C0FFEE00000000000000B1 /* PublicChannelsView.swift in Sources */,
 				952EBC802BAF72F300183DBF /* DebugView.swift in Sources */,
@@ -2760,6 +2771,9 @@
 			files = (
 				A1C0FFEE00000000000E0031 /* TranscriptionFileTests.swift in Sources */,
 				A1C0FFEE00000000000E0010 /* TranscriptionDecoder.swift in Sources */,
+				A1C0FFEE0000000000005003 /* StickerLibrary.swift in Sources */,
+				A1C0FFEE0000000000005005 /* StickerLibraryTests.swift in Sources */,
+				A1C0FFEE0000000000005007 /* StickerFormatTests.swift in Sources */,
 				84C6F6072D597FF40015575E /* HandlerTest.m in Sources */,
 				34C9CAA430293B5E00A87694 /* HelperToolsTest.swift in Sources */,
 				A1C0FFEE00000000000000E4 /* ChatInputModel.swift in Sources */,

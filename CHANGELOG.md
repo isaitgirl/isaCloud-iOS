@@ -12,9 +12,11 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ### Correções
 - **Ir para um ponto do áudio** usa a duração do arquivo, e não a da mensagem, que pode faltar, e não aplica mais a posição ao áudio que estava aberto antes.
+- **Biblioteca de figurinhas protegida** (`StickerLibrary.swift`, separado de `Stickers.swift`). Um `index.json` que não pôde ser lido abria a biblioteca vazia, e a figurinha seguinte gravava por cima dele. Agora nada é gravado enquanto o índice não for lido, e a leitura é refeita quando o aparelho é desbloqueado ou a folha é aberta. O índice danificado vira `index.json.corrupt` e é refeito pelas imagens da pasta, com as datas dos arquivos e sem as favoritas. Imagens fora do índice voltam à biblioteca.
 
 ### Testes
 - `AudioSpeedTests` (fork): posição do toque na linha, limites do andamento, ponto de destino e velocidade mantida depois do salto.
+- `StickerLibraryTests` (app): índice ilegível, danificado e com imagens de fora, exclusão. `StickerFormatTests` entrou no alvo de testes.
 
 ## 0.0.1 (build 161) — 26/12/2026
 
