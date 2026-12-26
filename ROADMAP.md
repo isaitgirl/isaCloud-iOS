@@ -4,8 +4,8 @@ Todas as funcionalidades do isaCloud numa tabela só: o que está **feito** (ris
 
 A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23/10/2026 sobre a `develop` (Monal 7), base atual do fork. As reações (XEP-0444), que eram o item mais trabalhoso, saíram da lista porque já existem na `develop`.
 
-**Total de features no roadmap:** 210 (numeração até o 215; faltam os números 4, 7, 85, 93 e 142, que não existem ou foram fundidos em outros itens)
-**Features concluídas:** 191 (contagem de 26/12/2026: linhas riscadas)
+**Total de features no roadmap:** 211 (numeração até o 216; faltam os números 4, 7, 85, 93 e 142, que não existem ou foram fundidos em outros itens)
+**Features concluídas:** 192 (contagem de 26/12/2026, build 162: linhas riscadas)
 
 | # | Funcionalidade | Esforço | Observações |
 |---|---|---|---|
@@ -231,8 +231,8 @@ A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23
 | 212 | ~~Transcrição de áudio no aparelho (Whisper)~~ | **feito (build 161, 26/12/2026; testado nos simuladores)** | Botão "Transcrever" no balão e no menu, modelos Leve e Preciso baixados em Anexos, tudo local. Falta medir threads no iPhone e comparar com a transcrição da Apple. Ver `docs/implementacao-transcricao-audio-ios.md`. |
 | 213 | ~~Velocidade do áudio: 1x, 1,5x e 2x~~ | **feito (build 161, 26/12/2026; testado nos simuladores)** | Pílula ao lado da duração no áudio iniciado; a escolha vale só para aquele áudio, em memória (até o 161 era geral). Mudança nº 31 do fork do ExyteChat. |
 | 214 | ~~Tipo de chamada em folha que sobe de baixo (iOS 26+)~~ | **feito (build 161, 26/12/2026; testado nos simuladores)** | `CallTypeSheet`, no iPhone; iOS 18, iPad e Mac seguem com o diálogo do sistema. |
-| 215 | ~~Linha do andamento no áudio, com bolinha que se arrasta~~ | **feito (próximo build, 26/12/2026)** | Mudança nº 32 do fork do ExyteChat. |
-| 216 | Exportar e importar figurinhas em ZIP, compatível com o Android | **implementado (próximo build, 26/12/2026)**; testado pela Isadora no `.dev` | `StickerArchive.swift`; formato `isacloud-stickers` v1. |
+| 215 | ~~Linha do andamento no áudio, com bolinha que se arrasta~~ | **feito (build 162, 26/12/2026)** | Mudança nº 32 do fork do ExyteChat. |
+| 216 | ~~Exportar e importar figurinhas em ZIP, compatível com o Android~~ | **feito (build 162, 26/12/2026; testado pela Isadora no `.dev`)** | `StickerArchive.swift`; formato `isacloud-stickers` v1. |
 
 ## Aguardando o Monal
 

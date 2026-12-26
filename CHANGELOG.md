@@ -2,7 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 162) — 26/12/2026
+
+Enviado ao TestFlight às 17:01 e instalado no `.dev` do iPhone. Branches `feature/linha-do-audio`, `feature/figurinhas-indice` e `feature/figurinhas-zip`, mescladas direto na `isaCloud`. Fork do ExyteChat na revisão `3733a3e`. Testado nos simuladores iOS 18.6 e 27.0.
 
 ### Novidades
 - **Linha do andamento no áudio.** O balão ganhou uma linha com uma bolinha que anda junto com a reprodução, em qualquer velocidade. Com o áudio iniciado, dá para arrastar a bolinha ou tocar num ponto da linha. O ExyteChat só desenhava a onda sonora, que o app nunca preenche, e o espaço ficava vazio. Fork do ExyteChat na revisão `3733a3e`.
