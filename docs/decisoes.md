@@ -1412,3 +1412,12 @@ Guia e decisões comuns com o Android: `docs/implementacao-transcricao-audio-ios
 - **No iOS 26 em diante o `actionSheet` do sistema no iPhone vira um balão preso à origem.** A pedido da Isadora, a escolha entre áudio e vídeo volta a subir de baixo, com a `CallTypeSheet` (`AVCallUI.swift`), aberta por `callContact:withUIKitSender:`. A altura é a do conteúdo medido.
 - **iOS 18, iPad e Mac ficam com o `UIAlertController`**, que lá já aparece bem.
 - Os outros diálogos desse tipo no app (`actionSheet` e `confirmationDialog`) não mudaram.
+
+## Exportar e importar figurinhas em ZIP (26/12/2026)
+
+- **Mesmo formato do Android (`isacloud-stickers` v1)**, confirmado como fechado pela Isadora. Datas em milissegundos UTC, imagens com os bytes originais.
+- **Leitor de ZIP próprio, sem dependência nova.** Lê pelo diretório central, porque ZIPs do Android podem ter os tamanhos só no fim de cada entrada. Um arquivo com qualquer entrada a mais é recusado, como no Android: descompactar e compactar de novo no Mac costuma invalidar o arquivo.
+- **Figurinha repetida:** fica a que já está na biblioteca, sem mudar favorito nem datas.
+- **Conta supervisionada pode importar**, porque criar figurinha com foto já é permitido.
+- **Nome do arquivo com data e hora** (`isacloud-figurinhas-AAAAMMDD-HHMM.zip`), como o Android faz.
+- **O ZIP não tem senha**, e a tela de exportar avisa.

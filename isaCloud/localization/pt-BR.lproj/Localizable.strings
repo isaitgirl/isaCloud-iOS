@@ -838,3 +838,34 @@
 /* isaCloud: sheet de tipo de chamada no iPhone (AVCallUI, CallTypeSheet) */
 "What call do you want to place?" = "Que tipo de chamada você quer fazer?";
 "Audio" = "Áudio";
+
+/* isaCloud: exportar e importar figurinhas (StickerTransferView) */
+"Export stickers…" = "Exportar figurinhas…";
+"Import stickers…" = "Importar figurinhas…";
+"Export stickers" = "Exportar figurinhas";
+"Import stickers" = "Importar figurinhas";
+"This file has no password: anyone who gets it can see the stickers." = "Este arquivo não tem senha: quem o receber consegue ver as figurinhas.";
+"Selected: %lld" = "Selecionadas: %lld";
+"Deselect all" = "Desmarcar tudo";
+"Export (%lld)" = "Exportar (%lld)";
+"Import (%lld)" = "Importar (%lld)";
+"Reading file…" = "Lendo o arquivo…";
+"Exporting stickers…" = "Exportando figurinhas…";
+"Importing stickers…" = "Importando figurinhas…";
+"Invalid stickers in this file, which will be left out: %lld" = "Figurinhas inválidas neste arquivo, que ficarão de fora: %lld";
+"This file has no valid stickers." = "Este arquivo não tem figurinhas válidas.";
+"Choose a file" = "Escolher arquivo";
+"Choose another file" = "Escolher outro arquivo";
+"This is not a sticker file, or it is damaged." = "Este arquivo não é de figurinhas ou está danificado.";
+"Could not read the selected file." = "Não foi possível ler o arquivo escolhido.";
+"Could not import the stickers." = "Não foi possível importar as figurinhas.";
+"Could not export the stickers." = "Não foi possível exportar as figurinhas.";
+"Stickers exported" = "Figurinhas exportadas";
+"Exported: %lld" = "Exportadas: %lld";
+"Skipped: %lld" = "Ignoradas: %lld";
+"Stickers imported" = "Figurinhas importadas";
+"Imported: %lld" = "Importadas: %lld";
+"Already in library: %lld" = "Já na biblioteca: %lld";
+"Invalid: %lld" = "Inválidas: %lld";
+"Sticker %lld" = "Figurinha %lld";
+"More" = "Mais";

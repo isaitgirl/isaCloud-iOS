@@ -232,6 +232,7 @@ A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23
 | 213 | ~~Velocidade do áudio: 1x, 1,5x e 2x~~ | **feito (build 161, 26/12/2026; testado nos simuladores)** | Pílula ao lado da duração no áudio iniciado; a escolha vale só para aquele áudio, em memória (até o 161 era geral). Mudança nº 31 do fork do ExyteChat. |
 | 214 | ~~Tipo de chamada em folha que sobe de baixo (iOS 26+)~~ | **feito (build 161, 26/12/2026; testado nos simuladores)** | `CallTypeSheet`, no iPhone; iOS 18, iPad e Mac seguem com o diálogo do sistema. |
 | 215 | ~~Linha do andamento no áudio, com bolinha que se arrasta~~ | **feito (próximo build, 26/12/2026)** | Mudança nº 32 do fork do ExyteChat. |
+| 216 | Exportar e importar figurinhas em ZIP, compatível com o Android | **implementado (próximo build, 26/12/2026)**; testado pela Isadora no `.dev` | `StickerArchive.swift`; formato `isacloud-stickers` v1. |
 
 ## Aguardando o Monal
 

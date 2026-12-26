@@ -49,7 +49,8 @@ A figurinha precisa continuar sem balão depois de reabrir o app e quando chega 
 - **Índice (iOS):** lista de `{id, created, lastUsed, favorite, sha256}`. `created` e `lastUsed` são datas, e o `JSONEncoder` padrão do iOS grava segundos desde 2001. Se um dia o índice for sincronizado entre plataformas, mudar para ISO 8601.
 - **Sem duplicata:** o `sha256` do PNG impede salvar a mesma figurinha duas vezes. Salvar uma figurinha recebida que já está na biblioteca devolve a existente e conta como "salva".
 - **Ordem em "Todas":** `lastUsed` decrescente, depois `created`. Enviar atualiza o `lastUsed`.
-- **Robustez:** índice corrompido recomeça vazio, sem travar. Arquivo ausente sai do índice. O índice é gravado de forma atômica.
+- **Robustez:** no iOS, índice ilegível nunca é sobrescrito, e o danificado vira `index.json.corrupt` e é refeito pelas imagens. Arquivo ausente sai do índice. O índice é gravado de forma atômica.
+- **Levar para outro aparelho:** exportar e importar em ZIP, formato `isacloud-stickers` v1, igual no Android e no iOS (contrato em `docs/analise-backup-exportacao-figurinhas.md` do repositório Android).
 - **Sincronizar entre aparelhos ou com o iOS:** ficou fora do MVP. Se vier, a ideia é um pacote pessoal em PEP (nó `urn:xmpp:stickers:0` da XEP-0449) ou um nó do isaCloud, como foi feito com os arquivados.
 
 ## 5. Telas e comportamento (decisões da Isadora)

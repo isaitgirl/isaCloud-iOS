@@ -15,6 +15,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 ### Novidades
 - 🎚️ Agora você vê o áudio andar! Uma bolinha percorre a linha enquanto toca, e é só arrastar para ouvir de novo aquele pedacinho.
 - ⏩ Cada áudio no seu ritmo: a velocidade que você escolhe vale só para aquele áudio, e os outros continuam no tempo normal.
+- 🎁 Suas figurinhas agora viajam com você! Guarde todas num arquivo e leve para outro iPhone ou para o Android, com as favoritas e tudo.
 
 ### Correções
 - 🧸 Suas figurinhas estão ainda mais bem guardadas, sempre prontas para a próxima conversa.
