@@ -2,9 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 161) — 26/12/2026
 
-Fork do ExyteChat na revisão `0d849a0`. Testado nos simuladores iOS 18.6 e 27.0 e instalado no `.dev` do iPhone.
+Enviado ao TestFlight às 15:28 e instalado no `.dev` do iPhone. Branch `feature/transcricao-audio`, mesclada direto na `isaCloud`. Fork do ExyteChat na revisão `0d849a0`. Testado nos simuladores iOS 18.6 e 27.0.
 
 ### Novidades
 - **Transcrição de áudio no aparelho (Whisper).** Botão "Transcrever" no rodapé do balão de áudio e no menu da mensagem, com porcentagem, "Cancelar", texto completo no balão (rótulo "Transcrição no aparelho" e tempo gasto) e "Copiar transcrição". O áudio não sai do aparelho e nada muda no XMPP. Motor: whisper.cpp v. `c331e9ca` só em CPU, em `whisper/`, compilado por `scripts/build-whisper-ios.sh` e ligado só ao app (extensões e `monalxmpp` ficam sem ele).

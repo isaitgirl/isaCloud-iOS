@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "build": 161,
+      "date": "26/12/2026",
+      "sections": [
+        {
+          "title": "Novidades",
+          "items": [
+            "🎙️ Não dá para ouvir agora? Toque em \"Transcrever\" e leia o áudio! Tudo acontece no seu aparelho, e o áudio não vai para lugar nenhum.",
+            "⏩ Áudio comprido? Acelere! Toque no \"1x\" ao lado do tempo para ouvir em 1,5x ou 2x. O app lembra a sua velocidade preferida.",
+            "📞 Ligar ficou mais bonito: a escolha entre áudio e vídeo agora sobe de baixo, pertinho do dedo, e toda em português.",
+            "📥 Você escolhe o modelo: um leve e rapidinho ou um mais caprichado. É só baixar uma vez, em Ajustes → Configurações Gerais → Anexos."
+          ]
+        }
+      ]
+    },
+    {
       "build": 160,
       "date": "24/12/2026",
       "sections": [

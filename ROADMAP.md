@@ -4,8 +4,8 @@ Todas as funcionalidades do isaCloud numa tabela só: o que está **feito** (ris
 
 A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23/10/2026 sobre a `develop` (Monal 7), base atual do fork. As reações (XEP-0444), que eram o item mais trabalhoso, saíram da lista porque já existem na `develop`.
 
-**Total de features no roadmap:** 198 (numeração até o 203; faltam os números 4, 7, 85, 93 e 142, que não existem ou foram fundidos em outros itens)
-**Features concluídas:** 164 (contagem de 21/11/2026, build 123: linhas riscadas)
+**Total de features no roadmap:** 209 (numeração até o 214; faltam os números 4, 7, 85, 93 e 142, que não existem ou foram fundidos em outros itens)
+**Features concluídas:** 190 (contagem de 26/12/2026, build 161: linhas riscadas)
 
 | # | Funcionalidade | Esforço | Observações |
 |---|---|---|---|
@@ -228,9 +228,9 @@ A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23
 | 209 | ~~Círculos: copiar de novo o link do convite pendente, descrição do convite, data de criação e marca de supervisionada~~ | **feito (build 152, 14/12/2026; PR 125)** | Depende das features `#invite-link` e `#invite-label` do servidor; `ISACLOUD_DISCO_GENERATION` 3. |
 | 210 | Amigos do fediverso: vincular o endereço e encontrar os mútuos que estão no isaCloud | **no build 157 (22/12/2026), em validação** | Servidor em produção e Android validado. Contrato em `docs/contrato-fediverso.md`. Falta: teste com conta real no iPhone e teste das contas supervisionadas. |
 | 211 | Logs para suporte: log longo ligado, logs de uma vez para a equipe e aparelhos OMEMO na tela sempre visível | **feito em 24/12/2026 (build 160)**; tela testada no `.dev` | Logs e diagnóstico em Ajustes → Sobre; opções avançadas com 17 toques; redação do log longo; `.tar.gz` com envio cifrado para reports@; decisão em `docs/decisoes.md` (24/12/2026). |
-| 212 | ~~Transcrição de áudio no aparelho (Whisper)~~ | **feito (próximo build, 26/12/2026; testado nos simuladores)** | Botão "Transcrever" no balão e no menu, modelos Leve e Preciso baixados em Anexos, tudo local. Falta medir threads no iPhone e comparar com a transcrição da Apple. Ver `docs/implementacao-transcricao-audio-ios.md`. |
-| 213 | ~~Velocidade do áudio: 1x, 1,5x e 2x~~ | **feito (próximo build, 26/12/2026; testado nos simuladores)** | Pílula ao lado da duração no áudio iniciado; a escolha é lembrada. Mudança nº 31 do fork do ExyteChat. |
-| 214 | ~~Tipo de chamada em folha que sobe de baixo (iOS 26+)~~ | **feito (próximo build, 26/12/2026; testado nos simuladores)** | `CallTypeSheet`, no iPhone; iOS 18, iPad e Mac seguem com o diálogo do sistema. |
+| 212 | ~~Transcrição de áudio no aparelho (Whisper)~~ | **feito (build 161, 26/12/2026; testado nos simuladores)** | Botão "Transcrever" no balão e no menu, modelos Leve e Preciso baixados em Anexos, tudo local. Falta medir threads no iPhone e comparar com a transcrição da Apple. Ver `docs/implementacao-transcricao-audio-ios.md`. |
+| 213 | ~~Velocidade do áudio: 1x, 1,5x e 2x~~ | **feito (build 161, 26/12/2026; testado nos simuladores)** | Pílula ao lado da duração no áudio iniciado; a escolha é lembrada. Mudança nº 31 do fork do ExyteChat. |
+| 214 | ~~Tipo de chamada em folha que sobe de baixo (iOS 26+)~~ | **feito (build 161, 26/12/2026; testado nos simuladores)** | `CallTypeSheet`, no iPhone; iOS 18, iPad e Mac seguem com o diálogo do sistema. |
 
 ## Aguardando o Monal
 
