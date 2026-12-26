@@ -2,6 +2,22 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
+## Próximo build
+
+Fork do ExyteChat na revisão `0d849a0`. Testado nos simuladores iOS 18.6 e 27.0 e instalado no `.dev` do iPhone.
+
+### Novidades
+- **Transcrição de áudio no aparelho (Whisper).** Botão "Transcrever" no rodapé do balão de áudio e no menu da mensagem, com porcentagem, "Cancelar", texto completo no balão (rótulo "Transcrição no aparelho" e tempo gasto) e "Copiar transcrição". O áudio não sai do aparelho e nada muda no XMPP. Motor: whisper.cpp v. `c331e9ca` só em CPU, em `whisper/`, compilado por `scripts/build-whisper-ios.sh` e ligado só ao app (extensões e `monalxmpp` ficam sem ele).
+- **Modelos em Ajustes → Configurações Gerais → Anexos.** Leve (57 MB) e Preciso (181 MB), baixados sob demanda numa `URLSession` de segundo plano própria, com conferência de tamanho e SHA-256, fora do backup. O download termina mesmo com o app encerrado pelo sistema.
+- **Velocidade do áudio: 1x, 1,5x e 2x.** Pílula ao lado da duração, no áudio que está tocando ou pausado no meio; o tom da voz não muda e a escolha vale para os próximos áudios, também depois de fechar o app. Ao pausar, o balão guarda o tempo restante e a barra (antes voltava ao começo, embora o áudio continuasse de onde parou). Tudo no fork.
+- **Tipo de chamada numa folha que sobe de baixo (iPhone, iOS 26+).** O `UIAlertController` virava um balão preso ao topo; agora é a `CallTypeSheet`, com ícones de telefone e câmera. iOS 18, iPad e Mac seguem com o diálogo do sistema.
+- **Tradução:** "What call do you want to place?" ganhou pt-BR no override do isaCloud (o do Monal estava em inglês).
+- **Banco:** tabela `isacloud_transcription` (passo 16 da escada `isacloud_dbversion`), apagada junto com a mensagem, a retração ou a conta, e que acompanha a troca de id do canal leve.
+- **Segundo plano:** uma transcrição por vez. No congelamento o motor para, e a transcrição recomeça sozinha na volta; nada é gravado no banco com o app em segundo plano.
+
+### Testes
+- `TranscriptionTests` e `TranscriptionFileTests` (app), `AudioTranscriptionTests` e `AudioSpeedTests` (fork).
+
 ## 0.0.1 (build 160) — 24/12/2026
 
 Enviado ao TestFlight às 11:04 e instalado no `.dev` do iPhone. Branch `feature/logs-para-suporte`, mesclada direto na `isaCloud`; a correção do C53 entrou direto na `isaCloud`.

@@ -58,6 +58,8 @@ if [[ -f "$KLIPY_KEY_FILE" ]]; then
     KLIPY_API_KEY="$(tr -d '[:space:]' < "$KLIPY_KEY_FILE")"
 fi
 
+# isaCloud: builds the whisper.cpp xcframework when needed (skips it if it is up to date)
+"$REPO_ROOT/scripts/build-whisper-ios.sh"
 cd "$REPO_ROOT/Monal"
 xcodebuild -quiet \
     -workspace Monal.xcworkspace \

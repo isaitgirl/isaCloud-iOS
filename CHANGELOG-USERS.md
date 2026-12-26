@@ -10,6 +10,14 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 - Nada de texto sério ou técnico: sem jargão (OMEMO, SASL, WAL, 0xdead10cc, background task, thread), sem número de crash (C20), sem "passamos a registrar…". Detalhe técnico fica no [CHANGELOG.md](CHANGELOG.md).
 - Se a correção for interna e a pessoa não percebe, escreva algo leve como "🛠️ Mais estabilidade por dentro, para o app ficar redondinho."
 
+## Próximo build
+
+### Novidades
+- 🎙️ Não dá para ouvir agora? Toque em "Transcrever" e leia o áudio! Tudo acontece no seu aparelho, e o áudio não vai para lugar nenhum.
+- ⏩ Áudio comprido? Acelere! Toque no "1x" ao lado do tempo para ouvir em 1,5x ou 2x. O app lembra a sua velocidade preferida.
+- 📞 Ligar ficou mais bonito: a escolha entre áudio e vídeo agora sobe de baixo, pertinho do dedo, e toda em português.
+- 📥 Você escolhe o modelo: um leve e rapidinho ou um mais caprichado. É só baixar uma vez, em Ajustes → Configurações Gerais → Anexos.
+
 ## Build 160 · 24/12/2026
 
 ### Novidades

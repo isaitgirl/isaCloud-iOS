@@ -802,6 +802,9 @@ struct AttachmentSettings: View {
             }
 #endif
 
+            //isaCloud: on-device transcription of audio messages (see TranscriptionUI.swift); always shown, before the GIFs
+            TranscriptionSettingsSection()
+
             //isaCloud: the GIF section only shows when the build has more than one GIF provider key
             //isaCloud supervision: the GIF provider and its key are hidden when every enabled account is supervised (see IsaCloudSupervision.swift)
             if GifKeys.fromBundle(Bundle.main.infoDictionary).available.count >= 2 && !IsaCloudSupervision.allEnabledSupervised() {

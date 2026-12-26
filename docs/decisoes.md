@@ -1378,3 +1378,30 @@ Histórico da regressão, como reconhecer no log e como evitar: `docs/regressoes
 - **Log:** os pedidos da feature entram só com o nome do elemento, porque o log pode ser exportado. Etapas, tempos e respostas da instância (domínio e código HTTP) entram, para descobrir bloqueios. Limite aceito: se o começo do elemento vier partido entre dois blocos da rede, o log dos bytes recebidos pode guardar um pedaço dele.
 - **Sair da tela durante a carga:** a leitura termina em segundo plano, e o token é revogado do mesmo jeito.
 - **Descartado:** push silencioso para confirmar em segundo plano (a Apple não garante a entrega) e aviso de "amigo encontrado", que podem vir depois.
+
+## Transcrição de áudio no aparelho (26/12/2026)
+
+Guia e decisões comuns com o Android: `docs/implementacao-transcricao-audio-ios.md`.
+
+- **Motor só no app:** `WhisperEngine`, `TranscriptionDecoder` e os managers ficam no target `Monal`. No `monalxmpp` entram só as regras e o banco, porque as extensões carregam esse framework e têm pouca memória.
+- **CPU, até `armv8.2-a+fp16`:** o iPhone XR (A12) não tem `dotprod` nem `i8mm`. O script de build falha se a biblioteca do aparelho tiver essas instruções. Sem `module.modulemap` na xcframework: ele colide com o do Rust ("Multiple commands produce").
+- **Ogg/Opus pelo AVFoundation:** o iOS lê o áudio do Android sem biblioteca extra. `AVAudioFile.read` lança erro no fim do arquivo, então a leitura para pela posição.
+- **`TranscriptionModelManager` nasce na abertura do app** (`didFinishLaunching`): um download que terminou com o app fechado só é entregue quando a sessão existe. A limpeza de sobras vem antes de criar a sessão, para não apagar o arquivo que está chegando.
+- **Congelamento (família `0xdead10cc`):** o aviso `kMonalWillBeFreezed` é tratado na hora, na thread principal; adiar um ciclo faria o motor parar só na volta. A transcrição recomeça do zero, porque o whisper.cpp não guarda o meio do caminho. Gravação no banco só com o app ativo.
+- **Balão:** a porcentagem muda no mesmo objeto; a troca de estado cria um objeto novo com `triggerRedraw`, como na figurinha.
+- **Botão discreto e modelo só em Anexos (pedido da Isadora, 26/12/2026):** "Transcrever" usa a fonte da hora, peso médio em vez de negrito. Sem modelo, o toque só abre um aviso com o caminho (menu principal → Configurações Gerais → Anexos); a escolha e o download ficam num lugar só. Vale propor o mesmo ao Android.
+- **Memória medida no simulador:** cerca de 770 MB no processo inteiro com o modelo Preciso, devolvidos ao terminar. Falta medir no aparelho.
+- **Em aberto:** número de threads no iPhone (hoje até 4) e comparação com a transcrição da Apple.
+- **Limite conhecido:** no iOS 18, um `.oga` **enviado** pelo app Arquivos sai sem tipo e aparece como arquivo comum, sem "Transcrever". Já era assim. Os áudios do Android chegam como `audio/ogg` e funcionam.
+
+## Velocidade do áudio (26/12/2026)
+
+- **1x, 1,5x e 2x numa pílula que alterna a cada toque**, visível só no áudio tocando ou pausado no meio, para não encher a conversa de botões. A última escolha vale para todos os áudios.
+- **O tempo restante é o do áudio**, não o do relógio: em 2x a contagem anda duas vezes mais rápido.
+- Entrou na branch da transcrição a pedido da Isadora, para testar tudo junto no iPhone. Detalhes em `docs/exytechat-fork.md`, nº 31.
+
+## Tipo de chamada em folha própria (26/12/2026)
+
+- **No iOS 26 em diante o `actionSheet` do sistema no iPhone vira um balão preso à origem.** A pedido da Isadora, a escolha entre áudio e vídeo volta a subir de baixo, com a `CallTypeSheet` (`AVCallUI.swift`), aberta por `callContact:withUIKitSender:`. A altura é a do conteúdo medido.
+- **iOS 18, iPad e Mac ficam com o `UIAlertController`**, que lá já aparece bem.
+- Os outros diálogos desse tipo no app (`actionSheet` e `confirmationDialog`) não mudaram.

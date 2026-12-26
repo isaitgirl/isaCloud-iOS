@@ -789,3 +789,51 @@
 "Only this iPhone stays in the list. The other devices you still use come back by themselves when they connect, but may not be able to read what is sent in the meantime. Open each of them soon after." = "Só este iPhone continua na lista. Os outros aparelhos que você ainda usa voltam sozinhos quando conectarem, mas podem não conseguir ler o que for enviado nesse meio-tempo. Abra cada um deles logo depois.";
 "Only this device" = "Só este aparelho";
 "Connect this account first" = "Conecte esta conta primeiro";
+
+/* isaCloud: transcrição de áudio no aparelho (docs/implementacao-transcricao-audio-ios.md, §2.9) */
+"Transcribe" = "Transcrever";
+"Transcribing… %d%%" = "Transcrevendo… %d%%";
+"“%@”" = "“%@”";
+"“%@” (%@)" = "“%@” (%@)";
+"On-device transcription" = "Transcrição no aparelho";
+"On-device audio transcription" = "Transcrição de áudio (no aparelho)";
+"Could not transcribe this audio." = "Não foi possível transcrever este áudio.";
+"No speech could be detected in this audio." = "Não foi possível detectar fala neste áudio.";
+"Audio too long to transcribe." = "Áudio muito longo para transcrever.";
+"Could not read this audio." = "Não foi possível ler este áudio.";
+"Could not load the model." = "Não foi possível carregar o modelo.";
+"Transcription cancelled." = "Transcrição cancelada.";
+"Light" = "Leve";
+"Accurate" = "Preciso";
+"Light model" = "Modelo leve";
+"Accurate model" = "Modelo preciso";
+"Remove downloaded models" = "Remover modelos baixados";
+"Remove downloaded models?" = "Remover os modelos baixados?";
+"Transcriptions already saved stay on this device, but you will need to download a model again to transcribe other audios." = "As transcrições já salvas continuam neste aparelho, mas será preciso baixar um modelo de novo para transcrever outros áudios.";
+"Audio is transcribed on this device and is not sent to any server. Whisper models (MIT)." = "O áudio é transcrito neste aparelho e não é enviado para servidores. Modelos Whisper (MIT).";
+"Tap to download (%@)" = "Toque para baixar (%@)";
+"Downloading… %d%%" = "Baixando… %d%%";
+"Downloaded — tap to use" = "Baixado — toque para usar";
+"In use" = "Em uso";
+"Download failed — tap to try again" = "Falha no download — toque para tentar de novo";
+"Download %@ model?" = "Baixar o modelo %@?";
+"The download is about %@ and is stored only on this device. Mobile data may be used." = "O download tem cerca de %@ e será guardado só neste aparelho. Pode usar dados móveis.";
+"Download" = "Baixar";
+"Cancel download?" = "Cancelar o download?";
+"Cancel download" = "Cancelar download";
+"The partial download will be discarded." = "O download parcial será descartado.";
+"Keep downloading" = "Continuar baixando";
+"Not enough free space for the model." = "Não há espaço livre suficiente para o modelo.";
+"There is already a transcription in progress. Wait for it to finish." = "Já existe uma transcrição em andamento. Aguarde terminar.";
+"Transcription copied" = "Transcrição copiada";
+"Copy transcription" = "Copiar transcrição";
+"Cancel transcription" = "Cancelar transcrição";
+"To turn on this feature, go to the main menu → General Settings → Attachments and download a model. The audio is processed only on this device." = "Para habilitar este recurso, vá no menu principal → Configurações Gerais → Anexos e baixe um modelo. O áudio é processado só neste aparelho.";
+"Whisper license (MIT)" = "Licença do Whisper (MIT)";
+
+/* isaCloud: velocidade de reprodução do áudio no balão (ExyteChat, RecordWaveform) */
+"Playback speed" = "Velocidade de reprodução";
+
+/* isaCloud: sheet de tipo de chamada no iPhone (AVCallUI, CallTypeSheet) */
+"What call do you want to place?" = "Que tipo de chamada você quer fazer?";
+"Audio" = "Áudio";

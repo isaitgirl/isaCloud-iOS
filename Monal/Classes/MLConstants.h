@@ -41,6 +41,7 @@ static const DDLogLevel ddLogLevel = LOG_LEVEL_STDOUT;
     #define kBackgroundProcessingTask @"im.monal.alpha.process"
     #define kBackgroundRefreshingTask @"im.monal.alpha.refresh"
     #define kBackgroundURLSessionIdentifier @"im.monal.alpha.backgroundHttpFetch"
+    #define kIsaCloudTranscriptionURLSessionIdentifier @"im.monal.alpha.transcriptionModels"
 #else
     //isaCloud: own identifiers, so isaCloud and Monal can be installed side by side
     //the app group follows the ISACLOUD_BUNDLE_ID build setting (Info.plist key IsaCloudAppGroup), e.g. for the .dev build
@@ -50,6 +51,7 @@ static const DDLogLevel ddLogLevel = LOG_LEVEL_STDOUT;
     #define kBackgroundProcessingTask @"br.com.isacloud.messenger.process"
     #define kBackgroundRefreshingTask @"br.com.isacloud.messenger.refresh"
     #define kBackgroundURLSessionIdentifier @"br.com.isacloud.messenger.backgroundHttpFetch"
+    #define kIsaCloudTranscriptionURLSessionIdentifier @"br.com.isacloud.messenger.transcriptionModels"
 #endif
 
 #define kMonalKeychainName @"Monal"

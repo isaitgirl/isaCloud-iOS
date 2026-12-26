@@ -58,6 +58,8 @@ fi
 
 # 2. fresh derived data and archive
 rm -rf "$DERIVED_DATA" "$ARCHIVE"
+# isaCloud: builds the whisper.cpp xcframework when needed (skips it if it is up to date)
+"$REPO_ROOT/scripts/build-whisper-ios.sh"
 cd "$REPO_ROOT/Monal"
 xcodebuild archive \
     -workspace Monal.xcworkspace \

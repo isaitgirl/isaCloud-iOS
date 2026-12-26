@@ -228,6 +228,9 @@ A avaliação original foi feita sobre o Monal 6.x (19/10/2026) e revisada em 23
 | 209 | ~~Círculos: copiar de novo o link do convite pendente, descrição do convite, data de criação e marca de supervisionada~~ | **feito (build 152, 14/12/2026; PR 125)** | Depende das features `#invite-link` e `#invite-label` do servidor; `ISACLOUD_DISCO_GENERATION` 3. |
 | 210 | Amigos do fediverso: vincular o endereço e encontrar os mútuos que estão no isaCloud | **no build 157 (22/12/2026), em validação** | Servidor em produção e Android validado. Contrato em `docs/contrato-fediverso.md`. Falta: teste com conta real no iPhone e teste das contas supervisionadas. |
 | 211 | Logs para suporte: log longo ligado, logs de uma vez para a equipe e aparelhos OMEMO na tela sempre visível | **feito em 24/12/2026 (build 160)**; tela testada no `.dev` | Logs e diagnóstico em Ajustes → Sobre; opções avançadas com 17 toques; redação do log longo; `.tar.gz` com envio cifrado para reports@; decisão em `docs/decisoes.md` (24/12/2026). |
+| 212 | ~~Transcrição de áudio no aparelho (Whisper)~~ | **feito (próximo build, 26/12/2026; testado nos simuladores)** | Botão "Transcrever" no balão e no menu, modelos Leve e Preciso baixados em Anexos, tudo local. Falta medir threads no iPhone e comparar com a transcrição da Apple. Ver `docs/implementacao-transcricao-audio-ios.md`. |
+| 213 | ~~Velocidade do áudio: 1x, 1,5x e 2x~~ | **feito (próximo build, 26/12/2026; testado nos simuladores)** | Pílula ao lado da duração no áudio iniciado; a escolha é lembrada. Mudança nº 31 do fork do ExyteChat. |
+| 214 | ~~Tipo de chamada em folha que sobe de baixo (iOS 26+)~~ | **feito (próximo build, 26/12/2026; testado nos simuladores)** | `CallTypeSheet`, no iPhone; iOS 18, iPad e Mac seguem com o diálogo do sistema. |
 
 ## Aguardando o Monal
 

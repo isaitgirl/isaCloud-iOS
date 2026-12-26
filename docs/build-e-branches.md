@@ -102,6 +102,10 @@ git push origin --delete fix/nome-da-correcao
 - **Resolver (do zero):** `rust/build-rust.sh`. Precisa do `rustup`, da toolchain `nightly` com `rust-src` e do `swift-bridge-cli` (`cargo install swift-bridge-cli`). Compila várias plataformas, inclusive o Mac Catalyst, e demora; só vale a pena se o código Rust (`rust/*`) mudou ou se não houver outra cópia. No dia a dia, copie.
 - **Quando regerar:** só ao mudar o código Rust. Mudança em Swift/Objective-C não pede.
 
+### `whisper.xcframework` ausente (transcrição de áudio)
+- **Causa:** `whisper/build/` é gerado por `scripts/build-whisper-ios.sh` e fica no `.gitignore`. Os scripts do TestFlight e do `.dev` já o chamam; no Xcode ou num `xcodebuild` avulso, rode antes.
+- **Resolver:** `scripts/build-whisper-ios.sh` (precisa do `cmake`; pula se estiver em dia, `--force` recompila). Em worktree nova, dá para copiar `whisper/build`.
+
 ### `Package.resolved` (pacotes Swift)
 - O arquivo é `Monal/Monal.xcworkspace/xcshareddata/swiftpm/Package.resolved`. Está no `.gitignore`, mas **é versionado**: alterações aparecem no `git status`; se o `git add` recusar, use `git add -f`.
 - Ele fixa a revisão (SHA) de cada pacote, em especial do fork `isaitgirl/ExyteChat` e do `isaitgirl/sqlite3-package`. **Sem atualizar a revisão, o TestFlight compila a versão antiga da biblioteca.**

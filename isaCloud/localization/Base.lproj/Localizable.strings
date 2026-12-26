@@ -13,3 +13,50 @@
 "See" = "See";
 "This is the link to access your new conference:\n%@" = "This is the link to access your new conference:\n%@";
 "Could not create the conference. Please try again." = "Could not create the conference. Please try again.";
+
+/* isaCloud: transcrição de áudio no aparelho (docs/implementacao-transcricao-audio-ios.md, §2.9) */
+"Transcribe" = "Transcribe";
+"Transcribing… %d%%" = "Transcribing… %d%%";
+"“%@”" = "“%@”";
+"“%@” (%@)" = "“%@” (%@)";
+"On-device transcription" = "On-device transcription";
+"On-device audio transcription" = "On-device audio transcription";
+"Could not transcribe this audio." = "Could not transcribe this audio.";
+"No speech could be detected in this audio." = "No speech could be detected in this audio.";
+"Audio too long to transcribe." = "Audio too long to transcribe.";
+"Could not read this audio." = "Could not read this audio.";
+"Could not load the model." = "Could not load the model.";
+"Transcription cancelled." = "Transcription cancelled.";
+"Light" = "Light";
+"Accurate" = "Accurate";
+"Light model" = "Light model";
+"Accurate model" = "Accurate model";
+"Remove downloaded models" = "Remove downloaded models";
+"Remove downloaded models?" = "Remove downloaded models?";
+"Transcriptions already saved stay on this device, but you will need to download a model again to transcribe other audios." = "Transcriptions already saved stay on this device, but you will need to download a model again to transcribe other audios.";
+"Audio is transcribed on this device and is not sent to any server. Whisper models (MIT)." = "Audio is transcribed on this device and is not sent to any server. Whisper models (MIT).";
+"Tap to download (%@)" = "Tap to download (%@)";
+"Downloading… %d%%" = "Downloading… %d%%";
+"Downloaded — tap to use" = "Downloaded — tap to use";
+"In use" = "In use";
+"Download failed — tap to try again" = "Download failed — tap to try again";
+"Download %@ model?" = "Download %@ model?";
+"The download is about %@ and is stored only on this device. Mobile data may be used." = "The download is about %@ and is stored only on this device. Mobile data may be used.";
+"Download" = "Download";
+"Cancel download?" = "Cancel download?";
+"Cancel download" = "Cancel download";
+"The partial download will be discarded." = "The partial download will be discarded.";
+"Keep downloading" = "Keep downloading";
+"Not enough free space for the model." = "Not enough free space for the model.";
+"There is already a transcription in progress. Wait for it to finish." = "There is already a transcription in progress. Wait for it to finish.";
+"Transcription copied" = "Transcription copied";
+"Copy transcription" = "Copy transcription";
+"Cancel transcription" = "Cancel transcription";
+"To turn on this feature, go to the main menu → General Settings → Attachments and download a model. The audio is processed only on this device." = "To turn on this feature, go to the main menu → General Settings → Attachments and download a model. The audio is processed only on this device.";
+"Whisper license (MIT)" = "Whisper license (MIT)";
+
+/* isaCloud: velocidade de reprodução do áudio no balão (ExyteChat, RecordWaveform) */
+"Playback speed" = "Playback speed";
+
+/* isaCloud: sheet de tipo de chamada no iPhone (AVCallUI, CallTypeSheet) */
+"Audio" = "Audio";
