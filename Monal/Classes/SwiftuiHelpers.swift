@@ -1112,6 +1112,21 @@ class SwiftuiInterface : NSObject {
         return host
     }
     
+    // isaCloud: the call type sheet (iPhone, iOS 26+); the detent is as high as the content at the width of the screen, without the bottom safe area
+    @objc(makeCallTypeSheetWithChoose:cancel:)
+    func makeCallTypeSheet(choose: @escaping (UInt) -> Void, cancel: @escaping () -> Void) -> UIViewController {
+        let width = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.screen.bounds.width ?? 390
+        let measurer = UIHostingController(rootView: CallTypeSheetBody(disabled: false, audio: {}, video: {}, cancel: {}))
+        let contentHeight = measurer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        let host = UIHostingController(rootView: AnyView(CallTypeSheet(choose: { callType in choose(callType.rawValue) }, cancel: cancel)))
+        host.modalPresentationStyle = .pageSheet
+        if let sheet = host.sheetPresentationController {
+            sheet.prefersGrabberVisible = true
+            sheet.detents = [.custom(identifier: .init("callType")) { context in min(contentHeight, context.maximumDetentValue) }]
+        }
+        return host
+    }
+    
     @objc(makeCallScreenForCall:)
     func makeCallScreen(for call: MLCall) -> UIViewController {
         let delegate = SheetDismisserProtocol()
