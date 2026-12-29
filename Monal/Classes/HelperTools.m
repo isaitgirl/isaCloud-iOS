@@ -2815,6 +2815,54 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
     return db;
 }
 
+//isaCloud: key of the sorted NSArray of NSNumber account ids whose chats are hidden from the chat list
+static NSString* const kIsaCloudHiddenChatListAccounts = @"isaCloudHiddenChatListAccounts";
+
++(NSSet<NSNumber*>*) hiddenChatListAccountIDs
+{
+    //isaCloud: always read from defaultsDB (no memory cache, an app extension can have written it); a wrong value means no hidden account
+    id stored = [[HelperTools defaultsDB] objectForKey:kIsaCloudHiddenChatListAccounts];
+    if(![stored isKindOfClass:[NSArray class]])
+        return [NSSet new];
+    NSMutableSet<NSNumber*>* hidden = [NSMutableSet new];
+    for(id item in (NSArray*)stored)
+    {
+        if([item isKindOfClass:[NSNumber class]])
+            [hidden addObject:@([item integerValue])];
+    }
+    return [NSSet setWithSet:hidden];
+}
+
++(BOOL) isChatListAccountHidden:(NSNumber*) accountID
+{
+    if(accountID == nil)
+        return NO;
+    return [[HelperTools hiddenChatListAccountIDs] containsObject:@([accountID integerValue])];
+}
+
++(void) setChatListAccount:(NSNumber*) accountID hidden:(BOOL) hidden
+{
+    if(accountID == nil)
+        return;
+    @synchronized(self)
+    {
+        NSMutableSet<NSNumber*>* ids = [[HelperTools hiddenChatListAccountIDs] mutableCopy];
+        NSNumber* normalized = @([accountID integerValue]);
+        BOOL isHidden = [ids containsObject:normalized];
+        //nothing to write if the account is already in the wanted state
+        if(isHidden == hidden)
+            return;
+        if(hidden)
+            [ids addObject:normalized];
+        else
+            [ids removeObject:normalized];
+        if(ids.count == 0)
+            [[HelperTools defaultsDB] removeObjectForKey:kIsaCloudHiddenChatListAccounts];
+        else
+            [[HelperTools defaultsDB] setObject:[[ids allObjects] sortedArrayUsingSelector:@selector(compare:)] forKey:kIsaCloudHiddenChatListAccounts];
+    }
+}
+
 +(NSUserDefaults*) standardDefaultsDB
 {
     static NSUserDefaults* db;

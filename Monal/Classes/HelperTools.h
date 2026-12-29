@@ -216,6 +216,10 @@ NSDictionary* _Nullable dictionaryComprehension(NSDictionary* _Nullable dict, id
 
 +(void) dispatchAsync:(BOOL) async reentrantOnQueue:(dispatch_queue_t _Nullable) queue withBlock:(monal_void_block_t) block;
 +(NSUserDefaults*) defaultsDB;
+//isaCloud: accounts whose chats are hidden from the chat list, saved in defaultsDB and shared with the app extensions
++(NSSet<NSNumber*>*) hiddenChatListAccountIDs;
++(BOOL) isChatListAccountHidden:(NSNumber* _Nullable) accountID;
++(void) setChatListAccount:(NSNumber* _Nullable) accountID hidden:(BOOL) hidden;
 +(NSUserDefaults*) standardDefaultsDB;
 +(BOOL) isAppExtension;
 +(NSString*) generateStringOfFeatureSet:(NSSet*) features;

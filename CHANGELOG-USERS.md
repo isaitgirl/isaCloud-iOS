@@ -17,6 +17,7 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 
 ### Melhorias
 - 🎨 A lista de amigos do fediverso ficou mais limpinha: menos enfeite, mais espaço para os nomes, e um azul bonito mostrando qual servidor parceiro confirmou cada amigo.
+- 👁️ O olho das contas agora lembra da sua escolha! Se você escondeu as conversas de uma conta, ela continua escondida mesmo depois de fechar e abrir o app.
 
 ### Correções
 - 🗣️ Quem usa o app com o VoiceOver agora ouve o nome certinho de cada item no menu de contas.

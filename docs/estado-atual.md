@@ -311,7 +311,7 @@ Comando para conferir: `git log --oneline -3 && git status --porcelain`.
 - **Arquivamento duradouro, como no Android** (PR 56, PR 1 do roadmap 134): `buddylist.archived` (migração 7 da escada do isaCloud); grupo/canal arquivado fica mudo e só volta pelo "Desarquivar"; arquivar não marca como lido nem desafixa. Junto, a **busca por nomes com a conta** de cada resultado. Falta o PR 2 (sincronização pelo PEP com o Android). `docs/decisoes-sincronizacao-arquivados.md`.
 - **C16, quarta ocorrência** (PR 57): `NSStreamEventOpenCompleted` de uma conexão antiga não roda mais o login da nova (crash ao sair do modo avião).
 - **Merge do Monal/develop, 24 commits** (PR 58): crash no catchup do MAM, regra nova de chave OMEMO (com aviso traduzido), arquivos do app Arquivos, backscroll do Monal, banco modelo 7.013. A migração do Snikket que veio junto fica desligada (`SNIKKET_MIGRATION` não definido; ver `docs/decisoes.md`).
-- **Olho para esconder as conversas de uma conta** (PR 59, roadmap 165): só em memória; bolinha verde e alerta laranja menores.
+- **Olho para esconder as conversas de uma conta** (PR 59, roadmap 165): era só em memória; desde 29/12/2026 (próximo build) a escolha fica guardada; bolinha verde e alerta laranja menores.
 - **C20, diagnóstico** (PR 60): todo acesso ao banco com o app congelado vira linha em `isacloud-db-after-freeze.log` e sai no log normal como `isaCloud C20:` ao voltar. **A validar em produção:** procurar `isaCloud C20:` nos próximos logs do iPhone; a limpeza automática não roda mais com o app congelado.
 
 ## O que entrou no build 99 (sobre o 98)

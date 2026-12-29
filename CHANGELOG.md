@@ -9,6 +9,7 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ### Melhorias
 - **Lista de amigos do fediverso igual à do Android.** Sai o avatar redondo (para quem ainda não é contato, era só a letra do JID, que muitas vezes não batia com o nome), "Adicionar" vira texto rosa e "Confirmado por …" fica em azul (`isaCloudPartner`, com versão para o modo escuro), quebrando a linha em vez de cortar o domínio.
+- **Olho das contas fica guardado.** A escolha do olho da lista de contas (ocultar as conversas de uma conta) sai da memória e passa a ser gravada em `[HelperTools defaultsDB]` (chave `isaCloudHiddenChatListAccounts`, array dos ids das contas), pelos métodos `+[HelperTools hiddenChatListAccountIDs]`, `isChatListAccountHidden:` e `setChatListAccount:hidden:`; `ActiveChatsViewController` só repassa. Ao desativar a conta (`-[DataLayer updateAccounWithDictionary:]` com `enabled` falso, ou `disableAccountForPasswordMigration:`) ou removê-la (`-[MLXMPPManager removeAccountForAccountID:]`), a escolha é apagada, então a conta reativada volta visível. Igual ao Android 2.21.2-118, que guarda no banco; no iOS não foi para o banco para não exigir migração. Contador de não lidas, notificações e busca não mudam.
 
 ### Correções
 - **VoiceOver no menu de contas.** Linhas como "Privacidade" e "Novidades do isaCloud" eram lidas com o endereço de uma conta conectada ao fediverso: a célula reaproveitada mantinha o rótulo de acessibilidade. `MLSettingsTableViewController` agora o limpa a cada uso.

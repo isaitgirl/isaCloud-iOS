@@ -1059,7 +1059,7 @@ O app mede a abertura só até a lista de conversas aparecer (cerca de 0,5 s, em
 ## Olho para esconder as conversas de uma conta (09/11/2026, build 100, roadmap 165)
 
 - **Decisão:** na tela de contas, cada conta ativa ganha um olho antes da bolinha de status; conta oculta some da lista de conversas, com ou sem os chips. Conta desativada fica sem olho (ela já some da lista).
-- **Só em memória, de propósito:** o estado fica num `static NSMutableSet` em `ActiveChatsViewController` (`+setChatListAccount:hidden:`), sem chave no `defaultsDB` nem coluna no banco. Ao reabrir o app (ou se o iOS encerrar o app suspenso), todas voltam visíveis. Se um dia for preciso guardar, só os dois métodos de acesso mudam.
+- **Só em memória, de propósito:** o estado fica num `static NSMutableSet` em `ActiveChatsViewController` (`+setChatListAccount:hidden:`), sem chave no `defaultsDB` nem coluna no banco. Ao reabrir o app (ou se o iOS encerrar o app suspenso), todas voltam visíveis. Se um dia for preciso guardar, só os dois métodos de acesso mudam. **Mudou em 29/12/2026:** ver a seção "Olho das contas fica guardado".
 - **Não muda:** contador de não lidas, badge, notificações e a busca da tela inicial (a busca serve para achar). Uma conversa aberta de conta que acabou de ser oculta continua aberta (só se nota no iPad).
 - **Descartado:** um chip por conta na barra de filtros (lotaria a barra) e coluna nova na tabela de contas (migração para uma preferência de exibição).
 - **Merge com o Monal:** uma linha no começo de `contactPassesChatListFilter`, o texto da lista vazia e o `accessoryView` em `AccountListController.m` (a bolinha verde passou de 30×30 esticada para 20×20, e o alerta laranja do símbolo 22 para 15).
@@ -1421,3 +1421,13 @@ Guia e decisões comuns com o Android: `docs/implementacao-transcricao-audio-ios
 - **Conta supervisionada pode importar**, porque criar figurinha com foto já é permitido.
 - **Nome do arquivo com data e hora** (`isacloud-figurinhas-AAAAMMDD-HHMM.zip`), como o Android faz.
 - **O ZIP não tem senha**, e a tela de exportar avisa.
+
+## Olho das contas fica guardado (29/12/2026, próximo build)
+
+- **Decisão:** a escolha do olho (conta com as conversas ocultas na lista) passa a ser gravada, para continuar valendo ao reabrir o app. Antes era só em memória (seção acima).
+- **Onde fica e por que não no banco:** `[HelperTools defaultsDB]`, chave `isaCloudHiddenChatListAccounts` (array dos ids das contas), acessada por `+[HelperTools hiddenChatListAccountIDs]`, `isChatListAccountHidden:` e `setChatListAccount:hidden:`. `ActiveChatsViewController` só repassa. Não foi para o banco porque exigiria uma migração para uma preferência de exibição. Sem cache em memória, porque a extensão de notificações também pode desativar uma conta.
+- **Quando é apagado:** ao desativar a conta por qualquer caminho (`-[DataLayer updateAccounWithDictionary:]` com `enabled` falso, ou `disableAccountForPasswordMigration:`) ou ao removê-la (`-[MLXMPPManager removeAccountForAccountID:]`). Assim, a conta reativada volta visível.
+- **Não muda:** contador de não lidas, notificações e busca. Quem atualiza começa com todas as contas visíveis.
+- **Consequências aceitas:** a escolha não vai no backup e se perde ao apagar o app. Reabrir o app não "conserta" mais um olho esquecido, como já acontece no Android.
+- **Igual ao Android:** o Android passou a guardar isso na versão 2.21.2-118, num bit das opções da conta no banco.
+- **Merge com o Monal:** os pontos tocados são `HelperTools`, `DataLayer updateAccounWithDictionary` e `disableAccountForPasswordMigration`, e `MLXMPPManager removeAccountForAccountID`, todos marcados com "isaCloud".
