@@ -15,6 +15,9 @@ O que está neste arquivo é o que aparece para o usuário na tela de **Novidade
 ### Novidades
 - 🤝 Seus amigos do fediverso estão mais perto! Ligue a opção nova na tela do Fediverso e encontre também quem está em servidores parceiros, quando o seu servidor tiver algum.
 
+### Melhorias
+- 🎨 A lista de amigos do fediverso ficou mais limpinha: menos enfeite, mais espaço para os nomes, e um azul bonito mostrando qual servidor parceiro confirmou cada amigo.
+
 ### Correções
 - 🗣️ Quem usa o app com o VoiceOver agora ouve o nome certinho de cada item no menu de contas.
 
