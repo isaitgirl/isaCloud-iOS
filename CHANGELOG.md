@@ -2,7 +2,9 @@
 
 Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que falta está em [ROADMAP.md](ROADMAP.md).
 
-## Próximo build
+## 0.0.1 (build 163) — 29/12/2026
+
+Enviado ao TestFlight às 18:42 e instalado no `.dev` do iPhone. Branches `feature/fediverso-parceiros`, `feature/fediverso-lista-amigos` e `feature/persistir-visibilidade-contas`, mescladas direto na `isaCloud`. Fork do ExyteChat na revisão `3733a3e`. Testado no simulador iOS 18.6.
 
 ### Novidades
 - **Amigos do fediverso em servidores parceiros.** A tela do Fediverso ganha a opção "Usar também servidores parceiros" (`<peers accepted/>`), desligada por padrão e exibida só quando o servidor da conta tem parceiros. A lista deles abre numa folha, em ordem alfabética. Ao ligar, o app esquece as perguntas já feitas e procura na hora e de novo 75 s depois. O amigo confirmado por um parceiro (atributo `peer` do `<match/>`) aparece com "Confirmado por …". Igual ao Android; protocolo em `docs/contrato-fediverso.md`.
@@ -16,7 +18,10 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 
 ### Testes
 - `FediverseCoreTests`: leitura dos parceiros no vínculo (ordem, repetidos, sem parceiros) e perguntas esquecidas ao religar.
-- Simulador iOS 18.6, com parceiros fictícios num servidor de teste: lista em ordem alfabética, opção guardada ao reabrir a tela e escondida numa conta vinculada de servidor sem parceiros. "Confirmado por …" conferido no iPhone em 29/12/2026, com dois servidores de verdade, e a lista nova de amigos também, no tema escuro. Testes do app: 66 XCTest e 402 swift-testing, sem falhas.
+- Simulador iOS 18.6, com parceiros fictícios num servidor de teste: lista em ordem alfabética, opção guardada ao reabrir a tela e escondida numa conta vinculada de servidor sem parceiros. "Confirmado por …" conferido no iPhone em 29/12/2026, com dois servidores de verdade, e a lista nova de amigos também, no tema escuro.
+- `ChatListAccountVisibilityTests`: conta desconhecida visível, gravação e leitura, chave apagada ao mostrar a última, valor inválido e conta nula.
+- Olho das contas no simulador iOS 18.6: conta oculta continua oculta ao encerrar e reabrir o app; desativada e reativada, volta visível. Remoção de conta não foi testada no app.
+- Testes do app: 66 XCTest e 407 swift-testing, sem falhas.
 
 ## 0.0.1 (build 162) — 26/12/2026
 

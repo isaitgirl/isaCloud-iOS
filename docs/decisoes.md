@@ -1422,7 +1422,7 @@ Guia e decisões comuns com o Android: `docs/implementacao-transcricao-audio-ios
 - **Nome do arquivo com data e hora** (`isacloud-figurinhas-AAAAMMDD-HHMM.zip`), como o Android faz.
 - **O ZIP não tem senha**, e a tela de exportar avisa.
 
-## Olho das contas fica guardado (29/12/2026, próximo build)
+## Olho das contas fica guardado (29/12/2026, build 163)
 
 - **Decisão:** a escolha do olho (conta com as conversas ocultas na lista) passa a ser gravada, para continuar valendo ao reabrir o app. Antes era só em memória (seção acima).
 - **Onde fica e por que não no banco:** `[HelperTools defaultsDB]`, chave `isaCloudHiddenChatListAccounts` (array dos ids das contas), acessada por `+[HelperTools hiddenChatListAccountIDs]`, `isChatListAccountHidden:` e `setChatListAccount:hidden:`. `ActiveChatsViewController` só repassa. Não foi para o banco porque exigiria uma migração para uma preferência de exibição. Sem cache em memória, porque a extensão de notificações também pode desativar uma conta.

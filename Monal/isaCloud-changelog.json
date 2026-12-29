@@ -1,6 +1,31 @@
 {
   "releases": [
     {
+      "build": 163,
+      "date": "29/12/2026",
+      "sections": [
+        {
+          "title": "Novidades",
+          "items": [
+            "🤝 Seus amigos do fediverso estão mais perto! Ligue a opção nova na tela do Fediverso e encontre também quem está em servidores parceiros, quando o seu servidor tiver algum."
+          ]
+        },
+        {
+          "title": "Melhorias",
+          "items": [
+            "🎨 A lista de amigos do fediverso ficou mais limpinha: menos enfeite, mais espaço para os nomes, e um azul bonito mostrando qual servidor parceiro confirmou cada amigo.",
+            "👁️ O olho das contas agora lembra da sua escolha! Se você escondeu as conversas de uma conta, ela continua escondida mesmo depois de fechar e abrir o app."
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "🗣️ Quem usa o app com o VoiceOver agora ouve o nome certinho de cada item no menu de contas."
+          ]
+        }
+      ]
+    },
+    {
       "build": 162,
       "date": "26/12/2026",
       "sections": [
