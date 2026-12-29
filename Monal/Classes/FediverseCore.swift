@@ -13,12 +13,34 @@ import Security
 
 // MARK: - Types of the service
 
+/// isaCloud fediverse: the partner servers of ours, and whether the person accepted to use them (one choice for all of them)
+struct FediversePartners: Equatable {
+    let accepted: Bool
+    /// in alphabetical order, without repeats
+    let domains: [String]
+
+    /// nil when there is no partner: there is nothing to accept, and the screen shows no option
+    init?(dictionary: [AnyHashable: Any]?) {
+        guard let dictionary = dictionary else {
+            return nil
+        }
+        let domains = Set((dictionary["domains"] as? [String] ?? []).map { $0.lowercased() }.filter { !$0.isEmpty }).sorted()
+        guard !domains.isEmpty else {
+            return nil
+        }
+        self.accepted = (dictionary["accepted"] as? NSNumber)?.boolValue ?? false
+        self.domains = domains
+    }
+}
+
 /// isaCloud fediverse: the link of an account, as the server keeps it (contract, section 3)
 struct FediverseLink: Equatable {
     let address: String
     let api: String
     let discoverable: Bool
     let linked: Date?
+    /// nil when the server has no partners
+    let partners: FediversePartners?
 
     /// nil when the answer is not a valid link (the server's dictionary is not trusted: the api is validated as a host)
     init?(dictionary: [AnyHashable: Any]) {
@@ -32,13 +54,15 @@ struct FediverseLink: Equatable {
         self.api = api
         self.discoverable = (dictionary["discoverable"] as? NSNumber)?.boolValue ?? false
         self.linked = dictionary["linked"] as? Date
+        self.partners = FediversePartners(dictionary: dictionary["peers"] as? [AnyHashable: Any])
     }
 
-    init(address: String, api: String, discoverable: Bool, linked: Date?) {
+    init(address: String, api: String, discoverable: Bool, linked: Date?, partners: FediversePartners? = nil) {
         self.address = address
         self.api = api
         self.discoverable = discoverable
         self.linked = linked
+        self.partners = partners
     }
 }
 
@@ -47,6 +71,8 @@ struct FediverseFriend: Identifiable, Equatable {
     let jid: String
     let address: String
     let name: String?
+    /// the partner server that confirmed this friend; nil when the person is on our own server
+    let partner: String?
     var id: String { jid }
 }
 
@@ -527,6 +553,12 @@ struct FediverseLocalList: Codable, Equatable {
     /// the display name of an address of the list, or nil
     func name(of address: String) -> String? {
         return entries.first(where: { $0.address == address })?.name
+    }
+
+    /// forgets who was asked and when, so the next search asks everybody again
+    mutating func forgetSearches() {
+        lastSearchAt = nil
+        asked = [:]
     }
 }
 

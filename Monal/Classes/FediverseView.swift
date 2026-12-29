@@ -253,12 +253,26 @@ final class FediverseModel: ObservableObject {
         guard canToggleDiscoverable, let account = account else {
             return
         }
+        saveOption {
+            try await FediverseService.shared.setDiscoverable(account, value)
+        }
+    }
+
+    //the partner servers: one option for all of them, which also changes only after the answer
+    func setPartnersAccepted(_ value: Bool) {
+        guard canToggleDiscoverable, let account = account, let link = link, link.partners != nil else {
+            return
+        }
+        saveOption {
+            try await FediverseService.shared.setPartnersAccepted(account, discoverable: link.discoverable, accepted: value)
+        }
+    }
+
+    private func saveOption(_ work: @escaping () async throws -> FediverseLink) {
         let token = epoch
         savingOption = true
         tasks.add(Task { [weak self] in
-            let result = await FediverseModel.attempt {
-                try await FediverseService.shared.setDiscoverable(account, value)
-            }
+            let result = await FediverseModel.attempt(work)
             guard let self, self.epoch == token else {
                 return
             }
@@ -458,6 +472,7 @@ struct FediverseView: View {
     @State private var accounts: [xmpp]
     @State private var selectedAccount: Int = 0
     @State private var showingInvitation = false
+    @State private var showingPartners = false
 
     //from the settings of one account (no picker)
     init(account: xmpp) {
@@ -485,6 +500,16 @@ struct FediverseView: View {
 
     private var discoverableSummary: String {
         return isaCloudFediverseFormat("People you follow who also follow you back can see your address %@ and send you a contact request.", model.account?.connectionProperties.identity.jid ?? "")
+    }
+
+    private var partnersBinding: Binding<Bool> {
+        return Binding(
+            get: { model.link?.partners?.accepted ?? false },
+            set: { model.setPartnersAccepted($0) })
+    }
+
+    private var partnersSummary: String {
+        return isaCloudFediverseFormat("Find friends who have accounts on other XMPP servers. If the option above is on, they can find you too.\n\nFor this, your fediverse address and %@ are sent to the server of the people you find there.", model.account?.connectionProperties.identity.jid ?? "")
     }
 
     var body: some View {
@@ -546,6 +571,9 @@ struct FediverseView: View {
             }
         } message: {
             Text(verbatim: model.alertText ?? "")
+        }
+        .sheet(isPresented: $showingPartners) {
+            FediversePartnersSheet(domains: model.link?.partners?.domains ?? [])
         }
         .sheet(isPresented: $showingInvitation) {
             NavigationStack {
@@ -654,6 +682,21 @@ struct FediverseView: View {
                 Text(verbatim: discoverableSummary)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                //isaCloud fediverse: only when the server has partners
+                if link.partners != nil {
+                    Toggle(isOn: partnersBinding) {
+                        Text("Also use partner servers")
+                    }
+                    .disabled(!model.canToggleDiscoverable)
+                    Text(verbatim: partnersSummary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Button {
+                        showingPartners = true
+                    } label: {
+                        Text("See partner servers")
+                    }
+                }
                 if model.showsNoListNotice {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("No list")
@@ -737,6 +780,45 @@ struct FediverseView: View {
     }
 }
 
+//isaCloud fediverse: the partner servers, in alphabetical order, out of the way of the main screen
+private struct FediversePartnersSheet: View {
+    let domains: [String]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(domains, id: \.self) { domain in
+                        Label {
+                            Text(verbatim: isaCloudFediverseLine(domain))
+                                .textSelection(.enabled)
+                        } icon: {
+                            Image(systemName: "globe")
+                                .foregroundStyle(Color("isaCloudPink"))
+                        }
+                    }
+                } header: {
+                    Text("XMPP servers where you can also find friends.")
+                        .textCase(nil)
+                } footer: {
+                    Text("This list may change.")
+                }
+            }
+            .navigationTitle(Text("Partner servers"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 //isaCloud fediverse: one friend found. The name and the address come from other servers: they are shown as plain text, one line each.
 private struct FediverseFriendRow: View {
     let friend: FediverseFriend
@@ -770,6 +852,13 @@ private struct FediverseFriendRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                //isaCloud fediverse: the server of the person is who says that it is this person, so the row tells which one it was
+                if let partner = friend.partner {
+                    Text(verbatim: isaCloudFediverseFormat("Confirmed by %@", isaCloudFediverseLine(partner)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing

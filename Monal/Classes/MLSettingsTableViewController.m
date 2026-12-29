@@ -233,6 +233,8 @@ enum DummySettingsRows {
 -(UITableViewCell*) tableView:(UITableView*) tableView cellForRowAtIndexPath:(NSIndexPath*) indexPath
 {
     MLSwitchCell* cell = [tableView dequeueReusableCellWithIdentifier:@"AccountCell" forIndexPath:indexPath];
+    //isaCloud fediverse: a reused cell must not keep the label of an account (VoiceOver read the address of an account in other rows)
+    cell.accessibilityLabel = nil;
     switch((int)indexPath.section)
     {
         case kSettingSectionAccounts: {

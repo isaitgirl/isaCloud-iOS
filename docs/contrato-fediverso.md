@@ -81,6 +81,19 @@ A pessoa conecta a conta do fediverso (`@fulana@mastodon.social`) à conta XMPP.
 
 `api` é o host da API da instância, que pode ser diferente do domínio do endereço. O app lê o vínculo ao conectar e ao abrir a tela.
 
+**Servidores parceiros.** Quando os admins de dois servidores combinam uma parceria, o vínculo traz também:
+
+```xml
+<fediverse xmlns='urn:xmpp:isacloud:fediverse:0' address='…' api='…' discoverable='true' linked='…'>
+  <peers accepted='false'>
+    <peer domain='parceiro.example'/>
+  </peers>
+</fediverse>
+```
+
+- Sem parceiros, o servidor não manda `<peers/>`, e o app **não mostra** a opção.
+- É uma opção só, para todos os parceiros, e começa desligada. Vale para procurar e, com "me encontrem" ligado, para ser encontrado.
+
 ## 4. Conectar
 
 Este fluxo só cria ou troca o vínculo. Logo depois dele, o app carrega a lista (seção 5.1), que pede uma **segunda autorização** na instância. São duas porque uma vale para o servidor, sem acesso à lista, e a outra só para o app.
@@ -216,6 +229,7 @@ Regras:
 
 - `<question/>`: alguém com esse endereço quer saber se é seguido de volta. Só vem com "me encontrem" ligado.
 - `<match/>`: confirmado. É o que a tela mostra. Vale por 30 dias.
+- `<match … peer='parceiro.example'/>`: o amigo foi confirmado por esse servidor parceiro. O app usa este atributo, e não o domínio do JID, porque um parceiro pode ter vários domínios.
 - Os elementos e os atributos vêm em qualquer ordem. O app ordena por nome.
 - O nome vem da lista local, pelo endereço; sem nome, mostrar o endereço.
 - O mesmo endereço pode vir em dois `<match/>`, se a pessoa conectou duas contas XMPP.
@@ -266,6 +280,7 @@ O aviso só vale se vier da **própria conta** (sem `from`, ou com o próprio JI
 - Os dois respondem com o `<fediverse/>` atualizado (vazio depois do `<unlink/>`) e valem na hora.
 - **Desligar:** a pessoa sai do `<directory/>`, as perguntas para ela são apagadas e as confirmações que ela deu deixam de aparecer para os outros. Religar **não** as traz de volta. Ela continua vendo os amigos que encontrou.
 - **Desvincular:** o mesmo, e apaga também o que ela encontrou. O que ela perguntou deixa de valer na hora e é apagado das caixas dos outros em até uma hora. O app apaga a lista local.
+- **Servidores parceiros:** `<settings discoverable='true'><peers accepted='true'/></settings>`. Sem `<peers/>`, essa opção fica como está. Ao ligar, o app esquece as perguntas já feitas e procura na hora e de novo 75 s depois; ao desligar, o servidor esquece as perguntas aos parceiros. Desvincular também desliga a opção.
 - `<settings/>` sem vínculo: erro `not-linked`. `<unlink/>` sem vínculo: sucesso.
 - `<unlink/>` também cancela uma autorização em andamento.
 - Desvincular não mexe nos contatos já adicionados.
@@ -392,6 +407,11 @@ Outros erros: "Algo deu errado. Tente de novo em instantes." Volta com `error=ac
 | Exemplo no campo | @usuario@instancia.com |
 | Opção | Permitir que meus mútuos do fediverso me encontrem |
 | Abaixo da opção | Quem você segue e segue você de volta poderá ver seu endereço {jid} e te mandar um pedido de contato. |
+| Opção, com parceiros | Usar também servidores parceiros |
+| Abaixo dela | Encontre amigos que têm conta em outros servidores XMPP. Se a opção acima estiver ligada, eles também podem te encontrar. (linha em branco) Para isso, seu endereço do fediverso e {jid} são enviados ao servidor de quem você encontrar por lá. |
+| Botão, com parceiros | Ver servidores parceiros |
+| Diálogo dos parceiros | Servidores parceiros · Servidores XMPP onde você também pode encontrar amigos. · {domínios, um por linha, em ordem alfabética} · Essa lista pode mudar. (Fechar) |
+| Linha, amigo de parceiro | Confirmado por {domínio} |
 | Privacidade | A lista de quem você segue fica só neste aparelho. Nosso servidor guarda seu endereço do fediverso e, por até 30 dias, os pedidos de confirmação entre você e quem encontrar. Não publicamos nada no seu perfil. |
 | Segunda autorização | Falta só mais um passo! Sua instância vai pedir mais uma autorização, desta vez para o app ler quem você segue. Ela pode pedir o login de novo, e isso é normal. Essa lista não passa pelo nosso servidor. (Continuar · Agora não) |
 | Botão | Conectar |
