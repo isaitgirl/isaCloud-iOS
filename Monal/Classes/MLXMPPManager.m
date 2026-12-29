@@ -1102,6 +1102,8 @@ static void isaCloudPingOrReconnect(xmpp* account, BOOL networkCameBack, BOOL le
 {
     [self disconnectAccount:accountID withExplicitLogout:YES];
     [[DataLayer sharedInstance] removeAccount:accountID];
+    //isaCloud: a removed account is not hidden in the chat list anymore (its saved state goes away too)
+    [HelperTools setChatListAccount:accountID hidden:NO];
     [SAMKeychain deletePasswordForService:kMonalKeychainName account:accountID.stringValue];
     [HelperTools removeAllShareInteractionsForAccountID:accountID];
     //isaCloud fediverse: the local list of the fediverse of this account goes away with it (after the removal)

@@ -453,7 +453,6 @@ static NSMutableSet* _pushWarningDisplayed;
 //isaCloud supervision: the accounts whose "Before you chat" alert is waiting in the view queue or on screen
 static NSMutableSet<NSNumber*>* _isaCloudSafetyTipsQueued;
 static BOOL _dnssecWarningDisplayed;
-static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only in memory on purpose (see the header)
 
 +(void) initialize
 {
@@ -1117,28 +1116,20 @@ static NSMutableSet<NSNumber*>* _hiddenChatListAccountIDs;      //isaCloud: only
     return [NSSet setWithArray:[stored isKindOfClass:[NSArray class]] ? stored : @[]];
 }
 
+//isaCloud: the saved state lives in HelperTools (defaultsDB), these methods only forward to it
 +(NSSet<NSNumber*>*) hiddenChatListAccountIDs
 {
-    return [_hiddenChatListAccountIDs copy] ?: [NSSet new];
+    return [HelperTools hiddenChatListAccountIDs];
 }
 
 +(BOOL) isChatListAccountHidden:(NSNumber*) accountID
 {
-    if(accountID == nil || _hiddenChatListAccountIDs == nil)
-        return NO;
-    return [_hiddenChatListAccountIDs containsObject:@([accountID integerValue])];
+    return [HelperTools isChatListAccountHidden:accountID];
 }
 
 +(void) setChatListAccount:(NSNumber*) accountID hidden:(BOOL) hidden
 {
-    if(accountID == nil)
-        return;
-    if(_hiddenChatListAccountIDs == nil)
-        _hiddenChatListAccountIDs = [NSMutableSet new];
-    if(hidden)
-        [_hiddenChatListAccountIDs addObject:@([accountID integerValue])];
-    else
-        [_hiddenChatListAccountIDs removeObject:@([accountID integerValue])];
+    [HelperTools setChatListAccount:accountID hidden:hidden];
 }
 
 -(BOOL) chatListFiltersActive

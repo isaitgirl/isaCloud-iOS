@@ -468,7 +468,7 @@ static NSDateFormatter* dbFormatter;
 
 -(BOOL) updateAccounWithDictionary:(NSDictionary*) dictionary
 {
-    return [self.db boolWriteTransaction:^{
+    BOOL success = [self.db boolWriteTransaction:^{
         DDLogVerbose(@"Updating account with: %@", dictionary);
         NSString* query = @"UPDATE account SET server=?, other_port=?, username=?, resource=?, domain=?, enabled=?, directTLS=?, rosterName=?, statusMessage=?, needs_password_migration=? WHERE account_id=?;";
         NSString* server = (NSString*)[dictionary objectForKey:kServer];
@@ -492,6 +492,10 @@ static NSDateFormatter* dbFormatter;
         [self addSelfChatForAccount:dictionary[kAccountID]];
         return retval;
     }];
+    //isaCloud: a disabled account comes back visible when it is enabled again, whatever path disabled it (after the transaction)
+    if(success && [dictionary objectForKey:kEnabled] != nil && ![[dictionary objectForKey:kEnabled] boolValue])
+        [HelperTools setChatListAccount:[dictionary objectForKey:kAccountID] hidden:NO];
+    return success;
 }
 
 -(NSNumber*) addAccountWithDictionary:(NSDictionary*) dictionary
@@ -597,10 +601,14 @@ static NSDateFormatter* dbFormatter;
 
 -(BOOL) disableAccountForPasswordMigration:(NSNumber*) accountID
 {
-    return [self.db boolWriteTransaction:^{
+    BOOL success = [self.db boolWriteTransaction:^{
         [self persistState:[xmpp invalidateState:[self readStateForAccount:accountID]] forAccount:accountID];
         return [self.db executeNonQuery:@"UPDATE account SET enabled=0, needs_password_migration=1, resource=? WHERE account_id=?;" andArguments:@[[HelperTools encodeRandomResource], accountID]];
     }];
+    //isaCloud: this also disables the account, so it comes back visible in the chat list too (after the transaction)
+    if(success)
+        [HelperTools setChatListAccount:accountID hidden:NO];
+    return success;
 }
 
 -(NSArray*) accountListNeedingPasswordMigration

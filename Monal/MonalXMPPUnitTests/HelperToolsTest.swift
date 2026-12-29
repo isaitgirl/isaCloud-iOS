@@ -416,3 +416,76 @@ struct ReactionRoundTripTests {
         #expect(roundTrip(["\u{1F44D}", "2\u{FE0F}\u{20E3}", "\u{2764}\u{FE0F}"]) == ["\u{1F44D}", "2\u{FE0F}\u{20E3}", "\u{2764}\u{FE0F}"])
     }
 }
+
+/// isaCloud: visibility of the accounts in the chat list (the eye button), saved in defaultsDB
+/// Serialized: the tests change the same key of the shared defaults
+@Suite(.serialized)
+struct ChatListAccountVisibilityTests {
+    private static let key = "isaCloudHiddenChatListAccounts"
+
+    /// isaCloud: runs `body` with no hidden account, and puts the previous value of the key back
+    private static func withSavedHiddenAccounts(_ body: () throws -> Void) rethrows {
+        let defaults = HelperTools.defaultsDB()
+        let previous = defaults.object(forKey: key)
+        defaults.removeObject(forKey: key)
+        defer {
+            if let previous {
+                defaults.set(previous, forKey: key)
+            } else {
+                defaults.removeObject(forKey: key)
+            }
+        }
+        try body()
+    }
+
+    @Test("an unknown account is visible")
+    func unknownAccountIsVisible() {
+        Self.withSavedHiddenAccounts {
+            #expect(HelperTools.isChatListAccountHidden(NSNumber(value: 990001)) == false)
+        }
+    }
+
+    @Test("hiding an account is saved under the key and read back, another account is not affected")
+    func hiddenAccountIsSavedAndReadBack() {
+        Self.withSavedHiddenAccounts {
+            HelperTools.setChatListAccount(NSNumber(value: 990001), hidden: true)
+            #expect(HelperTools.isChatListAccountHidden(NSNumber(value: 990001)) == true)
+            #expect(HelperTools.isChatListAccountHidden(NSNumber(value: 990002)) == false)
+            let stored = HelperTools.defaultsDB().array(forKey: Self.key) as? [NSNumber]
+            #expect(stored?.map { $0.intValue } == [990001])
+        }
+    }
+
+    @Test("showing the last hidden account again removes the key")
+    func showingLastHiddenAccountRemovesKey() {
+        Self.withSavedHiddenAccounts {
+            HelperTools.setChatListAccount(NSNumber(value: 990001), hidden: true)
+            HelperTools.setChatListAccount(NSNumber(value: 990001), hidden: false)
+            #expect(HelperTools.isChatListAccountHidden(NSNumber(value: 990001)) == false)
+            #expect(HelperTools.defaultsDB().object(forKey: Self.key) == nil)
+        }
+    }
+
+    @Test("wrong values under the key do not break the reading")
+    func invalidStoredValueIsIgnored() {
+        Self.withSavedHiddenAccounts {
+            let defaults = HelperTools.defaultsDB()
+            defaults.set("990001", forKey: Self.key)
+            #expect(HelperTools.hiddenChatListAccountIDs().isEmpty)
+            #expect(HelperTools.isChatListAccountHidden(NSNumber(value: 990001)) == false)
+            let mixed: [Any] = ["990001", NSNumber(value: 990002)]
+            defaults.set(mixed, forKey: Self.key)
+            #expect(HelperTools.isChatListAccountHidden(NSNumber(value: 990001)) == false)
+            #expect(HelperTools.isChatListAccountHidden(NSNumber(value: 990002)) == true)
+        }
+    }
+
+    @Test("a nil account changes nothing")
+    func nilAccountChangesNothing() {
+        Self.withSavedHiddenAccounts {
+            HelperTools.setChatListAccount(nil, hidden: true)
+            #expect(HelperTools.isChatListAccountHidden(nil) == false)
+            #expect(HelperTools.defaultsDB().object(forKey: Self.key) == nil)
+        }
+    }
+}

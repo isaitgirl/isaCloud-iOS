@@ -159,7 +159,7 @@
 }
 
 //isaCloud: eye button before the status mark of an enabled account: hides or shows the chats of the account in the chat list
-//(only in memory, see ActiveChatsViewController.h)
+//(saved in defaultsDB through HelperTools, see ActiveChatsViewController.h)
 -(UIView*) accessoryWithVisibilityButtonFor:(UIView*) statusView forAccount:(NSDictionary*) account
 {
     BOOL hidden = [ActiveChatsViewController isChatListAccountHidden:account[@"account_id"]];
