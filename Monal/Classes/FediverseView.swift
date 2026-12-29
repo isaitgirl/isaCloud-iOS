@@ -739,7 +739,6 @@ struct FediverseView: View {
                 ForEach(model.friends) { friend in
                     FediverseFriendRow(
                         friend: friend,
-                        contact: model.contacts[friend.jid],
                         relation: model.relation(for: friend),
                         onAdd: {
                             model.add(friend)
@@ -822,7 +821,6 @@ private struct FediversePartnersSheet: View {
 //isaCloud fediverse: one friend found. The name and the address come from other servers: they are shown as plain text, one line each.
 private struct FediverseFriendRow: View {
     let friend: FediverseFriend
-    let contact: MLContact?
     let relation: FediverseModel.Relation
     let onAdd: () -> Void
 
@@ -833,13 +831,7 @@ private struct FediverseFriendRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if let contact = contact {
-                Image(uiImage: contact.avatar)
-                    .resizable()
-                    .frame(width: 40, height: 40)
-                    .clipShape(Circle())
-                    .accessibilityHidden(true)
-            }
+            //isaCloud: no avatar, as on Android: for somebody who is not a contact yet it was only the letter of the JID, often not the one of the name
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: friendName)
                     .font(.body)
@@ -856,8 +848,9 @@ private struct FediverseFriendRow: View {
                 if let partner = friend.partner {
                     Text(verbatim: isaCloudFediverseFormat("Confirmed by %@", isaCloudFediverseLine(partner)))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        //isaCloud: the blue of Android, to stand out from the addresses, and with room for the whole domain
+                        .foregroundStyle(Color("isaCloudPartner"))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -881,9 +874,13 @@ private struct FediverseFriendRow: View {
                 onAdd()
             } label: {
                 Text("Add")
+                    .fontWeight(.medium)
+                    .foregroundStyle(Color("isaCloudPink"))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.bordered)
-            .tint(Color("isaCloudPink"))
+            //isaCloud: only text, as on Android; borderless keeps the tap on the button and not on the whole row
+            .buttonStyle(.borderless)
         }
     }
 }
