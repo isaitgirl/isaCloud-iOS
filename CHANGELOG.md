@@ -7,6 +7,9 @@ Mudanças do fork isaCloud sobre o Monal. A lista do que está feito e do que fa
 ### Novidades
 - **Amigos do fediverso em servidores parceiros.** A tela do Fediverso ganha a opção "Usar também servidores parceiros" (`<peers accepted/>`), desligada por padrão e exibida só quando o servidor da conta tem parceiros. A lista deles abre numa folha, em ordem alfabética. Ao ligar, o app esquece as perguntas já feitas e procura na hora e de novo 75 s depois. O amigo confirmado por um parceiro (atributo `peer` do `<match/>`) aparece com "Confirmado por …". Igual ao Android; protocolo em `docs/contrato-fediverso.md`.
 
+### Correções
+- **VoiceOver no menu de contas.** Linhas como "Privacidade" e "Novidades do isaCloud" eram lidas com o endereço de uma conta conectada ao fediverso: a célula reaproveitada mantinha o rótulo de acessibilidade. `MLSettingsTableViewController` agora o limpa a cada uso.
+
 ### Testes
 - `FediverseCoreTests`: leitura dos parceiros no vínculo (ordem, repetidos, sem parceiros) e perguntas esquecidas ao religar.
 - Simulador iOS 18.6, com parceiros fictícios num servidor de teste: lista em ordem alfabética, opção guardada ao reabrir a tela e escondida numa conta vinculada de servidor sem parceiros. Falta ver "Confirmado por …" com dois servidores de verdade.
