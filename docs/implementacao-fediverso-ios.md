@@ -217,7 +217,8 @@ Para o caso 9, abrir a `url` no Safari comum de outro aparelho: depois de autori
 //matches: jid, address
 -(void) isaCloudFediverseInboxWithCompletion:(void (^)(NSArray<NSString*>* _Nullable questions, NSArray<NSDictionary*>* _Nullable matches, NSString* _Nullable errorCode)) completion;
 -(void) isaCloudFediverseConfirm:(NSArray<NSString*>*) addresses completion:(void (^)(NSString* _Nullable errorCode)) completion;
--(void) isaCloudFediverseSetDiscoverable:(BOOL) discoverable completion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion;
+//peersAccepted: nil deixa a opção dos parceiros como está
+-(void) isaCloudFediverseSetDiscoverable:(BOOL) discoverable peersAccepted:(NSNumber* _Nullable) peersAccepted completion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion;
 -(void) isaCloudFediverseUnlinkWithCompletion:(void (^)(NSString* _Nullable errorCode)) completion;
 ```
 
@@ -226,8 +227,9 @@ Notificações novas em `MLConstants.h`: `kMonalIsaCloudFediverseChanged` (chego
 ### 6.5. Interface do serviço (o que a tela usa)
 
 ```swift
-struct FediverseLink: Equatable { let address: String; let api: String; let discoverable: Bool; let linked: Date? }
-struct FediverseFriend: Identifiable, Equatable { let jid: String; let address: String; let name: String?; var id: String { jid } }
+struct FediverseLink: Equatable { let address: String; let api: String; let discoverable: Bool; let linked: Date?; let partners: FediversePartners? }
+struct FediversePartners: Equatable { let accepted: Bool; let domains: [String] } // nil no vínculo: servidor sem parceiros, sem opção na tela
+struct FediverseFriend: Identifiable, Equatable { let jid: String; let address: String; let name: String?; let partner: String?; var id: String { jid } }
 struct FediverseListInfo: Equatable { let loadedAt: Date; let count: Int; let truncated: Bool }
 struct FediverseAuthorization { let url: URL /* só https; o resto é interno */ }
 
@@ -251,6 +253,7 @@ enum FediverseError: Error, Equatable {
     func startList(_ account: xmpp) async throws -> FediverseAuthorization
     func finishList(_ account: xmpp, authorization: FediverseAuthorization, callback: URL) async throws -> FediverseListInfo
     func setDiscoverable(_ account: xmpp, _ discoverable: Bool) async throws -> FediverseLink
+    func setPartnersAccepted(_ account: xmpp, discoverable: Bool, accepted: Bool) async throws -> FediverseLink // ao ligar, procura já e 75 s depois
     func unlink(_ account: xmpp) async throws
     func listInfo(_ account: xmpp) -> FediverseListInfo?
     func friends(_ account: xmpp) -> [FediverseFriend] // em ordem de nome

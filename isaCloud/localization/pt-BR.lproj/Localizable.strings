@@ -726,6 +726,13 @@
 "You follow a lot of people! We read the first %ld accounts." = "Você segue muita gente! Lemos as primeiras %ld contas.";
 "Your account is connected, but we could not read your list. Try again later." = "Sua conta está conectada, mas não conseguimos ler sua lista. Tente de novo mais tarde.";
 "Already your contact" = "Já é seu contato";
+"Confirmed by %@" = "Confirmado por %@";
+"Also use partner servers" = "Usar também servidores parceiros";
+"Find friends who have accounts on other XMPP servers. If the option above is on, they can find you too.\n\nFor this, your fediverse address and %@ are sent to the server of the people you find there." = "Encontre amigos que têm conta em outros servidores XMPP. Se a opção acima estiver ligada, eles também podem te encontrar.\n\nPara isso, seu endereço do fediverso e %@ são enviados ao servidor de quem você encontrar por lá.";
+"See partner servers" = "Ver servidores parceiros";
+"Partner servers" = "Servidores parceiros";
+"XMPP servers where you can also find friends." = "Servidores XMPP onde você também pode encontrar amigos.";
+"This list may change." = "Essa lista pode mudar.";
 "Request sent" = "Pedido enviado";
 "Unlink" = "Desvincular";
 "Unlink %@? Your mutuals will no longer find you here. Your contacts stay as they are." = "Desvincular %@? Seus mútuos não vão mais te encontrar por aqui. Seus contatos continuam como estão.";

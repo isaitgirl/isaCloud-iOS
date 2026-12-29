@@ -222,6 +222,23 @@ struct FediverseErrorTests {
         #expect(FediverseLink(dictionary: ["address": "bia@bolha.us", "api": "1.2.3.4"]) == nil)
         #expect(FediverseLink(dictionary: [:]) == nil)
     }
+
+    @Test("the partner servers come with the link; without partners there is no option")
+    func partners() {
+        func link(_ peers: Any?) -> FediverseLink? {
+            var dictionary: [AnyHashable: Any] = ["address": "bia@bolha.us", "api": "bolha.us"]
+            dictionary["peers"] = peers
+            return FediverseLink(dictionary: dictionary)
+        }
+        let on = link(["accepted": NSNumber(value: true), "domains": ["c.example", "", "B.example", "c.example"]] as [AnyHashable: Any])
+        #expect(on?.partners?.accepted == true)
+        #expect(on?.partners?.domains == ["b.example", "c.example"])
+        let off = link(["domains": ["b.example"]] as [AnyHashable: Any])
+        #expect(off?.partners?.accepted == false)
+        #expect(link(nil) != nil)
+        #expect(link(nil)?.partners == nil)
+        #expect(link(["accepted": NSNumber(value: true), "domains": [String]()] as [AnyHashable: Any])?.partners == nil)
+    }
 }
 
 struct FediverseLocalStoreTests {
@@ -271,6 +288,12 @@ struct FediverseLocalStoreTests {
         #expect(changed)
         #expect(store.read(accountID: 9, jid: "ana@isacloud.im", address: "ana@mastodon.social")?.asked["x@y.org"] == now)
         #expect(!store.update(accountID: 9, jid: "outra@isacloud.im", address: "ana@mastodon.social") { _ in })
+        // turning the partner servers on forgets who was asked, but keeps the list
+        #expect(store.update(accountID: 9, jid: "ana@isacloud.im", address: "ana@mastodon.social") { $0.forgetSearches() })
+        let forgotten = store.read(accountID: 9, jid: "ana@isacloud.im", address: "ana@mastodon.social")
+        #expect(forgotten?.asked.isEmpty == true)
+        #expect(forgotten?.lastSearchAt == nil)
+        #expect(forgotten?.entries == sampleList().entries)
         store.remove(accountID: 9)
         #expect(!store.update(accountID: 9, jid: "ana@isacloud.im", address: "ana@mastodon.social") { _ in })
     }

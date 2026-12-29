@@ -204,7 +204,8 @@ typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>*
 //isaCloud fediverse: the text that goes to the log in place of a stanza of the feature (nil for every other stanza)
 -(NSString* _Nullable) isaCloudFediverseLogText:(MLXMLNode*) stanza;
 //isaCloud fediverse: the completions of the calls below run on the main queue. errorCode is nil on success; otherwise an element name of the contract (section 8), "no-connection" or "generic"
-//link: address, api, discoverable (NSNumber BOOL) and linked (NSDate, optional). An empty dictionary means not linked
+//link: address, api, discoverable (NSNumber BOOL), linked (NSDate, optional) and, only when the server has partners, peers (a dictionary with
+//accepted, NSNumber BOOL, and domains, an array of strings). An empty dictionary means not linked
 -(void) isaCloudFediverseLinkWithCompletion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion;
 //session: session, url and expires (NSDate, optional)
 -(void) isaCloudFediverseStart:(NSString*) address discoverable:(BOOL) discoverable completion:(void (^)(NSDictionary* _Nullable session, NSString* _Nullable errorCode)) completion;
@@ -212,10 +213,11 @@ typedef void (^isaCloud_circle_completion_t)(NSDictionary<NSString*, NSString*>*
 //salt, and the raw codes (32 bytes each, count of them, in the order of the server)
 -(void) isaCloudFediverseDirectoryWithCompletion:(void (^)(NSString* _Nullable salt, NSData* _Nullable hashes, NSString* _Nullable errorCode)) completion;
 -(void) isaCloudFediverseAsk:(NSArray<NSString*>*) addresses completion:(void (^)(NSString* _Nullable errorCode)) completion;
-//questions: the addresses that ask us. matches: dictionaries with jid and address
+//questions: the addresses that ask us. matches: dictionaries with jid, address and, only for a friend from a partner server, peer (its domain)
 -(void) isaCloudFediverseInboxWithCompletion:(void (^)(NSArray<NSString*>* _Nullable questions, NSArray<NSDictionary*>* _Nullable matches, NSString* _Nullable errorCode)) completion;
 -(void) isaCloudFediverseConfirm:(NSArray<NSString*>*) addresses completion:(void (^)(NSString* _Nullable errorCode)) completion;
--(void) isaCloudFediverseSetDiscoverable:(BOOL) discoverable completion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion;
+//peersAccepted: the option of the partner servers (NSNumber BOOL), or nil to leave it as it is
+-(void) isaCloudFediverseSetDiscoverable:(BOOL) discoverable peersAccepted:(NSNumber* _Nullable) peersAccepted completion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion;
 -(void) isaCloudFediverseUnlinkWithCompletion:(void (^)(NSString* _Nullable errorCode)) completion;
 //isaCloud: scheduled messages (namespace urn:isacloud:schedule:0, docs/analise-mensagem-agendada.md). The server keeps the message until `date`
 //and sends it itself; the text is kept here too, to show it and to put it in the history when its copy comes back (see MLMessageProcessor)

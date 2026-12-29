@@ -42,7 +42,7 @@ private struct FediversePendingAuthorization {
 /// isaCloud fediverse: the answer of the inbox, with the matches already read from the dictionaries
 private struct FediverseInbox {
     let questions: [String]
-    let matches: [(jid: String, address: String)]
+    let matches: [(jid: String, address: String, partner: String?)]
 }
 
 /// isaCloud fediverse: what the service keeps for one account, in memory
@@ -54,6 +54,8 @@ private struct FediverseAccountState {
     var syncAgain = false
     var searchRunning = false
     var searchAgainInterval: TimeInterval?
+    /// the next search forgets who was asked before (the partner servers were turned on)
+    var searchFromScratch = false
 }
 
 /// isaCloud fediverse: the service. Main actor for its state; the work runs in the protocol layer, the instance and the disk
@@ -74,6 +76,9 @@ final class FediverseService {
     private static let pendingLifetime: TimeInterval = 10 * 60
     private static let maxSyncRounds = 3
     private static let syncAgainDelay: UInt64 = 30 * 1_000_000_000
+    /// for the first person who accepts the partners, the server still has to get their codes. More than the short interval between searches
+    /// (1 minute), otherwise the second search would be skipped
+    private static let partnersSearchAgainDelay: UInt64 = 75 * 1_000_000_000
 
     private let store: FediverseLocalStore
     private var started = false
@@ -325,12 +330,34 @@ final class FediverseService {
 
     /// the link, with a new "me encontrem" value. The value changes only after the answer
     func setDiscoverable(_ account: xmpp, _ discoverable: Bool) async throws -> FediverseLink {
-        return try await traced("change visibility", account) { try await runSetDiscoverable(account, discoverable) }
+        return try await traced("change visibility", account) { try await runSettings(account, discoverable: discoverable, partnersAccepted: nil) }
     }
 
-    private func runSetDiscoverable(_ account: xmpp, _ discoverable: Bool) async throws -> FediverseLink {
+    /// the link, with the partner servers turned on or off. `discoverable` repeats the current value, which the request needs.
+    /// When turned on, it searches now and once more a little later
+    func setPartnersAccepted(_ account: xmpp, discoverable: Bool, accepted: Bool) async throws -> FediverseLink {
+        let link = try await traced("change partner servers", account) {
+            try await runSettings(account, discoverable: discoverable, partnersAccepted: accepted)
+        }
+        scheduleSync(account)
+        if accepted {
+            // isaCloud fediverse: when the option is turned off the server forgets the questions to the partners. Without forgetting them here too,
+            // whoever turns it on again would wait up to 7 days to find the same people
+            mutate(accountID(account)) { state in
+                state.searchFromScratch = true
+            }
+            scheduleSearch(account, interval: FediverseSearchPolicy.shortSearchInterval)
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: FediverseService.partnersSearchAgainDelay)
+                self?.scheduleSearch(account, interval: FediverseSearchPolicy.shortSearchInterval)
+            }
+        }
+        return link
+    }
+
+    private func runSettings(_ account: xmpp, discoverable: Bool, partnersAccepted: Bool?) async throws -> FediverseLink {
         let dictionary: [AnyHashable: Any] = try await call(FediverseService.shortTimeout) { (finish: @escaping (Swift.Result<[AnyHashable: Any], FediverseError>) -> Void) in
-            account.isaCloudFediverseSetDiscoverable(discoverable) { link, code in
+            account.isaCloudFediverseSetDiscoverable(discoverable, peersAccepted: partnersAccepted.map { NSNumber(value: $0) }) { link, code in
                 finish(code == nil ? .success(link ?? [:]) : .failure(FediverseError(code: code)))
             }
         }
@@ -582,7 +609,7 @@ final class FediverseService {
                 guard let matchAddress = FediverseAddress.normalize(match.address), !match.jid.isEmpty else {
                     continue
                 }
-                friends.append(FediverseFriend(jid: match.jid, address: matchAddress, name: list?.name(of: matchAddress)))
+                friends.append(FediverseFriend(jid: match.jid, address: matchAddress, name: list?.name(of: matchAddress), partner: match.partner))
             }
             friends.sort { lhs, rhs in
                 let left = (lhs.name ?? lhs.address).lowercased()
@@ -636,10 +663,10 @@ final class FediverseService {
                     finish(.failure(FediverseError(code: code)))
                     return
                 }
-                var pairs: [(jid: String, address: String)] = []
+                var pairs: [(jid: String, address: String, partner: String?)] = []
                 for match in matches ?? [] {
                     if let jid = match["jid"] as? String, let address = match["address"] as? String {
-                        pairs.append((jid: jid, address: address))
+                        pairs.append((jid: jid, address: address, partner: match["peer"] as? String))
                     }
                 }
                 finish(.success(FediverseInbox(questions: questions ?? [], matches: pairs)))
@@ -700,6 +727,16 @@ final class FediverseService {
             }
             let address = link.address
             let now = Date()
+            if state(id).searchFromScratch, epoch(id) == currentEpoch {
+                mutate(id) { state in
+                    state.searchFromScratch = false
+                }
+                await offMain { () -> Void in
+                    store.update(accountID: id, jid: jid, address: address) { found in
+                        found.forgetSearches()
+                    }
+                }
+            }
             guard let list = await offMain({ () -> FediverseLocalList? in
                 store.read(accountID: id, jid: jid, address: address)
             }) else {

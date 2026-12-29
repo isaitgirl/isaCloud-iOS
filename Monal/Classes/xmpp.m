@@ -4989,6 +4989,24 @@ static NSDictionary* isaCloudFediverseLinkFromNode(MLXMLNode* node)
     NSDate* linked = [HelperTools parseDateTimeString:node.attributes[@"linked"]];
     if(linked != nil)
         link[@"linked"] = linked;
+    //the partner servers and the choice of the person; without partners the server sends no <peers/>, and the screen shows no option
+    for(MLXMLNode* peers in node.children)
+    {
+        if(![peers.element isEqualToString:@"peers"])
+            continue;
+        NSMutableArray<NSString*>* domains = [NSMutableArray new];
+        for(MLXMLNode* peer in peers.children)
+        {
+            NSString* domain = peer.attributes[@"domain"];
+            if([peer.element isEqualToString:@"peer"] && domain.length > 0)
+                [domains addObject:domain];
+        }
+        link[@"peers"] = @{
+            @"accepted": [@[@"true", @"1"] containsObject:peers.attributes[@"accepted"]] ? @YES : @NO,
+            @"domains": domains,
+        };
+        break;
+    }
     return link;
 }
 
@@ -5128,7 +5146,14 @@ static NSDictionary* isaCloudFediverseLinkFromNode(MLXMLNode* node)
             if([child.element isEqualToString:@"question"] && child.attributes[@"address"] != nil)
                 [questions addObject:child.attributes[@"address"]];
             else if([child.element isEqualToString:@"match"] && child.attributes[@"jid"] != nil && child.attributes[@"address"] != nil)
-                [matches addObject:@{@"jid": [child.attributes[@"jid"] lowercaseString], @"address": child.attributes[@"address"]}];
+            {
+                NSMutableDictionary* match = [NSMutableDictionary dictionaryWithDictionary:@{@"jid": [child.attributes[@"jid"] lowercaseString], @"address": child.attributes[@"address"]}];
+                //the partner server that confirmed this friend
+                NSString* peer = child.attributes[@"peer"];
+                if(peer.length > 0)
+                    match[@"peer"] = peer;
+                [matches addObject:match];
+            }
         }
         completion(questions, matches, nil);
     }];
@@ -5146,12 +5171,15 @@ static NSDictionary* isaCloudFediverseLinkFromNode(MLXMLNode* node)
     }];
 }
 
-//isaCloud fediverse: turns "me encontrem" on or off (contract, section 6). The link is the one of the answer
--(void) isaCloudFediverseSetDiscoverable:(BOOL) discoverable completion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion
+//isaCloud fediverse: turns "me encontrem" and the partner servers on or off (contract, section 6). The link is the one of the answer
+-(void) isaCloudFediverseSetDiscoverable:(BOOL) discoverable peersAccepted:(NSNumber* _Nullable) peersAccepted completion:(void (^)(NSDictionary* _Nullable link, NSString* _Nullable errorCode)) completion
 {
+    NSMutableArray<MLXMLNode*>* children = [NSMutableArray new];
+    if(peersAccepted != nil)
+        [children addObject:[[MLXMLNode alloc] initWithElement:@"peers" withAttributes:@{@"accepted": peersAccepted.boolValue ? @"true" : @"false"} andChildren:@[] andData:nil]];
     MLXMLNode* settings = [[MLXMLNode alloc] initWithElement:@"settings" andNamespace:@"urn:xmpp:isacloud:fediverse:0" withAttributes:@{
         @"discoverable": discoverable ? @"true" : @"false",
-    } andChildren:@[] andData:nil];
+    } andChildren:children andData:nil];
     [self isaCloudFediverseRequest:kiqSetType node:settings completion:^(XMPPIQ* _Nullable result, NSString* _Nullable errorCode) {
         if(errorCode != nil)
         {
